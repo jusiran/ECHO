@@ -1,6 +1,6 @@
 const {chromium}=require('playwright')
-;(async()=>{let b=await chromium.launch({}),a=await b.newPage({viewport:{width:1280,height:800}})
-a.on('pageerror',console.error)
+;(async()=>{let b=await chromium.launch(process.env.ECHO_CHROMIUM ? {executablePath:process.env.ECHO_CHROMIUM,args:['--no-sandbox']} : {}),a=await b.newPage({viewport:{width:1280,height:800}})
+a.on('pageerror',e=>{console.error(e);process.exitCode=1})
 const run=s=>a.evaluate(s),key=k=>a.keyboard.press(k),wait=n=>a.waitForTimeout(n),hold=async(k,n)=>{await a.keyboard.down(k);await wait(n);await a.keyboard.up(k)},shot=async name=>a.screenshot({path:'/tmp/'+name+'.jpg'})
 await a.goto(require('url').pathToFileURL(process.cwd()+'/ECHO.html').href);await wait(450)
 await eval('(async()=>{'+require('fs').readFileSync('tests/'+process.argv[2],'utf8')+'})()');await b.close()})().catch(e=>{console.error(e);process.exit(1)})

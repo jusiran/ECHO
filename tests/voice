@@ -4,7 +4,7 @@ await run(`window.SpeechRecognition=class {
  abort(){}
  stop(){this.onend()}
 }
-window.spoken=[]
+state.browserMicConsent=true;window.spoken=[]
 speechSynthesis.speak=u=>{spoken.push(u.text);u.onend()}
 lesson(state.terms[0])`)
 for(let j=0;j<6;j++){

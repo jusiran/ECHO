@@ -11,8 +11,13 @@ let storage = 'echo.hub.v1',
     counts: {},
     rate: 1,
     voice: true,
+    voiceURI: '',
+    speechMode: 'browser',
+    browserMicConsent: false,
+    localMicConsent: false,
   },
-  timer
+  timer,
+  panelKey = null
 function notice(msg) {
   let b = $('#toast')
   b.textContent = msg
@@ -82,7 +87,9 @@ function play(pos) {
   if (p.y > 2800)
     notice('Библиотека · идите вправо к лестнице, затем вверх на III этаж')
 }
-function panel(title, html = '') {
+function panel(title, html = '', toggleKey) {
+  if (toggleKey !== undefined) panelKey = toggleKey
+  else if (veil.hidden) panelKey = null
   stopVoice()
   $('#toast').hidden = true
   paused = true
@@ -95,6 +102,7 @@ function panel(title, html = '') {
   main.parentElement.scrollTop = 0
 }
 function closePanel() {
+  panelKey = null
   stopVoice()
   veil.hidden = true
   paused = !menu.hidden
@@ -111,8 +119,10 @@ function btn(title, fn, parent = main) {
 function settings() {
   panel(
     menu.hidden ? 'Пауза' : 'Настройки',
-    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза</p><div class="row"></div>',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="voiceSettings"></div><div class="row"></div>',
+    'Escape',
   )
+  renderVoiceSettings($('#voiceSettings'))
   $('#sound').checked = state.voice
   $('#speed').value = state.rate
   $('#sound').onchange = (e) => {
@@ -136,12 +146,13 @@ function settings() {
       $('.row'),
     )
 }
-function guide() {
+function guide(toggleKey = 'KeyB') {
   panel(
     'Карта хаба',
     '<p>III　Библиотека · Книга у Архивариуса</p><p>II　Залы развития · Мастерская и класс</p><p>I　Центральный зал · Карта, бар и диван</p><p class="sub">Сейчас здесь · ' +
       names[floor()] +
       '</p><p>Подойди к золотым ступеням в правой части зала. Иди вверх по W, вниз по S. В библиотеке подойди к книге слева от лестницы и нажми E.</p>',
+    toggleKey,
   )
   btn('Учебные материалы', () => library(false))
 }
@@ -152,14 +163,19 @@ function action(e) {
     else settings()
     return
   }
+  if (!veil.hidden && e.code === panelKey) {
+    e.preventDefault()
+    closePanel()
+    return
+  }
   if (paused) return
   if (e.code === 'KeyI') learned()
   if (e.code === 'KeyB') guide()
   if (e.code === 'KeyE') {
     let o = near()
     if (!o) return
-    if (o.id === 'map') return guide()
-    if (o.id === 'book') return library(true)
+    if (o.id === 'map') return guide('KeyE')
+    if (o.id === 'book') return library(true, 'KeyE')
     let info = {
       bar: 'У стойки пахнет корицей и печёными яблоками. На доске мелом выведено «Сегодня до последнего гостя».',
       sofa: 'Сквозь музыку дождя слышно, как наверху перелистывают страницы.',
@@ -170,7 +186,7 @@ function action(e) {
         'На доске оставили подсказку. Сначала повтори пять раз, потом закрой книгу.',
       shelf: 'Собрание старых карт. Для занятий открой книгу на столе.',
     }
-    panel(labels[o.id], '<p>' + info[o.id] + '</p>')
+    panel(labels[o.id], '<p>' + info[o.id] + '</p>', 'KeyE')
     btn('Вернуться', closePanel)
   }
 }

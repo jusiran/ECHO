@@ -30,6 +30,9 @@ onresize = resize
 onblur = () => keys.clear()
 onkeyup = (e) => keys.delete(e.code)
 onkeydown = (e) => {
+  const editing = e.target instanceof Element && (e.target.matches('input,textarea,select') || e.target.isContentEditable)
+  if (editing && e.code !== 'Escape') return
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
   if (!paused) keys.add(e.code)
   if (!e.repeat) action(e)
 }

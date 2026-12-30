@@ -23,6 +23,7 @@ let session = 0,
   recognizer = null
 function stopVoice() {
   session++
+  cancelExtraVoice()
   if (recognizer) {
     let r = recognizer
     recognizer = null
@@ -50,6 +51,7 @@ function learned() {
       ' XP　 /　 ' +
       state.terms.length +
       ' определений в книге</p>',
+    'KeyI',
   )
   if (!state.learned.length)
     main.append('На третьем этаже открой книгу и пройди проверку памяти.')
@@ -57,14 +59,15 @@ function learned() {
     .filter((o) => state.learned.includes(idOf(o)))
     .forEach((o) => entry(o))
 }
-function library(study) {
+function library(study, toggleKey) {
   panel(
     study ? 'Книга определений' : 'Учебные материалы',
     '<p>' +
       (study
         ? 'Выбери определение для занятия.'
         : 'Для занятий открой книгу в библиотеке на III этаже.') +
-      '</p><div class="row"><input hidden type="file" id="file" accept=".json,.txt"></div><small>JSON · массив объектов с полями title и content<br>TXT · одна строка на термин, название | определение</small>',
+      '</p><div class="row"><input hidden type="file" id="file" accept=".json,.txt,.docx,.doc"></div><small>JSON · массив объектов с полями title и content<br>TXT · одна строка на термин, название | определение<br>Word (DOCX, DOC) · таблицы «термин / определение» или текст; перед импортом можно проверить и исправить пары.</small>',
+    toggleKey,
   )
   let input = $('#file')
   btn('Добавить из файла', () => input.click(), $('.row'))
@@ -87,47 +90,23 @@ function library(study) {
     let file = input.files[0]
     if (!file) return
     try {
-      if (file.size > 500000) throw Error('Размер файла должен быть до 500 КБ')
-      let raw = (await file.text()).trim()
-      let list = /\.json$/i.test(file.name)
-        ? JSON.parse(raw)
-        : raw
-            .split(/\r?\n/)
-            .filter((s) => s.trim())
-            .map((line) => {
-              let [title, ...parts] = line.split('|')
-              return { title, content: parts.join('|') }
-            })
-      if (!Array.isArray(list) || !list.length) throw Error()
-      let unique = new Map(state.terms.map((o) => [idOf(o), o]))
-      for (let item of list) {
-        let o = {
-          title: item.title.trim(),
-          content: (item.content ?? item.definition).trim(),
-        }
-        if (
-          !o.title ||
-          !norm(o.content) ||
-          o.title.length > 200 ||
-          o.content.length > 4000
-        )
-          throw Error()
-        unique.set(idOf(o), o)
+      const ext = file.name.split('.').pop().toLowerCase()
+      const limit = ['docx','doc'].includes(ext) ? 20000000 : 500000
+      if (file.size > limit) throw Error('Размер файла должен быть до ' + (limit > 500000 ? '20 МБ' : '500 КБ'))
+      if (['docx','doc'].includes(ext)) {
+        notice('Читаю документ…')
+        const source = await importWord(file, ext)
+        if (!input.isConnected) return
+        return previewWord(source, study)
       }
-      let added = unique.size - state.terms.length
-      if (JSON.stringify([...unique.values()]).length > 900000)
-        throw Error('Недостаточно места в книге')
-      state.terms = [...unique.values()]
-      save()
-      library(study)
-      notice('Добавлено определений · ' + added)
+      if (!['json','txt'].includes(ext)) throw Error('Неподдерживаемый тип файла.')
+      const raw = (await file.text()).trim()
+      if (!input.isConnected) return
+      const list = ext === 'json' ? JSON.parse(raw) : parseTermLines(raw)
+      addTerms(list, study)
     } catch (e) {
       input.value = ''
-      notice(
-        e.message.startsWith('Размер') || e.message.startsWith('Недостаточно')
-          ? e.message
-          : 'Проверь формат файла и непустые поля title и content.',
-      )
+      if (input.isConnected) notice(e.message || 'Проверь формат файла и непустые поля title и content.')
     }
   }
   for (let o of state.terms) {
@@ -168,9 +147,9 @@ function lesson(o, auto = true) {
     answer = $('#answer'),
     row = $('#controls'),
     R = window.SpeechRecognition || window.webkitSpeechRecognition
-  let active = false
+  let active = false, finishLocal = null
   let mic = btn('Микрофон', () => (active ? finish() : listen()), row)
-  mic.disabled = !R
+  mic.disabled = !R && !voiceIsLocal()
   let check = btn('Проверить', submit, row)
   check.className = 'prime'
   if (!recall) btn('Прослушать', speak, row)
@@ -235,7 +214,7 @@ function lesson(o, auto = true) {
   }
   answer.oninput = () => {
     if (
-      recognizer ||
+      active || voiceCleanup || recognizer ||
       window.speechSynthesis?.speaking ||
       window.speechSynthesis?.pending
     ) {
@@ -246,16 +225,35 @@ function lesson(o, auto = true) {
   }
   function reset() {
     active = false
+    finishLocal = null
+    mic.disabled = !R && !voiceIsLocal()
     mic.textContent = 'Микрофон'
     check.disabled = false
   }
   function finish() {
+    if (finishLocal) {
+      finishLocal()
+      return
+    }
     if (recognizer) {
       status.textContent = 'Распознаю…'
       recognizer.stop()
     }
   }
   function listen() {
+    if (!ensureMicConsent()) {
+      status.textContent = 'Микрофон не включён. Можно напечатать ответ.'
+      return
+    }
+    if (voiceIsLocal()) {
+      stopVoice(); reset();
+      neuralListen({
+        onactive: f => {active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись и проверь текст.';answer.value=''},
+        onprocessing: () => {mic.disabled=true;status.textContent='Whisper распознаёт запись…'},
+        onresult: text => {reset();answer.value=text;status.textContent=text?'Проверь распознанный текст и нажми «Проверить».':'Ответ не записан. Повтори или введи текст.'},
+        onerror: msg => {reset();status.textContent=msg+' Повтори или введи текст.'},
+      }); return
+    }
     if (!R) {
       status.textContent = 'Распознавание недоступно. Введи ответ с клавиатуры.'
       return
@@ -267,6 +265,7 @@ function lesson(o, auto = true) {
       r.lang = 'ru-RU'
       r.continuous = true
       r.interimResults = true
+      r.maxAlternatives = 1
       active = true
       mic.textContent = 'Завершить запись'
       status.textContent = 'Слушаю… Закончи запись и проверь текст.'
@@ -310,12 +309,19 @@ function lesson(o, auto = true) {
     stopVoice()
     reset()
     let token = session
+    if (voiceIsLocal()) {
+      status.textContent='Piper озвучивает определение…'
+      neuralSpeak(o.content,listen,msg=>{status.textContent=msg+' Прочитай текст и включи микрофон.'})
+      return
+    }
     if (!window.speechSynthesis) {
       status.textContent = 'Синтез речи недоступен. Прочитай текст вслух.'
       return
     }
     let u = new SpeechSynthesisUtterance(o.content)
     u.lang = 'ru-RU'
+    const voice = selectBrowserVoice()
+    if (voice) u.voice = voice
     u.rate = state.rate
     status.textContent = 'Озвучиваю…'
     u.onend = () => {
@@ -328,7 +334,7 @@ function lesson(o, auto = true) {
     }
     speechSynthesis.speak(u)
   }
-  status.textContent = R
+  status.textContent = (R || voiceIsLocal())
     ? 'Включи микрофон или напечатай ответ.'
     : 'Распознавание недоступно. Введи ответ с клавиатуры.'
   if (auto && state.voice) {
