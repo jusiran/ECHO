@@ -190,31 +190,24 @@ function action(e) {
     btn('Вернуться', closePanel)
   }
 }
-function textAt(s, x, y, size = 19) {
-  c.font = size + 'px Georgia'
-  c.textAlign = 'center'
-  c.fillStyle = '#ffdda9'
-  c.shadowColor = '#08030a'
-  c.shadowBlur = 5
-  c.fillText(s, x, y)
-  c.shadowBlur = 0
+let hudTextCache=new Map(),hudTextScale=0,hudMeasure=null,hudPortrait=null
+function textSurface(s,size){
+  if(Math.abs(hudTextScale-renderScale)>.02){hudTextCache.clear();hudPortrait=null;hudTextScale=renderScale}
+  const key=size+'|'+s;if(hudTextCache.has(key))return hudTextCache.get(key)
+  if(!hudMeasure)hudMeasure=document.createElement('canvas').getContext('2d')
+  hudMeasure.font=size+'px Georgia';const width=hudMeasure.measureText(s).width,pad=10,w=Math.ceil(width)+pad*2,h=size*2+pad*2,base=size+pad
+  const surf=newSurface(w,h,Math.min(2.4,renderScale));onSurface(surf,()=>{c.font=size+'px Georgia';c.textAlign='center';c.fillStyle='#ffdda9';c.shadowColor='#08030a';c.shadowBlur=5;c.fillText(s,w/2,base)})
+  const result={surf,width,base};if(hudTextCache.size>100)hudTextCache.clear();hudTextCache.set(key,result);return result
 }
-function plaque(s, x, y) {
-  c.font = '18px Georgia'
-  let w = c.measureText(s).width + 44
-  c.fillStyle = '#200e1cef'
-  c.strokeStyle = '#bd8560'
-  c.fillRect(x - w / 2, y - 22, w, 36)
-  c.strokeRect(x - w / 2, y - 22, w, 36)
-  textAt(s, x, y + 2, 18)
+function textAt(s,x,y,size=19){const v=textSurface(s,size);c.drawImage(v.surf.canvas,x-v.surf.w/2,y-v.base,v.surf.w,v.surf.h)}
+function plaque(s,x,y){
+  const w=textSurface(s,18).width+44;c.fillStyle='#200e1cef';c.strokeStyle='#bd8560';c.fillRect(x-w/2,y-22,w,36);c.strokeRect(x-w/2,y-22,w,36);textAt(s,x,y+2,18)
+}
+function portraitSurface(){
+  if(!hudPortrait||Math.abs(hudPortrait.scale-renderScale)>.02){hudPortrait=newSurface(126,126,Math.min(2.4,renderScale));onSurface(hudPortrait,()=>{c.beginPath();c.arc(63,63,61,0,7);c.clip();c.drawImage(art.hud,18,16,169,169,0,0,126,126)})}return hudPortrait
 }
 function hud() {
-  c.save()
-  c.beginPath()
-  c.arc(76, 75, 61, 0, 7)
-  c.clip()
-  c.drawImage(art.hud, 18, 16, 169, 169, 13, 12, 126, 126)
-  c.restore()
+  const portrait=portraitSurface();c.drawImage(portrait.canvas,13,12,126,126)
   textAt('♥ ♥ ♥', 194, 55, 30)
   c.fillStyle = '#351425'
   c.fillRect(141, 67, 113, 10)

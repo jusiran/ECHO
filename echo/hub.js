@@ -78,6 +78,7 @@ function init() {
     propAt(j,'plant',36,1005,166,43,{edge:true})
     propAt(j,'plant',1770,1005,166,43,{edge:true})
   }
+  objects.sort((a,b)=>a.y-b.y)
   snap()
 }
 function roomCameraY(){
@@ -100,14 +101,12 @@ function imageForProp(id){
   return art[id] || ({tea:art.globe,chair:art.sofa,stool:art.crate,reading:art.book,cabinet:art.shelf,lantern:art.globe,crate:art.bench}[id])
 }
 function prop(o){
-  const img=imageForProp(o.id);if(!img)return
-  const h=o.w*img.height/img.width
-  shadow(o.x,o.y-3,Math.max(16,o.w*.43),Math.max(8,o.d*.55))
-  // Light pools are on the floor; localized candle halos stay behind the
-  // small flame, not on the outside contour of every sprite.
-  if(['map','book','tea','reading','lantern','bar'].includes(o.id))glow(o.x,o.y-h*.73,Math.min(185,o.w*.65),.14+.025*Math.sin(t*4+o.x))
-  c.drawImage(img,o.x-o.w/2,o.y-h,o.w,h)
-  if(['map','book','lantern'].includes(o.id))glow(o.x,o.y-h*.78,Math.min(62,o.w*.38),.22+.055*Math.sin(t*5+o.x))
+  const s=spriteInfo(o);if(!s)return
+  const {img,w,h,x,y,depth}=s, a=spriteSurface(img,w,h,depth)
+  c.drawImage(drawable(a.shadow),x-a.px,y-a.py,a.shadow.w,a.shadow.h)
+  if(['map','book','tea','reading','lantern','bar'].includes(o.id))glow(o.x,o.y-h*.73,Math.min(185,w*.65),.14+.025*Math.sin(t*4+o.x))
+  c.drawImage(drawable(a.sprite),x,y,w,h)
+  if(['map','book','lantern'].includes(o.id))glow(o.x,o.y-h*.78,Math.min(62,w*.38),.22+.055*Math.sin(t*5+o.x))
 }
 function line(x1,y1,x2,y2,stroke,w=2){c.strokeStyle=stroke;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
 function ellipse(x,y,rx,ry,fill,stroke,width=1){c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
@@ -167,26 +166,27 @@ function ladder(y){
   for(const x of [-159,159]){c.fillStyle='#1e131b';c.fillRect(x-15,520,30,31);c.fillStyle='#8c5c46';c.fillRect(x-11,519,22,28);line(x-11,519,x+11,519,'#d4a177',2.8)}
   c.restore()
 }
-function wallArchitecture(f,y){
+function drawMural(f,x,y){
   const key=['wall_library','wall_workshop','wall_hall'][f],img=art[key]
-  const shift=(cam.x+W/2-900)*.018
-  if(img)c.drawImage(img,-25+shift,y,1850,440)
-  else c.drawImage(art.hall,0,0,art.hall.width,Math.round(art.hall.height*396/1024),-25+shift,y,1850,440)
-  // Wall plinth visually joins architecture to the textured floor.
+  if(img)c.drawImage(img,x,y,1850,440)
+  else c.drawImage(art.hall,0,0,art.hall.width,Math.round(art.hall.height*396/1024),x,y,1850,440)
+}
+function wallJoin(y){
   let g=c.createLinearGradient(0,y+395,0,y+470);g.addColorStop(0,'#1b0e1900');g.addColorStop(.52,'#21111b75');g.addColorStop(1,'#1b0e1900');c.fillStyle=g;c.fillRect(0,y+395,1800,75)
   c.fillStyle='#291922';c.fillRect(0,y+423,1800,13);line(0,y+423,1800,y+423,'#9b6150ad',2);line(0,y+436,1800,y+436,'#160d16',2)
 }
-function ground(){
-  c.fillStyle='#130b14';c.fillRect(0,0,1800,3300)
+function ground(transparent=false){
+  if(!transparent){c.fillStyle='#130b14';c.fillRect(0,0,1800,3300)}
   for(let f=0;f<3;f++){
     const y=f*1100
     if(y>cam.y+H||y+1100<cam.y)continue
     const img=art.hall,sy=Math.round(img.height*395/1024)
+    c.save();if(transparent){c.beginPath();c.rect(0,y+440,1800,660);c.clip()}
     c.drawImage(img,0,sy,img.width,img.height-sy,0,y+420,1800,680)
     // Distinct atmospheric treatment for floors, retaining one consistent
     // stone texture and palette.
     c.fillStyle=['#31182d1f','#351f2818','#270e1514'][f];c.fillRect(0,y+420,1800,680)
-    wallArchitecture(f,y)
+    c.restore();if(!transparent)drawMural(f,-25+(cam.x+W/2-900)*.018,y);wallJoin(y)
     const lightEdge=c.createLinearGradient(0,y+423,0,y+1130);lightEdge.addColorStop(0,'#190c1885');lightEdge.addColorStop(.25,'#1b0f1920');lightEdge.addColorStop(.72,'#220d1914');lightEdge.addColorStop(1,'#120a15b5');c.fillStyle=lightEdge;c.fillRect(0,y+423,1800,677)
     if(f===2){rug(875,y+680,314,170,['#642333d8','#c78e60']);rug(265,y+891,210,95,['#4a2534c3','#a9735d']);rug(1500,y+884,235,105,['#4e2537d4','#a8765d'])}
     else if(f===1){rug(854,y+661,253,135,['#55243bd4','#bf8d6a']);runner(321,y+771,208,210);rug(1540,y+844,196,93,['#492538d4','#a4765f'])}
@@ -206,7 +206,7 @@ function railing(x1,x2,y){
   for(let x=x1+4;x<=x2;x+=Math.max(1,(x2-x1)/Math.max(1,Math.round((x2-x1)/240)))){c.fillStyle='#201219';c.fillRect(x-10,y-9,20,70);c.fillStyle='#704c3e';c.fillRect(x-7,y-7,14,66);line(x-5,y-7,x+7,y-7,'#dcac7a',2)}
   c.restore()
 }
-function foreground(){
+function staticForeground(){
   for(let f=0;f<3;f++){
     const y=f*1100
     if(y+1010>=cam.y-85&&y+1010<=cam.y+H+100){
@@ -218,9 +218,4 @@ function foreground(){
       if(art.chandelier&&f!==2){const img=art.chandelier,w=175,h=w*img.height/img.width,x=f===0?1040:880;line(x,y-30,x,y+14,'#170e17',5);c.drawImage(img,x-w/2,y+10,w,h);glow(x,y+10+h*.76,130,.13+.02*Math.sin(t*4))}
     }
   }
-  c.save();c.translate(cam.x,cam.y)
-  const g=c.createRadialGradient(W/2,H*.55,H*.34,W/2,H*.55,W*.74);g.addColorStop(0,'#10051800');g.addColorStop(1,'#0e06137d');c.fillStyle=g;c.fillRect(0,0,W,H)
-  // Sparing dust motes, slow and barely lit; restful rather than glitter.
-  for(let i=0;i<25;i++){c.fillStyle=`rgba(255,215,136,${.13+.13*Math.sin(i+t)})`;c.beginPath();c.arc(((i*197+Math.sin(t*.5+i)*14-cam.x*.4)%W+W)%W,((i*53-t*6-cam.y*.45)%H+H)%H,1.0,0,Math.PI*2);c.fill()}
-  c.restore()
 }

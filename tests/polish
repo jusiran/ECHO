@@ -1,0 +1,13 @@
+a.setDefaultTimeout(5000)
+const assert=require('node:assert/strict')
+await a.click('#new');await wait(1000)
+const contacts=await run(`(()=>{
+  const out=[];for(const o of objects){const s=spriteInfo(o);if(!s)continue;const surf=spriteSurface(s.img,s.w,s.h,s.depth),sh=surf.shadow,sc=sh.scale
+    for(const f of surf.feet.contacts){const x=Math.min(sh.canvas.width-1,Math.max(0,Math.round((surf.px+(f.l+f.r)*s.w/2)*sc))),y=Math.min(sh.canvas.height-1,Math.max(0,Math.round((surf.py+f.y*s.h-.9)*sc)));const alpha=sh.context.getImageData(x,y,1,1).data[3];out.push({id:o.id,alpha,footY:f.y})}
+  }return out})()`)
+assert(contacts.length>await run('objects.length'));assert(contacts.every(x=>x.alpha>50&&x.footY>0.8&&x.footY<=1),JSON.stringify(contacts.filter(x=>x.alpha<=50||x.footY<=.8)))
+await run('p.x=878;p.y=765;snap();draw()');await wait(100);assert.equal(await run('floor()'),0);await key('e');assert.equal(await run('!veil.hidden'),true);await key('e');assert.equal(await run('veil.hidden'),true)
+assert.equal(await run('canvas.width===sceneCanvas.width&&canvas.height===sceneCanvas.height&&canvas.width===hudCanvas.width'),true)
+await run('p=spawn();snap();draw()');await wait(3500);await shot('echo-v3-polish-ground')
+await a.keyboard.down('d');await wait(350);await shot('echo-v3-polish-walk');await a.keyboard.up('d')
+console.log('PASS:',contacts.length,'ground-contact shadow samples; separate display layers; library interaction; actual movement screenshots')

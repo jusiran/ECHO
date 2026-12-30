@@ -1,6 +1,7 @@
-const canvas = $('#world'),
-  c = canvas.getContext('2d'),
-  keys = new Set()
+const canvas = $('#world'), keys = new Set(), hudCanvas=document.createElement('canvas'), worldShade=document.createElement('div'), sceneCanvas=document.createElement('canvas')
+sceneCanvas.id='sceneCanvas';sceneCanvas.setAttribute('aria-hidden','true');sceneCanvas.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;display:block';canvas.style.position='fixed';canvas.style.inset='0';canvas.before(sceneCanvas);hudCanvas.id='hudCanvas';hudCanvas.setAttribute('aria-hidden','true');hudCanvas.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;display:block';worldShade.id='worldShade';worldShade.setAttribute('aria-hidden','true');worldShade.style.cssText='position:fixed;inset:0;pointer-events:none';canvas.after(worldShade,hudCanvas)
+const hudContext=hudCanvas.getContext('2d'), sceneContext=sceneCanvas.getContext('2d',{alpha:false})
+let c = canvas.getContext('2d'), renderScale=1, lastHudAt=-Infinity, lastHudState='', lastSceneKey=''
 const spawn = () => ({ x: 610, y: 2970, face: 1 }),
   cam = { x: 0, y: 0 }
 let p = spawn(),
@@ -21,11 +22,18 @@ function resize() {
   W = innerWidth / scale
   H = innerHeight / scale
   let d = Math.min(2, devicePixelRatio) * scale
+  renderScale=d
   canvas.width = W * d
   canvas.height = H * d
+  hudCanvas.width=canvas.width;hudCanvas.height=canvas.height;sceneCanvas.width=canvas.width;sceneCanvas.height=canvas.height;lastSceneKey='';lastHudAt=-Infinity;lastHudState=''
+  sceneContext.setTransform(d,0,0,d,0,0);sceneContext.imageSmoothingEnabled=true;sceneContext.imageSmoothingQuality='low'
+  worldShade.style.background=`radial-gradient(circle at 50% 55%,rgba(16,5,24,0) ${innerHeight*.34}px,rgba(14,6,19,.49) ${innerWidth*.74}px)`
+  hudContext.setTransform(d,0,0,d,0,0);hudContext.imageSmoothingEnabled=true;hudContext.imageSmoothingQuality='low'
   c.setTransform(d, 0, 0, d, 0, 0)
   c.imageSmoothingEnabled = true
-  c.imageSmoothingQuality = 'high'
+  // World images are pre-rasterized at display density. Bilinear sampling
+  // here is just for fractional-pixel camera translations.
+  c.imageSmoothingQuality = 'low'
 }
 resize()
 onresize = resize
@@ -56,57 +64,42 @@ function update(dt) {
   cam.y += (roomCameraY() - cam.y) * k
 }
 function frame(ms) {
-  let dt = Math.min(0.034, (ms - last) / 1000)
+  let dt = Math.min(.12, Math.max(0, (ms - last) / 1000))
   last = ms
   if (!paused) {
     t += dt
-    update(dt)
+    // Movement advances in bounded collision-safe substeps instead of
+    // slowing to half speed whenever a frame exceeds 34 ms.
+    const n=Math.max(1,Math.ceil(dt/.025));for(let i=0;i<n;i++)update(dt/n)
     draw()
   }
   requestAnimationFrame(frame)
 }
-function shadow(x,y,w,h){
-  // Soft cast/contact shadow and a narrow darker anchor. Feet and pots
-  // meet the same floor coordinate used for depth sorting and collision.
-  c.save();c.translate(x,y);c.scale(1,h/w)
-  const g=c.createRadialGradient(0,0,w*.12,0,0,w*1.12)
-  g.addColorStop(0,'rgba(19,8,18,.62)');g.addColorStop(.57,'rgba(21,9,20,.43)');g.addColorStop(1,'rgba(19,8,18,0)')
-  c.fillStyle=g;c.fillRect(-w*1.15,-w*1.15,w*2.3,w*2.3);c.restore()
-  c.fillStyle='#130a15a8';c.beginPath();c.ellipse(x,y,w*.55,h*.44,0,0,Math.PI*2);c.fill()
+function glow(x,y,r,a=.25){cachedGlow(x,y,r,a)}
+function actor(o){paintInfo(spriteInfo(o))}
+function draw(){
+  paintSceneLayer();c.clearRect(0,0,W,H);c.save();c.translate(-cam.x,-cam.y)
+  paintPlayer();paintAtmosphere();c.restore();paintHUD()
 }
-function glow(x, y, r, a = 0.25) {
-  let g = c.createRadialGradient(x, y, 0, x, y, r)
-  g.addColorStop(0, 'rgba(255,144,50,' + a + ')')
-  g.addColorStop(1, '#ff762000')
-  c.fillStyle = g
-  c.fillRect(x - r, y - r, 2 * r, 2 * r)
+
+function paintHUD(){
+  // HUD has an independent compositor layer. Canvas text/measureText can
+  // otherwise force the large Retina world to finish rasterizing after
+  // every frame. Static HUD stays untouched; only changes update it.
+  const now=performance.now(), o=near(), key=[floor(),state.xp,Math.round(p.x/9),Math.round(p.y/9),Math.round(cam.x/10),Math.round(cam.y/10),o?.id||''].join('|')
+  if(key===lastHudState || now-lastHudAt<1000/30)return
+  lastHudState=key;lastHudAt=now
+  const previous=c;c=hudContext
+  try{c.setTransform(renderScale,0,0,renderScale,0,0);c.clearRect(0,0,W,H);hud()}finally{c=previous}
 }
-function actor(o) {
-  let hero = o === p,
-    walk = hero && moving
-  c.save()
-  c.translate(o.x, o.y)
-  c.scale(hero ? p.face : -1, 1)
-  shadow(0, 0, 40, 11)
-  let h = (o.h || 198)
-  let img =
-    art[hero ? (walk ? 'step' + (Math.floor(stride) % 4) : 'hero') : o.id]
-  if (img) {
-    let w = (h * img.width) / img.height
-    c.drawImage(img, -w / 2, -h, w, h)
-  } else c.drawImage(art.hud, 648, 280, 194, 502, -39, -h, 78, h)
-  c.restore()
-}
-function draw() {
-  c.save()
-  c.translate(-cam.x, -cam.y)
-  ground()
-  for (let o of [...objects, p].sort((a, b) => a.y - b.y)) {
-    if (o.y < cam.y - 80 || o.y > cam.y + H + 500) continue
-    if (o === p || o.npc) actor(o)
-    else prop(o)
-  }
-  foreground()
-  c.restore()
-  hud()
+
+function paintSceneLayer(){
+  // When the camera is settled, the 4-megapixel room texture is identical.
+  // Keep that layer on the compositor and update only the much smaller
+  // moving actor and dust layer. Subpixel lerp jitter is bounded to <1px.
+  const key=[Math.round(cam.x*renderScale),Math.round(cam.y*renderScale),sceneCanvas.width,sceneCanvas.height].join('|')
+  if(key===lastSceneKey&&sceneCache)return
+  ensureSceneCache();lastSceneKey=key
+  const previous=c;c=sceneContext;c.save();c.translate(-cam.x,-cam.y)
+  try{paintCachedWorld()}finally{c.restore();c=previous}
 }
