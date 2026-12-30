@@ -1,0 +1,16 @@
+await a.click('#new')
+await run(`window.SpeechRecognition=class {
+ start(){window.recording=this}
+ abort(){}
+ stop(){this.onend()}
+}
+window.spoken=[]
+speechSynthesis.speak=u=>{spoken.push(u.text);u.onend()}
+lesson(state.terms[0])`)
+for(let j=0;j<6;j++){
+ await run('recording.onresult({results:[[{transcript:state.terms[0].content}]]});recording.stop()')
+ await a.click('.prime')
+}
+console.log(await run('[spoken.length,state.xp,state.learned.length]'))
+await run("lesson(state.terms[1]);recording.onerror({error:'not-allowed'})")
+console.log(await a.innerText('#status'))

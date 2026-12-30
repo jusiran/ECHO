@@ -1,0 +1,34 @@
+<style>
+*{box-sizing:border-box}body,button,input,textarea{font:18px Georgia,"Times New Roman",serif}
+button,select{cursor:pointer;color:#f8d7ac;border:1px solid #995947;background:#411d2b;padding:10px 18px;border-radius:4px}
+button:hover,button:focus-visible,.prime{background:#ecc295;color:#2d101a;border-color:#ffc984}
+.prime:hover{background:#ffe0ad}button:disabled{opacity:.52;cursor:default}
+#menu,#veil,#end{position:fixed;inset:0;display:grid;place-items:center;background:#140c15}
+#board{width:min(100vw,177.68vh);aspect-ratio:1672/941;background-size:100% 100%;position:relative}
+#board button{position:absolute;left:11%;width:33%;height:10%;color:transparent;border:none;background:transparent}
+#board button:hover,#board button:focus-visible{background:#ffbf6030;box-shadow:0 0 30px #fcac5833}
+#board #load{top:91%;color:#eabf98;height:6%;font-size:clamp(14px,1.66vw,28px)}
+#veil{background:#110913ac;backdrop-filter:blur(4px)}
+article{width:min(680px,94vw);max-height:91vh;overflow:auto;background:radial-gradient(ellipse at top,#492332,#22121f 74%);border:1px solid #dfaa76;outline:1px solid #8b5345;outline-offset:5px;padding:26px 34px;box-shadow:0 15px 80px #08030c;line-height:1.45}
+h1,h2{font-weight:normal;margin:8px 0 20px;color:#ffe1b3}h1{font-size:34px}
+small,.sub{color:#d39d80;letter-spacing:1px;font-size:15px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:15px 0}
+#close{float:right;padding:0 9px;font-size:25px}
+.entry{display:block;width:100%;margin:12px 0;text-align:left;overflow-wrap:anywhere;line-height:1.4;padding:14px;border:1px solid #885445}
+.entry span{display:block;font-size:16px;margin-top:5px;opacity:.86}
+textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat;border:1px solid #ac785d}
+#quick{position:fixed;bottom:2.5%;right:2%;display:flex;gap:6px}
+#quick button{padding:0;background-size:cover;width:clamp(52px,5.6vw,89px);aspect-ratio:.8;border:none;clip-path:polygon(15% 0,85% 0,100% 14%,100% 66%,80% 82%,75% 100%,25% 100%,20% 82%,0 66%,0 14%)}
+#quick button:hover{filter:brightness(1.45)}
+#toast{position:fixed;bottom:13%;left:50%;transform:translateX(-50%);background:#230f1bf5;border:1px solid #eabb85;padding:12px 22px;z-index:5}
+#quote{background:#f2cc9c;color:#331621;padding:22px;font-size:23px;border-radius:2px;overflow-wrap:anywhere}
+#status{color:#ffd590;overflow-wrap:anywhere}
+</style>
+<nav id="quick" hidden></nav>
+<section id="menu"><div id="board">
+<button style="top:37%" id="new">Новая игра</button><button style="top:50%" id="continue">Продолжить</button>
+<button style="top:62%" id="settings">Настройки</button><button style="top:74%" id="exit">Выход</button>
+<button id="load">✧　Загрузить определения</button></div></section>
+<section id="end" hidden><div><h1>E C H O</h1><p>Теперь можно закрыть вкладку.</p><button onclick="this.closest('section').hidden=true">В меню</button></div></section>
+<section id="veil" hidden><article><button id="close" aria-label="Закрыть">×</button><small>✦　E C H O　 /　 ДОМ СТРАННИКОВ</small><main></main></article></section>
+<div id="toast" hidden></div>

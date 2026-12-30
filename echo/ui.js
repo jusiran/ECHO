@@ -1,0 +1,250 @@
+const menu = $('#menu'),
+  veil = $('#veil'),
+  main = $('main'),
+  quick = $('#quick')
+let storage = 'echo.hub.v1',
+  state = {
+    position: null,
+    terms: [],
+    learned: [],
+    xp: 0,
+    counts: {},
+    rate: 1,
+    voice: true,
+  },
+  timer
+function notice(msg) {
+  let b = $('#toast')
+  b.textContent = msg
+  b.hidden = false
+  clearTimeout(timer)
+  timer = setTimeout(() => (b.hidden = true), 3200)
+}
+function save() {
+  if (menu.hidden) state.position = { ...p }
+  try {
+    localStorage.setItem(storage, JSON.stringify(state))
+  } catch {
+    notice('Сохранение недоступно. Проверь место и разрешения браузера.')
+  }
+}
+function boot() {
+  try {
+    Object.assign(state, JSON.parse(localStorage.getItem(storage)))
+  } catch {}
+  if (!state.terms.length) state.terms = examples
+  paused = true
+  $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
+  $('#continue').disabled = !state.position
+  $('#continue').onclick = () => play(state.position)
+  $('#new').onclick = () => {
+    if (!state.position) return play(spawn())
+    panel(
+      'Новая игра',
+      '<p>Опыт и изученные определения будут сброшены. Загруженные материалы останутся.</p>',
+    )
+    btn('Начать заново', () => {
+      Object.assign(state, { xp: 0, learned: [], counts: {} })
+      play(spawn())
+    })
+  }
+  $('#exit').onclick = () => ($('#end').hidden = false)
+  $('#settings').onclick = settings
+  $('#close').onclick = closePanel
+  $('#load').onclick = () => library(false)
+  ;[learned, guide, settings].forEach((fn, i) => {
+    let b = btn(['Изученное', 'Путеводитель', 'Пауза'][i], fn, quick)
+    b.title = b.textContent
+    b.setAttribute('aria-label', b.title)
+    b.textContent = ''
+    let tile = document.createElement('canvas')
+    tile.width = 110
+    tile.height = 137
+    tile
+      .getContext('2d')
+      .drawImage(art.hud, 1179 + i * 111, 862, 110, 137, 0, 0, 110, 137)
+    b.style.backgroundImage = 'url(' + tile.toDataURL() + ')'
+  })
+  addEventListener('pagehide', save)
+  setInterval(() => {
+    if (!paused && moving) save()
+  }, 1100)
+  addEventListener('keyup', () => {
+    if (!paused) save()
+  })
+}
+function play(pos) {
+  p = { ...pos }
+  menu.hidden = true
+  snap()
+  closePanel()
+  save()
+  if (p.y > 2800)
+    notice('Библиотека · идите вправо к лестнице, затем вверх на III этаж')
+}
+function panel(title, html = '') {
+  stopVoice()
+  $('#toast').hidden = true
+  paused = true
+  keys.clear()
+  save()
+  veil.hidden = false
+  quick.hidden = true
+  main.innerHTML = '<h1></h1>' + html
+  main.querySelector('h1').textContent = title
+  main.parentElement.scrollTop = 0
+}
+function closePanel() {
+  stopVoice()
+  veil.hidden = true
+  paused = !menu.hidden
+  quick.hidden = paused
+  keys.clear()
+}
+function btn(title, fn, parent = main) {
+  let b = document.createElement('button')
+  b.textContent = title
+  b.onclick = fn
+  parent.append(b)
+  return b
+}
+function settings() {
+  panel(
+    menu.hidden ? 'Пауза' : 'Настройки',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза</p><div class="row"></div>',
+  )
+  $('#sound').checked = state.voice
+  $('#speed').value = state.rate
+  $('#sound').onchange = (e) => {
+    state.voice = e.target.checked
+    save()
+  }
+  $('#speed').oninput = (e) => {
+    state.rate = +e.target.value
+    save()
+  }
+  btn('Вернуться', closePanel, $('.row'))
+  if (menu.hidden)
+    btn(
+      'В главное меню',
+      () => {
+        save()
+        menu.hidden = false
+        $('#continue').disabled = false
+        closePanel()
+      },
+      $('.row'),
+    )
+}
+function guide() {
+  panel(
+    'Карта хаба',
+    '<p>III　Библиотека · Книга у Архивариуса</p><p>II　Залы развития · Мастерская и класс</p><p>I　Центральный зал · Карта, бар и диван</p><p class="sub">Сейчас здесь · ' +
+      names[floor()] +
+      '</p><p>Подойди к золотым ступеням в правой части зала. Иди вверх по W, вниз по S. В библиотеке подойди к книге слева от лестницы и нажми E.</p>',
+  )
+  btn('Учебные материалы', () => library(false))
+}
+function action(e) {
+  if (e.code === 'Escape') {
+    if (!$('#end').hidden) $('#end').hidden = true
+    else if (!veil.hidden) closePanel()
+    else settings()
+    return
+  }
+  if (paused) return
+  if (e.code === 'KeyI') learned()
+  if (e.code === 'KeyB') guide()
+  if (e.code === 'KeyE') {
+    let o = near()
+    if (!o) return
+    if (o.id === 'map') return guide()
+    if (o.id === 'book') return library(true)
+    let info = {
+      bar: 'У стойки пахнет корицей и печёными яблоками. На доске мелом выведено «Сегодня до последнего гостя».',
+      sofa: 'Сквозь музыку дождя слышно, как наверху перелистывают страницы.',
+      globe:
+        'Медные кольца отмечают путь к библиотеке. До неё ещё один пролёт.',
+      bench: 'На верстаке остались чертежи нового компаса.',
+      board:
+        'На доске оставили подсказку. Сначала повтори пять раз, потом закрой книгу.',
+      shelf: 'Собрание старых карт. Для занятий открой книгу на столе.',
+    }
+    panel(labels[o.id], '<p>' + info[o.id] + '</p>')
+    btn('Вернуться', closePanel)
+  }
+}
+function textAt(s, x, y, size = 19) {
+  c.font = size + 'px Georgia'
+  c.textAlign = 'center'
+  c.fillStyle = '#ffdda9'
+  c.shadowColor = '#08030a'
+  c.shadowBlur = 5
+  c.fillText(s, x, y)
+  c.shadowBlur = 0
+}
+function plaque(s, x, y) {
+  c.font = '18px Georgia'
+  let w = c.measureText(s).width + 44
+  c.fillStyle = '#200e1cef'
+  c.strokeStyle = '#bd8560'
+  c.fillRect(x - w / 2, y - 22, w, 36)
+  c.strokeRect(x - w / 2, y - 22, w, 36)
+  textAt(s, x, y + 2, 18)
+}
+function hud() {
+  c.save()
+  c.beginPath()
+  c.arc(76, 75, 61, 0, 7)
+  c.clip()
+  c.drawImage(art.hud, 18, 16, 169, 169, 13, 12, 126, 126)
+  c.restore()
+  textAt('♥ ♥ ♥', 194, 55, 30)
+  c.fillStyle = '#351425'
+  c.fillRect(141, 67, 113, 10)
+  c.strokeStyle = '#d1996d'
+  c.strokeRect(141, 67, 113, 10)
+  c.fillStyle = '#e6ac66'
+  c.fillRect(142, 68, (111 * (state.xp % 100)) / 100, 8)
+  textAt(state.xp + ' XP', 196, 99, 16)
+  let f = floor(),
+    local = p.y - 1100 * f
+  plaque(['III', 'II', 'I'][f] + '   ✦   ' + names[f], W / 2, 50)
+  c.save()
+  c.translate(W - 95, 92)
+  c.fillStyle = '#26121fea'
+  c.strokeStyle = '#b98160'
+  c.lineWidth = 4
+  c.beginPath()
+  c.arc(0, 0, 71, 0, 7)
+  c.fill()
+  c.stroke()
+  c.lineWidth = 1
+  c.strokeRect(-56, -22, 112, 44)
+  for (let o of objects)
+    if (Math.floor(o.y / 1100) === f && labels[o.id]) {
+      c.fillStyle = ['book', 'map'].includes(o.id) ? '#ffe58f' : '#a16459'
+      c.fillRect((o.x - 900) / 16 - 4, ((o.y % 1100) - 720) / 13 - 4, 9, 7)
+    }
+  if (f > 0) textAt('↑', 18, -33)
+  if (f < 2) textAt('↓', 18, 43)
+  c.fillStyle = '#78ecd4'
+  c.beginPath()
+  c.arc((p.x - 900) / 16, (local - 720) / 13, 4, 0, 7)
+  c.fill()
+  c.restore()
+  for (let j = 1; j <= 2; j++) {
+    let y = j * 1100 + 455 - cam.y,
+      x = stairs - cam.x
+    if (x < 110 || x > W - 110) continue
+    if (y > 80 && y < H - 35)
+      plaque('W  ↑  ' + names[j - 1], x, x > W - 255 ? Math.max(y, 206) : y)
+    if (y - 540 > 170 && (x < W - 255 || y - 540 > 200) && y - 540 < H - 32)
+      plaque('S  ↓  ' + names[j], x, y - 540)
+  }
+  let o = near()
+  if (o) plaque('E   ·   ' + labels[o.id], W / 2, H - 65)
+  else if (local < 455 || local > 1015)
+    plaque('W  ↑     Лестница     ↓  S', W / 2, H - 65)
+  textAt('WASD   Ходьба     ·     E   Действие', 166, H - 32, 17)
+}
