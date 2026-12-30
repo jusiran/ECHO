@@ -14,9 +14,9 @@ let p = spawn(),
   moving = false
 function resize() {
   let scale = Math.max(
-    innerWidth / 1500,
-    innerHeight / 880,
-    Math.min(innerWidth / 1100, innerHeight / 720),
+    innerWidth / 1800,
+    innerHeight / 1040,
+    Math.min(innerWidth / 1600, innerHeight / 880),
   )
   W = innerWidth / scale
   H = innerHeight / scale
@@ -24,6 +24,8 @@ function resize() {
   canvas.width = W * d
   canvas.height = H * d
   c.setTransform(d, 0, 0, d, 0, 0)
+  c.imageSmoothingEnabled = true
+  c.imageSmoothingQuality = 'high'
 }
 resize()
 onresize = resize
@@ -51,7 +53,7 @@ function update(dt) {
   stride += delta / 30
   let k = 1 - Math.exp(-10 * dt)
   cam.x += (clamp(p.x - W / 2, 0, 1800 - W) - cam.x) * k
-  cam.y += (clamp(p.y - H * 0.7, 0, 3300 - H) - cam.y) * k
+  cam.y += (roomCameraY() - cam.y) * k
 }
 function frame(ms) {
   let dt = Math.min(0.034, (ms - last) / 1000)
@@ -63,11 +65,14 @@ function frame(ms) {
   }
   requestAnimationFrame(frame)
 }
-function shadow(x, y, w, h) {
-  c.fillStyle = '#16091485'
-  c.beginPath()
-  c.ellipse(x, y, w, h, 0, 0, 7)
-  c.fill()
+function shadow(x,y,w,h){
+  // Soft cast/contact shadow and a narrow darker anchor. Feet and pots
+  // meet the same floor coordinate used for depth sorting and collision.
+  c.save();c.translate(x,y);c.scale(1,h/w)
+  const g=c.createRadialGradient(0,0,w*.12,0,0,w*1.12)
+  g.addColorStop(0,'rgba(19,8,18,.62)');g.addColorStop(.57,'rgba(21,9,20,.43)');g.addColorStop(1,'rgba(19,8,18,0)')
+  c.fillStyle=g;c.fillRect(-w*1.15,-w*1.15,w*2.3,w*2.3);c.restore()
+  c.fillStyle='#130a15a8';c.beginPath();c.ellipse(x,y,w*.55,h*.44,0,0,Math.PI*2);c.fill()
 }
 function glow(x, y, r, a = 0.25) {
   let g = c.createRadialGradient(x, y, 0, x, y, r)
@@ -82,8 +87,8 @@ function actor(o) {
   c.save()
   c.translate(o.x, o.y)
   c.scale(hero ? p.face : -1, 1)
-  shadow(0, 0, 45, 11)
-  let h = (o.h || 198) + (walk ? 0 : Math.sin(t * 2 + o.x) * 1.6)
+  shadow(0, 0, 40, 11)
+  let h = (o.h || 198)
   let img =
     art[hero ? (walk ? 'step' + (Math.floor(stride) % 4) : 'hero') : o.id]
   if (img) {
