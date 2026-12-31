@@ -18,10 +18,10 @@ button:hover,button:focus-visible,.prime{background:#ecc295;color:#2d101a;border
 #board .menu-plaque{position:absolute;left:10.4%;width:33.9%;height:10.6%;color:transparent!important;padding:0;border:none!important;border-radius:0;background:transparent!important;outline:none!important;box-shadow:none!important;opacity:1;z-index:2}
 #board .menu-plaque::before{position:absolute;content:"";inset:5% 3.8%;pointer-events:none;background-image:var(--menu-image);background-repeat:no-repeat;background-size:var(--crop-size);background-position:var(--crop-pos);clip-path:polygon(8% 0,100% 1%,90% 98%,0 99%);transition:transform 150ms ease,filter 150ms ease;transform-origin:center;filter:var(--normal-filter,none)}
 #board .menu-plaque:disabled::before{filter:brightness(.68) saturate(.63)}
-body:not(.pad-mode) #board .menu-plaque:not(:disabled):hover::before,body:not(.pad-mode) #board:not(:has(button:not(:disabled):hover)) .menu-plaque:not(:disabled):focus-visible::before,body.pad-mode #board .menu-plaque:not(:disabled).pad-focus::before{transform:translateX(1.7%) scale(1.055);filter:var(--hover-filter,drop-shadow(0 5px 5px #0e080e))}
+body:not(.pad-mode) #board .menu-plaque:not(:disabled):hover::before,body:not(.pad-mode) #board:not(:has(button:not(:disabled):hover)) .menu-plaque:not(:disabled):focus-visible::before,body.pad-mode #board .menu-plaque:not(:disabled).pad-focus::before{transform:translateX(1.7%) scale(1.055);filter:var(--hover-filter,brightness(1.09) drop-shadow(0 5px 5px #0e080e))}
 #board #load{position:absolute;left:11%;width:33%;top:91%;height:6%;color:#eabf98!important;font-size:clamp(14px,1.66vw,28px);border:none!important;background:transparent!important;outline:none!important;box-shadow:none!important}
-#board #load span{display:inline-block;transition:transform 150ms ease}
-body:not(.pad-mode) #board #load:hover span,body:not(.pad-mode) #board:not(:has(button:not(:disabled):hover)) #load:focus-visible span,body.pad-mode #board #load.pad-focus span{transform:scale(1.06) translateY(-2px);filter:drop-shadow(0 3px 4px #0a050a)}
+#board #load span{display:inline-block;transition:transform 150ms ease,filter 150ms ease}
+body:not(.pad-mode) #board #load:hover span,body:not(.pad-mode) #board:not(:has(button:not(:disabled):hover)) #load:focus-visible span,body.pad-mode #board #load.pad-focus span{transform:scale(1.06) translateY(-2px);filter:brightness(1.09) drop-shadow(0 3px 4px #0a050a)}
 @media(prefers-reduced-motion:reduce){#board .menu-plaque::before,#board #load span{transition:none}}
 #veil{background:#110913ac;backdrop-filter:blur(4px)}
 article{width:min(680px,94vw);max-height:91vh;overflow:auto;background:radial-gradient(ellipse at top,#492332,#22121f 74%);border:1px solid #dfaa76;outline:1px solid #8b5345;outline-offset:5px;padding:26px 34px;box-shadow:0 15px 80px #08030c;line-height:1.45}
@@ -102,7 +102,7 @@ body.pad-mode #actionHelp{display:none}
 <nav id="quick" hidden></nav>
 <section id="menu"><div id="board">
 <i class="menu-rail-mark" aria-hidden="true"></i>
-<button class="menu-plaque" style="top:37.25%;--crop-size:302.89855% 1001.06383%;--crop-pos:16.69643% 41.91263%;--normal-filter:brightness(.73) saturate(1.05) hue-rotate(-14deg);--hover-filter:brightness(.73) saturate(1.05) hue-rotate(-14deg) drop-shadow(0 5px 5px #0e080e)" id="new">Новая игра</button>
+<button class="menu-plaque" style="top:37.25%;--crop-size:302.89855% 1001.06383%;--crop-pos:16.69643% 41.91263%;--normal-filter:brightness(.73) saturate(1.05) hue-rotate(-14deg);--hover-filter:brightness(.73) saturate(1.05) hue-rotate(-14deg) brightness(1.09) drop-shadow(0 5px 5px #0e080e)" id="new">Новая игра</button>
 <button class="menu-plaque" style="top:50.05%;--crop-size:319.08397% 1057.30337%;--crop-pos:16.55052% 55.98592%" id="continue">Продолжить</button>
 <button class="menu-plaque" style="top:62.05%;--crop-size:319.08397% 1069.31818%;--crop-pos:16.55052% 69.16764%" id="settings">Настройки</button>
 <button class="menu-plaque" style="top:73.85%;--crop-size:321.53846% 1081.60920%;--crop-pos:16.49306% 82.08431%" id="exit">Выход</button>

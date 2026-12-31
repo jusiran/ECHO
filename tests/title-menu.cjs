@@ -8,16 +8,16 @@ await page.waitForFunction(()=>$('#new').onclick)
 const ids=['new','continue','settings','exit']
 const states=()=>page.evaluate(ids=>Object.fromEntries(ids.map(id=>{const el=document.getElementById(id),p=getComputedStyle(el,'::before'),c=getComputedStyle(el);return [id,{transform:p.transform,filter:p.filter,box:c.boxShadow,background:c.backgroundColor,rect:el.getBoundingClientRect().toJSON()}]})),ids)
 const settle=()=>page.waitForTimeout(200)
-const only=async id=>{await settle();const current=await states();for(const k of ids){assert.equal(current[k].transform==='none',k!==id,k);assert.equal(current[k].box,'none');assert.equal(current[k].background,'rgba(0, 0, 0, 0)');assert.deepEqual(current[k].rect,base[k].rect)}}
+const only=async id=>{await settle();const current=await states();for(const k of ids){assert.equal(current[k].transform==='none',k!==id,k);assert.equal(current[k].filter.includes('brightness(1.09)'),k===id,k+' luminosity');assert.equal(current[k].box,'none');assert.equal(current[k].background,'rgba(0, 0, 0, 0)');assert.deepEqual(current[k].rect,base[k].rect)}}
 const base=await states();assert(await page.locator('#continue').isDisabled());await only(null)
-await page.screenshot({path:'/tmp/v17-neutral.png'})
-for(const id of ['new','settings','exit']){await page.hover('#'+id);await only(id);await page.screenshot({path:'/tmp/v17-'+id+'.png'})}
+await page.screenshot({path:'/tmp/v18-neutral.png'})
+for(const id of ['new','settings','exit']){await page.hover('#'+id);await only(id);await page.screenshot({path:'/tmp/v18-'+id+'.png'})}
 await page.hover('#continue',{force:true});await only(null)
 await page.mouse.move(1100,100);await only(null)
 await page.keyboard.press('Tab');await only('new');await page.keyboard.press('Tab');await only('settings')
 await page.evaluate(()=>{mockPads=[mockPad]});await page.waitForFunction(()=>padState.connected&&padState.armed)
 await page.evaluate(()=>{mockPad.buttons[13].pressed=true;mockPad.buttons[13].value=1});await page.waitForTimeout(85);await page.evaluate(()=>{mockPad.buttons[13].pressed=false;mockPad.buttons[13].value=0});await page.waitForFunction(()=>document.body.classList.contains('pad-mode'))
-const selected=await page.evaluate(()=>padUI.selected.id);assert(ids.includes(selected));await only(selected);await page.screenshot({path:'/tmp/v17-gamepad.png'})
+const selected=await page.evaluate(()=>padUI.selected.id);assert(ids.includes(selected));await only(selected);await page.screenshot({path:'/tmp/v18-gamepad.png'})
 await page.mouse.move(1100,100);await page.keyboard.press('Tab');await page.locator('#settings').click();await page.waitForFunction(()=>!$('#veil').hidden);await page.locator('#close').click()
 await page.locator('#new').click();await page.waitForFunction(()=>$('#menu').hidden)
 await page.reload();await page.waitForFunction(()=>$('#new').onclick);assert(!(await page.locator('#continue').isDisabled()))
