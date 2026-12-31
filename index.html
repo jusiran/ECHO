@@ -27,6 +27,7 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 #toast{position:fixed;bottom:13%;left:50%;transform:translateX(-50%);background:#230f1bf5;border:1px solid #eabb85;padding:12px 22px;z-index:5}
 #quote{background:#f2cc9c;color:#331621;padding:22px;font-size:23px;border-radius:2px;overflow-wrap:anywhere}
 #status{color:#ffd590;overflow-wrap:anywhere}
+#voiceReview{margin:14px 0;padding:12px 15px;border:1px solid #c48a61;background:#2e1724;overflow-wrap:anywhere}#voiceReview .voice-raw{padding:10px;background:#1a0e17}#voiceReview mark{background:#77473f;color:#ffd9a8;padding:1px 5px}#voiceReview .voice-corrections{padding-left:22px;line-height:1.75}#voiceReview strong{color:#e8c99a}#voiceReview .row{margin-bottom:0}
 .music-settings{border:1px solid #885445;padding:12px 16px;margin:12px 0}.music-settings legend{color:#ffe1b3;padding:0 7px}.music-settings a{color:#f6cb90}.music-settings .sub{overflow-wrap:anywhere}.music-settings input[type=range]{max-width:45%;vertical-align:middle}.music-settings .row{margin:8px 0}
 </style>
 <nav id="quick" hidden></nav>
@@ -1285,7 +1286,7 @@ async function webVoicePCM(blob){
   }
   return pcm
 }
-async function webVoiceListen({onactive,onprocessing,onresult,onerror,onready=()=>{},onprogress=()=>{}}){
+async function webVoiceListen({onactive,onprocessing,onresult,onerror,onrecorded=()=>{},onready=()=>{},onprogress=()=>{}}){
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){onerror('Нет доступа к микрофону. Открой сайт по HTTPS и проверь браузер.');return}
   const token=session;let stream=null,rec=null,chunks=[],timeout=null,cancelled=false,stopRequested=false,job=null,bytes=0
   const cleanup=()=>{cancelled=true;job?.cancel();clearTimeout(timeout);if(rec?.state==='recording'){rec.onstop=null;rec.stop()}stream?.getTracks().forEach(x=>x.stop());chunks=[]}
@@ -1314,6 +1315,7 @@ async function webVoiceListen({onactive,onprocessing,onresult,onerror,onready=()
       try{
         const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});chunks=[]
         if(!blob.size)throw Error('Запись пуста. Попробуй ещё раз.')
+        onrecorded(blob)
         onprogress('Подготавливаю записанное аудио…')
         let decodeTimer
         const pcm=await Promise.race([webVoicePCM(blob),new Promise((_,reject)=>{decodeTimer=setTimeout(()=>reject(Error('Браузер слишком долго обрабатывает аудио. Повтори запись.')),10000)})]).finally(()=>clearTimeout(decodeTimer))
@@ -1387,7 +1389,7 @@ async function neuralSpeak(text,onend,onerror){
     await audio.play()
   }catch(e){if(token===session){cancelExtraVoice();onerror(e.message||'Нейросетевая озвучка недоступна.')}}
 }
-async function neuralListen({onactive,onprocessing,onresult,onerror}){
+async function neuralListen({onactive,onprocessing,onresult,onerror,onrecorded=()=>{}}){
   if(!localServing()){onerror('Запусти локальный сервер ECHO (см. README) или выбери браузерную систему.');return}
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){onerror('Микрофон или запись недоступны в браузере.');return}
   const token=session, controller=new AbortController();let stream=null,rec=null,chunks=[],timeout=null,stopped=false,bytes=0
@@ -1406,6 +1408,7 @@ async function neuralListen({onactive,onprocessing,onresult,onerror}){
       onprocessing();try{
         const body=new Blob(chunks,{type:rec.mimeType||'audio/webm'});chunks=[]
         if(!body.size)throw Error('Запись пуста. Попробуй ещё раз.')
+        onrecorded(body)
         const r=await fetch('/api/stt',{method:'POST',headers:{'Content-Type':body.type},body,signal:controller.signal})
         if(!r.ok)throw Error('Whisper недоступен. Проверь локальный сервер.')
         const data=await r.json();if(token!==session)return;if(typeof data.text!=='string')throw Error('Сервер не вернул текст.')
@@ -1414,6 +1417,76 @@ async function neuralListen({onactive,onprocessing,onresult,onerror}){
     }
     rec.start(500);timeout=setTimeout(finish,120000)
   }catch(e){if(token===session){cancelExtraVoice();onerror('Не удалось включить микрофон. Проверь разрешение браузера.')}}
+}
+
+/* Conservative, voice-only transcript review. It does NOT infer the utterance
+ * from the expected definition. Suggestions are never a score by themselves.
+ * Only visible practice may propose individual substitutions and the player
+ * must explicitly confirm that those are the words they actually said. */
+const voiceReviewWords=s=>norm(String(s)).normalize('NFC').split(' ').filter(Boolean)
+function voiceWordDistance(a,b){
+  let row=Array.from({length:b.length+1},(_,i)=>i)
+  for(let i=1;i<=a.length;i++){
+    const next=[i]
+    for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1))
+    row=next
+  }
+  return row[b.length]
+}
+function voiceConsonants(s){
+  const devoiced={б:'п',в:'ф',г:'к',д:'т',з:'с',ж:'ш'}
+  return s.replace(/[аеёиоуыэюяьъй]/gu,'').replace(/[бвгдзж]/gu,c=>devoiced[c])
+}
+function voicePrefixLength(a,b){let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;return i}
+// Never suggest changing logical/quantitative language, mathematical comparison
+// words, numeric expressions, negation prefixes or named structural contrasts.
+const voiceProtectedWord=/^(?:не(?:$|т$)|ни$|никто|ничто|никог|нельзя|без$|бесконеч|отсутств|все$|всяк|кажд|любо|некотор|существ|единств|только|лишь|ровно|хотя|всегда|никогда|больш|меньш|равен|равн|равно|нерав|максим|миним|полож|отриц|возраст|убыва|прав|лев|внутр|внеш|истин|лож|инъек|сюръек|биек|симметр|асимметр|рефлекс|транзитив|коммут|ассоциат|дистриб|ориентир|ортогон|параллел|перпендикуляр|нол|нул|один|одн|одного|два$|двух|двое|двум|две$|три$|трех|трем|трое|четыр|пят|шест|сем[ьи]|восем|девят|десят|двадц|тридц|сорок|девяност|сот|тысяч|миллион|перв|втор|трет|четвер|седьм|восьм)/u
+const voiceMeaningPrefixes=['не','анти','без','бес','под','над','макро','микро','псевдо','квази','суб','супер','контр','гипер','гипо','ультра']
+function voiceMathSignature(s){
+  const text=String(s).normalize('NFC').toLocaleLowerCase('ru')
+  const numbers=text.match(/\d+(?:[.,]\d+)?/gu)||[]
+  const math=text.match(/[\p{Script=Latin}\p{Script=Greek}\d+−×÷=≠≤≥<>±∈∉⊂⊆∪∩∧∨¬∀∃√∑∫^%/\\*]/gu)||[]
+  const signs=text.match(/(?:^|[\s(=])[−-]\s*\d|[\p{Script=Latin}\p{Script=Greek}\d]\s*[−-]\s*[\p{Script=Latin}\p{Script=Greek}\d]/gu)||[]
+  const delims=math.length?(text.match(/[()\[\]{}|]/gu)||[]):[]
+  const formulaPunctuation=math.length?(text.match(/[\p{Script=Latin}\p{Script=Greek}\d]\s*[,.:;]\s*[\p{Script=Latin}\p{Script=Greek}\d]/gu)||[]).map(x=>x.replace(/\s/gu,'')):[]
+  return JSON.stringify([numbers.map(x=>x.replace(',','.')),math,signs.map(x=>x.replace(/\s/gu,'').replace(/−/gu,'-')),delims,formulaPunctuation])
+}
+function voiceExact(expected,heard){
+  return norm(expected)===norm(heard)&&voiceMathSignature(expected)===voiceMathSignature(heard)
+}
+function voiceWordMatch(expected,heard){
+  if(expected===heard)return 'exact'
+  if(!/^[а-я]+$/u.test(expected)||!/^[а-я]+$/u.test(heard)||Math.min(expected.length,heard.length)<5)return 'unsafe'
+  if(voiceProtectedWord.test(expected)||voiceProtectedWord.test(heard))return 'unsafe'
+  if(voiceMeaningPrefixes.some(p=>expected.startsWith(p)!==heard.startsWith(p)))return 'unsafe'
+  const len=Math.max(expected.length,heard.length),distance=voiceWordDistance(expected,heard),prefix=voicePrefixLength(expected,heard)
+  const a=voiceConsonants(expected),b=voiceConsonants(heard),cd=voiceWordDistance(a,b),cl=Math.max(a.length,b.length,1)
+  if(Math.abs(expected.length-heard.length)<=2&&(prefix>=2||a===b)&&distance<=Math.max(1,Math.floor(len*.30))&&cd<=Math.max(1,Math.floor(cl*.24)))return 'near'
+  // Limited low-confidence phonetic match, only with a shared long prefix and
+  // a corroborating sentence alignment. The UI explicitly asks the player to
+  // verify it; the rule cannot independently establish correct speech.
+  if(Math.min(expected.length,heard.length)>=7&&prefix>=3&&Math.min(expected.length,heard.length)/len>=.7&&cl>=5&&cd/cl<=.43&&distance/len<=.60)return 'weak'
+  return 'unsafe'
+}
+function voiceReview(expected,heard){
+  if(!String(heard).trim())return {kind:'empty',changes:[]}
+  if(voiceExact(expected,heard))return {kind:'exact',changes:[]}
+  if(voiceMathSignature(expected)!==voiceMathSignature(heard)||voiceMathSignature(expected)!=='[[],[],[],[],[]]')return {kind:'ambiguous',changes:[]}
+  const targets=voiceReviewWords(expected),actual=voiceReviewWords(heard)
+  if(targets.length!==actual.length||targets.length<3||targets.length>300)return {kind:'ambiguous',changes:[]}
+  const changes=[];let exact=0,weak=0
+  for(let i=0;i<targets.length;i++){
+    if(actual[i]===targets[i]){exact++;continue}
+    // Avoid swapped/reordered words and matching the wrong repeated occurrence.
+    if(targets.includes(actual[i])||actual.includes(targets[i]))return {kind:'ambiguous',changes:[]}
+    const match=voiceWordMatch(targets[i],actual[i])
+    if(match==='unsafe')return {kind:'ambiguous',changes:[]}
+    if(match==='weak')weak++
+    changes.push({index:i,heard:actual[i],expected:targets[i],confidence:match})
+  }
+  if(!changes.length||exact<Math.ceil(targets.length*.5)||weak>1||changes.length>4)return {kind:'ambiguous',changes:[]}
+  if(weak&&(targets.length<6||!changes.some(x=>x.confidence==='near')||changes.some(x=>x.confidence==='weak'&&![-2,-1,1,2].some(d=>targets[x.index+d]!==undefined&&targets[x.index+d]===actual[x.index+d]))))return {kind:'ambiguous',changes:[]}
+  return {kind:'review',changes,actual,targets}
 }
 
 const examples = [
@@ -1560,7 +1633,7 @@ function lesson(o, auto = true) {
       (recall
         ? '<p>Воспроизведи определение по памяти.</p>'
         : '<p id="quote"></p>') +
-      '<p id="status" role="status"></p><textarea id="answer" rows="3" placeholder="Ответ голосом или с клавиатуры" spellcheck="false"></textarea><div class="row" id="controls"></div><div class="row" id="bottom"></div>',    undefined,
+      '<p id="status" role="status"></p><textarea id="answer" rows="3" placeholder="Ответ голосом или с клавиатуры" spellcheck="false"></textarea><div class="row" id="controls"></div><div id="voiceReview" aria-live="polite" hidden></div><div class="row" id="bottom"></div>',    undefined,
     true,
   )
   if (!recall) $('#quote').textContent = o.content
@@ -1568,7 +1641,59 @@ function lesson(o, auto = true) {
     answer = $('#answer'),
     row = $('#controls'),
     R = window.SpeechRecognition || window.webkitSpeechRecognition
-  let active = false, finishLocal = null
+  let active = false, finishLocal = null, voiceAttempt=null, recordedBlob=null
+  const reviewBox=$('#voiceReview')
+  function clearReview(){reviewBox.hidden=true;reviewBox.replaceChildren()}
+  function receivedVoice(text){
+    clearReview()
+    voiceAttempt={raw:String(text||''),edited:false}
+    answer.value=voiceAttempt.raw
+    status.textContent=voiceAttempt.raw?'Проверь распознанный текст и нажми «Проверить». Ошибка распознавания не уменьшит прогресс.':'Ответ не записан. Повтори или введи текст.'
+  }
+  function forgetVoice(){voiceAttempt=null;recordedBlob=null;clearReview()}
+  function replayRecording(){
+    if(!recordedBlob)return
+    stopVoice();let url=null,audio=null
+    const cleanup=()=>{if(audio){audio.onended=audio.onerror=null;audio.pause();audio.removeAttribute('src')}if(url){URL.revokeObjectURL(url);url=null}}
+    try{url=URL.createObjectURL(recordedBlob);audio=new Audio(url);voiceCleanup=cleanup
+      audio.onended=()=>cancelExtraVoice();audio.onerror=()=>{cancelExtraVoice();notice('Не удалось воспроизвести запись.')}
+      Promise.resolve(audio.play()).catch(()=>{cancelExtraVoice();notice('Не удалось воспроизвести запись.')})
+    }catch{cleanup()}
+  }
+  function showVoiceReview(){
+    clearReview();reviewBox.hidden=false
+    const original=voiceAttempt.raw
+    const heading=document.createElement('p');heading.className='sub';heading.textContent='Распознанная речь (исходный текст):';reviewBox.append(heading)
+    const raw=document.createElement('p');raw.className='voice-raw';raw.textContent=original||'Запись пуста.';reviewBox.append(raw)
+    const proposal=!recall&&!voiceAttempt.edited&&voiceExact(original,answer.value)?voiceReview(o.content,original):{kind:'ambiguous'}
+    if(proposal.kind==='review'){
+      const explanation=document.createElement('p');explanation.textContent='Возможно, распознавание исказило отдельные слова. Проверь каждую замену по своей записи.';reviewBox.append(explanation)
+      const list=document.createElement('ul');list.className='voice-corrections'
+      for(const change of proposal.changes){
+        const li=document.createElement('li'),heard=document.createElement('mark'),wanted=document.createElement('strong')
+        heard.textContent=change.heard;wanted.textContent=change.expected
+        li.append(heard,document.createTextNode(' → '),wanted);list.append(li)
+      }
+      reviewBox.append(list)
+      const b=btn('Да, я произнёс(ла) именно эти слова',()=>{
+        // Only the confirmed, individually displayed substitutions are applied.
+        if(!voiceAttempt||voiceAttempt.raw!==original||voiceAttempt.edited||recall)return
+        const fixed=proposal.actual.slice()
+        for(const change of proposal.changes)fixed[change.index]=change.expected
+        if(!voiceExact(o.content,fixed.join(' ')))return
+        answer.value=fixed.join(' ');completeCorrect()
+      },reviewBox)
+      b.className='prime'
+      status.textContent='Похоже на ошибку распознавания. Прогресс не уменьшен.'
+    }else{
+      status.textContent=recall?'Распознанный ответ не подтверждён. Проверь свою запись и исправь текст по памяти; можно повторить без штрафа.':'Распознанный ответ не подтверждён. Возможно, ошибка распознавания или пропуск; прогресс не уменьшен.'
+    }
+    const actions=document.createElement('div');actions.className='row';reviewBox.append(actions)
+    if(recordedBlob)btn('Прослушать мою запись',replayRecording,actions)
+    btn('Ошибка распознавания · повторить без штрафа',()=>{stopVoice();lesson(o,false)},actions)
+    btn('Исправить распознанный текст вручную',()=>{answer.focus();status.textContent='Исправь только слова, которые ты действительно произнёс(ла), и проверь снова.'},actions)
+    if(!recall)btn('Это моя ошибка',()=>{stopVoice();completeWrong()},actions)
+  }
   let mic = btn('Микрофон', () => (active ? finish() : listen()), row)
   mic.disabled = !R && !voiceIsNeural()
   let cancelWeb = btn('Отменить', () => {stopVoice();reset();status.textContent='Отменено. Можно начать снова.'}, row)
@@ -1586,32 +1711,27 @@ function lesson(o, auto = true) {
       },
       $('#bottom'),
     )
+  function completeWrong(){
+    const text=answer.value
+    if(!recall)state.counts[id]=Math.max(0,n-1)
+    lesson(o,false)
+    $('#status').textContent=(recall?'Не совпало. Попробуй ещё раз по памяти.':'Ошибка. Успешных повторений · '+state.counts[id]+' из 5. Повтори ещё раз.')+' Твой ответ — '+text
+  }
   function submit() {
-    let val = norm(answer.value)
-    if (active) {
-      finish()
-      return notice('Дождись завершения записи и проверь текст')
-    }
-    if (!val) return notice('Сначала дай ответ')
+    let val=norm(answer.value)
+    if(active){finish();return notice('Дождись завершения записи и проверь текст')}
+    if(!val){if(voiceAttempt){showVoiceReview();return}return notice('Сначала дай ответ')}
     stopVoice()
-    if (val !== norm(o.content)) {
-      if (!recall) state.counts[id] = Math.max(0, n - 1)
-      lesson(o, false)
-      let st = $('#status')
-      st.textContent =
-        (recall
-          ? 'Не совпало. Попробуй ещё раз по памяти.'
-          : 'Ошибка. Успешных повторений · ' +
-            state.counts[id] +
-            ' из 5. Повтори ещё раз.') +
-        ' Твой ответ — ' +
-        answer.value
-      return
+    const matches=voiceAttempt?voiceExact(o.content,answer.value):val===norm(o.content)
+    if(!matches){
+      if(voiceAttempt){showVoiceReview();return}
+      return completeWrong()
     }
-    if (!recall) {
-      state.counts[id] = n + 1
-      return lesson(o)
-    }
+    completeCorrect()
+  }
+  function completeCorrect(){
+    stopVoice()
+    if(!recall){state.counts[id]=n+1;return lesson(o)}
     let reward = !state.learned.includes(id)
     if (reward) {
       state.learned.push(id)
@@ -1636,6 +1756,9 @@ function lesson(o, auto = true) {
     }
   }
   answer.oninput = () => {
+    clearReview()
+    if(voiceAttempt&&!voiceAttempt.raw.trim())voiceAttempt=null
+    if(voiceAttempt){voiceAttempt.edited=true;status.textContent='Правка распознанного текста; проверка слов остаётся точной.'}
     if (
       active || voiceCleanup || recognizer ||
       window.speechSynthesis?.speaking ||
@@ -1643,7 +1766,7 @@ function lesson(o, auto = true) {
     ) {
       stopVoice()
       reset()
-      status.textContent = 'Ввод с клавиатуры'
+      status.textContent = voiceAttempt?'Правка распознанного текста':'Ввод с клавиатуры'
     }
   }
   function reset() {
@@ -1674,11 +1797,12 @@ function lesson(o, auto = true) {
       if(voiceIsWeb()){mic.disabled=true;check.disabled=true;cancelWeb.hidden=false;active=true;status.textContent='Проверяю готовность Whisper…'}
       const listenNetwork=voiceIsWeb()?webVoiceListen:neuralListen
       listenNetwork({
-        onactive: f => {mic.disabled=false;active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись (не более двух минут) и проверь текст.';answer.value=''},
+        onactive: f => {forgetVoice();mic.disabled=false;active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись (не более двух минут) и проверь текст.';answer.value=''},
         onprocessing: () => {mic.disabled=true;check.disabled=true;cancelWeb.hidden=!voiceIsWeb();status.textContent='Whisper распознаёт запись…'},
         onready: msg=>{reset();status.textContent=msg},
         onprogress: msg=>{status.textContent=msg},
-        onresult: text => {reset();answer.value=text;status.textContent=text?'Проверь распознанный текст и нажми «Проверить».':'Ответ не записан. Повтори или введи текст.'},
+        onrecorded: blob=>{recordedBlob=blob},
+        onresult: text => {reset();receivedVoice(text)},
         onerror: msg => {reset();status.textContent=msg+' Повтори или введи текст.'},
       }); return
     }
@@ -1697,12 +1821,10 @@ function lesson(o, auto = true) {
       active = true
       mic.textContent = 'Завершить запись'
       status.textContent = 'Слушаю… Закончи запись и проверь текст.'
-      answer.value = ''
+      forgetVoice();answer.value = ''
       r.onresult = (e) => {
         if (token !== session) return
-        answer.value = Array.from(e.results, (v) => v[0].transcript)
-          .join(' ')
-          .trim()
+        receivedVoice(Array.from(e.results, (v) => v[0].transcript).join(' ').trim());status.textContent='Слушаю… Закончи запись и проверь текст.'
       }
       r.onerror = (e) => {
         if (token !== session) return
@@ -1721,9 +1843,7 @@ function lesson(o, auto = true) {
         if (token === session && recognizer === r) {
           recognizer = null
           reset()
-          status.textContent = answer.value
-            ? 'Проверь распознанный текст и нажми «Проверить».'
-            : 'Ответ не записан. Повтори или введи текст.'
+          receivedVoice(answer.value)
         }
       }
       r.start()
