@@ -69,7 +69,7 @@ function actionRoom(i){
  const room=actionRooms[i]
  act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.exitReady=false;act.noise=null
  act.keys.clear();act.touch={x:0,y:0};act.particles=[];act.projectiles=[];act.transition=0
- act.solids=[...room.walls,...room.cover];act.enemies=room.enemies.map(([x,y,type],id)=>({id,x,y,homeX:x,homeY:y,type,hp:type==='brute'?2:1,phase:'patrol',timer:0,facing:id%2?1:-1,angle:(id*2.39)%6.28,alert:false,path:[],pathTime:0,stagger:0,hit:false,patrolTime:0,patrolTarget:null,lastX:x,lastY:y,flash:0,walk:0}))
+ act.solids=[...room.walls,...room.cover];act.enemies=room.enemies.map(([x,y,type],id)=>({id,x,y,homeX:x,homeY:y,type,hp:1,phase:'patrol',timer:0,facing:id%2?1:-1,angle:(id*2.39)%6.28,alert:false,path:[],pathTime:0,stagger:0,hit:false,patrolTime:0,patrolTarget:null,lastX:x,lastY:y,flash:0,walk:0}))
  actionBuildGrid();actionBuildScene();actionVisionInit();act.bgKey='';actionCamera(1,true);$('#actionOverlay').hidden=true;actionHUD();actionMusicSync()
 }
 function actionResize(){
@@ -173,8 +173,8 @@ function actionDoStrike(){
  // A single committed directional cut, two targets only if they genuinely overlap the arc.
  if(!candidates.length)act.misses++
  for(const e of candidates.slice(0,2)){
- let dx=e.x-act.x,dy=e.y-act.y,dist=Math.max(1,Math.hypot(dx,dy));e.hp--;e.stagger=.19;e.phase='recover';e.timer=e.hp?.42:.15;e.flash=.16
- act.shake=Math.max(act.shake,5);act.hitStop=.026;actionBurst(e.x,e.y,e.hp?'#e4be88':'#8c4a4b',e.hp?13:24);effectsPlay('archive-hit',.76,.92+Math.random()*.12)
+ let dx=e.x-act.x,dy=e.y-act.y,dist=Math.max(1,Math.hypot(dx,dy));e.hp=0;e.stagger=.19;e.phase='recover';e.timer=.15;e.flash=.16
+ act.shake=Math.max(act.shake,5);act.hitStop=.026;actionBurst(e.x,e.y,'#8c4a4b',24);effectsPlay('archive-hit',.76,.92+Math.random()*.12)
  for(let j=0;j<4;j++)actionMove(e,dx/dist*7,dy/dist*7,actionEnemyStats[e.type]?.r||16)
  if(!e.hp){actionBlood(e.x,e.y,act.slashAngle);actionKillReaction(e);act.combo=act.comboTime>0?act.combo+1:1;act.comboTime=2.3;act.score+=100*act.combo;act.shake=6}
  }
@@ -359,8 +359,11 @@ function actionVisionUpdate(dt,force=false){
  act.visionPolygon=points;act.visionVersion=(act.visionVersion||0)+1
  function maskPath(g){g.beginPath();for(let i=0;i<points.length;i++){let [xx,yy]=points[i];i?g.lineTo(xx*VISION_SCALE,yy*VISION_SCALE):g.moveTo(xx*VISION_SCALE,yy*VISION_SCALE)}g.closePath()}
  const seen=act.seen.getContext('2d');seen.fillStyle='#fff';maskPath(seen);seen.fill()
- const f=act.fog.getContext('2d');f.globalCompositeOperation='source-over';f.clearRect(0,0,act.fog.width,act.fog.height);f.fillStyle='#100c17eb';f.fillRect(0,0,act.fog.width,act.fog.height)
- f.globalCompositeOperation='destination-out';f.globalAlpha=.37;f.drawImage(act.seen,0,0);f.globalAlpha=1;maskPath(f);f.fillStyle='#fff';f.fill();f.globalCompositeOperation='source-over'
+ const f=act.fog.getContext('2d');f.globalCompositeOperation='source-over';f.clearRect(0,0,act.fog.width,act.fog.height);f.fillStyle='#19132150';f.fillRect(0,0,act.fog.width,act.fog.height)
+ f.globalCompositeOperation='destination-out';f.globalAlpha=.56;f.drawImage(act.seen,0,0);f.globalAlpha=1;maskPath(f);f.fillStyle='#fff';f.fill();f.globalCompositeOperation='source-over'
+}
+function actionClipVision(g){
+ g.save();g.beginPath();for(let i=0;i<act.visionPolygon.length;i++){const [x,y]=act.visionPolygon[i];i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.clip()
 }
 function actionDrawBlood(g,mark){
  if(state.archiveLessBlood)return
@@ -389,6 +392,48 @@ function actionBladeFrame(){
  if(act.cool>ACTION_CD-ACTION_WIND-ACTION_SWING-.11)return 4
  return 0
 }
+// Grip coordinates measured directly in the original transparent sprite pixels.
+// These are the visible forward fists (or the cuff on rear-facing art), not body-centre guesses.
+const HERO_GRIPS={
+ action_hero:[136,235],action_hero_up:[27,245],action_hero_down:[35,257],
+ step0:[176,205],step1:[132,223],step2:[202,182],step3:[108,227]
+}
+function actionHeroPose(){
+ const frame=actionBladeFrame(),dir=frame?act.slashAngle:act.angle
+ let pose='action_hero',side=true
+ if(Math.sin(dir)<-.72&&art.action_hero_up){pose='action_hero_up';side=false}
+ else if(Math.sin(dir)>.72&&art.action_hero_down){pose='action_hero_down';side=false}
+ if(side&&frame)pose=['action_hero','step1','step0','step2','step3'][frame]
+ else if(side&&Math.hypot(act.lastVX,act.lastVY)>20&&act.dash<=0){const step='step'+Math.floor(act.step/24)%4;if(art[step])pose=step}
+ if(!art[pose])pose='action_hero'
+ const hero=art[pose],h=77,w=h*hero.width/hero.height,offset=[0,-3,3,5,2][frame]
+ const flip=side?(Math.abs(Math.cos(dir))>.17?(Math.cos(dir)>=0?1:-1):(act.facing||1)):1
+ const sx=frame===1?1.02:1,sy=frame===1?.96:1
+ const x=act.x+Math.cos(dir)*offset,y=act.y+Math.sin(dir)*offset
+ const [px,py]=HERO_GRIPS[pose]||HERO_GRIPS.action_hero
+ // Mirror/scale relative to exactly the same origin as the body draw.
+ const gripX=x+(px/hero.width-.5)*w*flip*sx,gripY=y+(py/hero.height-.54)*h*sy
+ return {frame,dir,pose,hero,side,flip,sx,sy,x,y,h,w,gripX,gripY,weaponAngle:dir+[0,-1.23,-.52,.62,1.14][frame]}
+}
+function actionDrawGrippedSword(g,p){
+ // Handle passes through actual grip. Blade roots at guard, and fist pixels overlay
+ // center of hilt so no gap remains at any facing or keyframe.
+ const {gripX:x,gripY:y,weaponAngle:a,flip}=p
+ g.save();g.translate(x,y);g.rotate(a)
+ g.lineCap='round';g.strokeStyle='#21161a';g.lineWidth=5.5;g.beginPath();g.moveTo(-5.4,0);g.lineTo(5.5,0);g.stroke()
+ g.strokeStyle='#825a43';g.lineWidth=2.4;g.beginPath();g.moveTo(-4.6,0);g.lineTo(4.5,0);g.stroke()
+ for(let n=-4;n<5;n+=2.6){g.strokeStyle='#c8a47a';g.lineWidth=.85;g.beginPath();g.moveTo(n,-1);g.lineTo(n+.7,1);g.stroke()}
+ g.fillStyle='#22404a';g.strokeStyle='#120e12';g.lineWidth=1.2;g.beginPath();g.ellipse(5.6,0,1.7,4.0,0,0,Math.PI*2);g.fill();g.stroke()
+ // A slender, slightly curved katana; exact point at hilt never translates along the blade.
+ g.beginPath();g.moveTo(6,-1.8);g.quadraticCurveTo(29,-2.3,55,-4.2);g.lineTo(60,-5.7);g.quadraticCurveTo(57,-1,50,.0);g.quadraticCurveTo(25,2.4,6,1.5);g.closePath();g.fillStyle='#e2d4b8';g.fill();g.strokeStyle='#24202a';g.lineWidth=.9;g.stroke()
+ g.beginPath();g.moveTo(7,-.8);g.quadraticCurveTo(30,-1.3,57,-4.1);g.strokeStyle='#fff0ce';g.lineWidth=.85;g.stroke();g.restore()
+ // Use the approved existing clenched-hand pixels from step2 as a tiny grip overlay.
+ // For an idle/back/open-palm pose this also visibly closes the hand around the handle.
+ g.save();g.translate(x,y);if(p.pose==='action_hero_up'||p.pose==='action_hero_down')g.scale(-1,1);else g.scale(flip,1)
+ const fist=art.step2
+ if(fist)g.drawImage(fist,190,168,24,29,-2.65,-3.15,5.3,6.3)
+ g.restore()
+}
 function actionDraw(time){
  const cv=$('#actionCanvas'),g=cv.getContext('2d'),bg=$('#actionBackground'),fogLayer=$('#actionFog'),{x,y,s,d}=act.cam
  const low=state.archiveLowMotion??matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -405,6 +450,7 @@ function actionDraw(time){
  const polygon=(points,fill,stroke='#171016',lw=2)=>{g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}
  const vis=(x,y,pad=110)=>x*s+act.cam.x>-pad&&x*s+act.cam.x<innerWidth+pad&&y*s+act.cam.y>-pad&&y*s+act.cam.y<innerHeight+pad
  const room=actionRooms[act.room],exit=room.exit
+ actionClipVision(g)
  if(vis(...exit)&&actionVisible(...exit)){const [ex,ey]=exit,glow=g.createRadialGradient(ex,ey,4,ex,ey,88);glow.addColorStop(0,act.exitReady?'#f0c77b95':'#4c253846');glow.addColorStop(1,'#c59c5b00');g.fillStyle=glow;g.fillRect(ex-88,ey-88,176,176);g.fillStyle=act.exitReady?'#e6bf79':'#816453';g.font='600 14px Georgia';g.textAlign='center';g.fillText(act.exitReady?(act.room===0?'ЛЕСТНИЦА ↓':'ВЫХОД ◆'):'ЗАПЕРТО',ex,ey-34);g.strokeStyle=act.exitReady?'#dec17c':'#74514d';g.lineWidth=2;g.beginPath();g.arc(ex,ey,28,0,Math.PI*2);g.stroke();polygon([[ex,ey-13],[ex+12,ey],[ex,ey+13],[ex-12,ey]],act.exitReady?'#e5bf7d':'#3e2e35',act.exitReady?'#ffe6b0':'#986951')}
  for(const mark of act.blood)if(vis(mark.x,mark.y)&&actionVisible(mark.x,mark.y))actionDrawBlood(g,mark)
  for(const e of act.enemies){
@@ -426,33 +472,23 @@ function actionDraw(time){
  }else polygon([[-22,-12],[4,-20],[21,-7],[21,7],[4,20],[-22,12]],'#4d4045')
  g.restore()
  if(e.alertFlash>0){g.fillStyle='#edc18a';g.font='bold 17px Georgia';g.textAlign='center';g.fillText('!',e.x,e.y-spec.r-15)}else if(e.alert&&e.phase!=='lunge'){g.fillStyle='#d5a77c';g.fillRect(e.x-1.5,e.y-spec.r-12,3,4)}
- if(e.type==='brute'){for(let i=0;i<2;i++){g.fillStyle=i<e.hp?'#dca76e':'#45242e';g.fillRect(e.x-13+i*14,e.y-43,11,4)}}
+
  }
  for(const q of act.projectiles){if(!vis(q.x,q.y)||!actionVisible(q.x,q.y))continue;oval(q.x,q.y,8,8,'#8e3e3a');oval(q.x,q.y,4,4,'#eed0a6');g.strokeStyle='#c88a67';g.lineWidth=2;g.beginPath();g.moveTo(q.x,q.y);g.lineTo(q.x-q.vx*.052,q.y-q.vy*.052);g.stroke()}
- // The actual approved hub heroine pixel assets are upright; choose directional pose and mirror horizontally only.
- oval(act.x+2,act.y+23,15,7,'#0b070baa')
- g.save();g.translate(act.x,act.y)
- const bladeFrame=actionBladeFrame(),dir=bladeFrame?act.slashAngle:act.angle
- let pose='action_hero'
- if(Math.sin(dir)<-.72&&art.action_hero_up)pose='action_hero_up';else if(Math.sin(dir)>.72&&art.action_hero_down)pose='action_hero_down'
- const side=pose==='action_hero'
- if(side&&!bladeFrame&&Math.hypot(act.lastVX,act.lastVY)>20&&act.dash<=0){const step='step'+Math.floor(act.step/24)%4;if(art[step])pose=step}
- const bodyOffset=[0,-3,3,5,2][bladeFrame];g.translate(Math.cos(dir)*bodyOffset,Math.sin(dir)*bodyOffset);if(bladeFrame===1)g.scale(1.02,.96);if(side)g.scale(Math.abs(Math.cos(dir))>.17?(Math.cos(dir)>=0?1:-1):(act.facing||1),1)
- const hero=art[pose]||art.action_hero
- if(hero){
-  const h=77,w=h*hero.width/hero.height,sprite=actionActorInk(pose,w)
-  // Center of torso aligns with collision; boots anchor at ground contact.
-  g.drawImage(sprite,-w*.5,-h*.54,w,h)
- }else polygon([[-11,-26],[11,-26],[15,22],[-13,22]],'#7c4c49')
  g.restore()
- // Blade is independently aimed; only the held weapon / slash arc rotates.
- g.save();g.translate(act.x+Math.cos(dir)*bodyOffset,act.y+5+Math.sin(dir)*bodyOffset);g.rotate(dir+[0,-1.23,-.52,.62,1.14][bladeFrame])
- g.strokeStyle='#22171d';g.lineWidth=6;g.beginPath();g.moveTo(7,7);g.lineTo(42,8);g.stroke();g.strokeStyle='#dbccb4';g.lineWidth=2.2;g.beginPath();g.moveTo(12,7);g.lineTo(42,8);g.stroke();g.strokeStyle='#b68b65';g.lineWidth=3;g.beginPath();g.moveTo(10,3);g.lineTo(10,11);g.stroke();g.restore()
+ // The exact approved character pixels stay upright. Pose and weapon share one transform/grip.
+ oval(act.x+2,act.y+23,15,7,'#0b070baa')
+ const heroPose=actionHeroPose(),{frame:bladeFrame,dir,pose,hero,side,flip,sx:hsx,sy:hsy,x:hx,y:hy,h,w,gripX,gripY}=heroPose
+ g.save();g.translate(hx,hy);g.scale(hsx*flip,hsy)
+ if(hero)g.drawImage(actionActorInk(pose,w),-w*.5,-h*.54,w,h)
+ else polygon([[-11,-26],[11,-26],[15,22],[-13,22]],'#7c4c49')
+ g.restore()
+ actionDrawGrippedSword(g,heroPose)
  if(act.wind>0){g.save();g.translate(act.x,act.y);g.rotate(act.slashAngle);g.strokeStyle='#d0a47a99';g.lineWidth=1;g.setLineDash([5,4]);g.beginPath();g.arc(0,0,ACTION_REACH,-.86,.86);g.stroke();g.restore()}
  if(act.slash>0){
- const a=act.slashAngle,alpha=bladeFrame===2?.94:.64;g.save();g.translate(act.x,act.y);g.rotate(a);g.globalAlpha=alpha
- const start=bladeFrame===2?-.92:-.32,end=bladeFrame===2?.16:.95
- g.fillStyle='#ebc694';g.beginPath();g.arc(0,0,ACTION_REACH+3,start,end);g.arc(0,0,ACTION_REACH-21,end,start,true);g.closePath();g.fill();g.strokeStyle='#fff0c8';g.lineWidth=2;g.stroke();g.restore()
+ const a=act.slashAngle,alpha=bladeFrame===2?.75:.51;g.save();g.translate(gripX,gripY);g.rotate(a);g.globalAlpha=alpha
+ const start=bladeFrame===2?-1.03:-.47,end=bladeFrame===2?-.40:.78
+ g.beginPath();g.arc(0,0,60,start,end);g.arc(0,0,43,end,start,true);g.closePath();g.fillStyle='#e6c594';g.fill();g.strokeStyle='#fff0c8';g.lineWidth=1.5;g.stroke();g.restore()
  }
  for(const q of act.particles){if(!vis(q.x,q.y)||!actionVisible(q.x,q.y))continue;g.globalAlpha=Math.min(1,q.life*4);g.fillStyle=q.color;g.fillRect(q.x,q.y,2.6,2.6)}g.globalAlpha=1
  if(act.aim&&act.mode==='play'){const {x,y}=act.aim;g.strokeStyle=act.cool>0?'#ab756c':'#efcf9b';g.lineWidth=1.3;g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.moveTo(x-12,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(x+12,y);g.moveTo(x,y-12);g.lineTo(x,y-5);g.moveTo(x,y+5);g.lineTo(x,y+12);g.stroke()}
@@ -466,9 +502,14 @@ function actionDraw(time){
  const radar=$('#actionRadar'),rg=radar.getContext('2d'),mw=radar.width-12,mh=radar.height-12,mx=6,my=6
  rg.clearRect(0,0,radar.width,radar.height);rg.fillStyle='#100b13ed';rg.fillRect(1,1,mw+10,mh+10);rg.strokeStyle='#82614e';rg.strokeRect(1,1,mw+10,mh+10)
  if(!act.miniMap||act.miniRoom!==act.room){act.miniMap=document.createElement('canvas');act.miniMap.width=act.seen.width;act.miniMap.height=act.seen.height;act.miniRoom=act.room}
- if(act.miniVersion!==act.visionVersion){act.miniVersion=act.visionVersion;const m=act.miniMap.getContext('2d'),w=act.miniMap.width,h=act.miniMap.height
- m.globalCompositeOperation='source-over';m.clearRect(0,0,w,h);m.fillStyle='#3d3038';m.fillRect(0,0,w,h);m.fillStyle='#a18a70';for(const [x,y,ww,hh] of act.visionWalls)m.fillRect(x*VISION_SCALE,y*VISION_SCALE,ww*VISION_SCALE,hh*VISION_SCALE)
- m.globalCompositeOperation='destination-in';m.drawImage(act.seen,0,0);m.globalCompositeOperation='source-over'}
+ if(act.miniVersion!==act.visionVersion){
+ act.miniVersion=act.visionVersion;const m=act.miniMap.getContext('2d'),w=act.miniMap.width,h=act.miniMap.height
+ m.globalCompositeOperation='source-over';m.clearRect(0,0,w,h);m.fillStyle='#2e2630';m.fillRect(0,0,w,h);m.fillStyle='#655c63'
+ for(const [x,y,ww,hh] of act.visionWalls)m.fillRect(x*VISION_SCALE,y*VISION_SCALE,ww*VISION_SCALE,hh*VISION_SCALE)
+ if(!act.miniLit||act.miniLit.width!==w||act.miniLit.height!==h){act.miniLit=document.createElement('canvas');act.miniLit.width=w;act.miniLit.height=h}
+ const lit=act.miniLit.getContext('2d');lit.globalCompositeOperation='source-over';lit.clearRect(0,0,w,h);lit.fillStyle='#46383d';lit.fillRect(0,0,w,h);lit.fillStyle='#b49b81';for(const [x,y,ww,hh] of act.visionWalls)lit.fillRect(x*VISION_SCALE,y*VISION_SCALE,ww*VISION_SCALE,hh*VISION_SCALE)
+ lit.globalCompositeOperation='destination-in';lit.drawImage(act.seen,0,0);lit.globalCompositeOperation='source-over';m.drawImage(act.miniLit,0,0)
+ }
  rg.drawImage(act.miniMap,mx,my,mw,mh)
  if(actionVisible(...exit)){rg.fillStyle=act.exitReady?'#efc17d':'#826c53';rg.fillRect(mx+exit[0]/A_W*mw-2,my+exit[1]/A_H*mh-2,4,4)}
  rg.fillStyle='#f5d6a5';rg.beginPath();rg.arc(mx+act.x/A_W*mw,my+act.y/A_H*mh,3,0,Math.PI*2);rg.fill()
