@@ -1,6 +1,6 @@
 /* ECHO — Пепельный архив. Original top-down action scene. */
 const act={active:false,hp:1,blood:[],facing:1,lastVX:0,lastVY:0,grazeFlash:0,grazeCount:0,slow:0,transition:0,visibility:null,seen:null,fog:null,visionTick:0,visionWalls:[],visionPolygon:[],wind:0,attackPhase:"ready",attackCount:0,misses:0,projectiles:[],cameraX:0,cameraY:0,screenAim:null,redFlash:0,hitStop:0,noise:null,exitReady:false,room:0,mode:'',x:115,y:400,angle:0,aim:null,keys:new Set(),playerR:16,slash:0,slashAngle:0,cool:0,dash:0,dashCool:0,inv:0,particles:[],enemies:[],solids:[],score:0,combo:0,comboTime:0,elapsed:0,deaths:0,shake:0,last:0,cam:{x:0,y:0,s:1},touch:{x:0,y:0},audio:null,paint:null,step:0}
-const A_CELL=20, ACTION_CD=.60, ACTION_WIND=.085, ACTION_SWING=.12, ACTION_REACH=90, ACTION_DASH_CD=1.35
+const A_CELL=20, ACTION_CD=.60, ACTION_WIND=.085, ACTION_SWING=.16, ACTION_REACH=90, ACTION_SWEEP_HALF=1.48, ACTION_BLADE_LENGTH=60, ACTION_BLADE_PAD=8, ACTION_DASH_CD=1.35
 function actionBoot(){
  const root=document.createElement('section');root.id='actionScene';root.hidden=true
  root.innerHTML='<canvas id="actionBackground" aria-hidden="true"></canvas><canvas id="actionCanvas" aria-label="Пепельный архив"></canvas><canvas id="actionFog" aria-hidden="true"></canvas><canvas id="actionRadar" aria-hidden="true"></canvas><div id="actionHud"><div><span class="act-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ</span><strong id="actionRoom"></strong><small id="actionObjective"></small></div><div class="act-right"><strong id="actionScore"></strong><small id="actionCombo"></small><span id="actionHealth"></span></div></div><div id="actionMeters"><div><span id="bladeLabel">КАТАНА</span><i><b id="bladeMeter"></b></i></div><div><span id="dashLabel">РЫВОК</span><i><b id="dashMeter"></b></i></div></div><div id="actionHelp">WASD · курсор · ЛКМ / пробел — катана · Shift — рывок · Esc — пауза</div><div id="actionTouch"><div id="actionJoystick"><i></i></div><button id="actionDash">Рывок</button><button id="actionStrike">Удар</button><button id="actionPause">Ⅱ</button></div><div id="actionFade" hidden></div><div id="actionOverlay" hidden><div class="action-card"><span class="act-eyebrow">E C H O  /  ПЕПЕЛЬНЫЙ АРХИВ</span><h1 id="actionTitle"></h1><p id="actionText"></p><div class="row"><button id="actionPrimary" class="prime"></button><button id="actionLeave">В хаб</button></div><label class="action-motion"><input type="checkbox" id="actionLowMotion"> Меньше тряски камеры</label><label class="action-motion"><input type="checkbox" id="actionLessBlood"> Убрать следы крови</label></div></div>'
@@ -67,7 +67,7 @@ function actionKey(e){
 }
 function actionRoom(i){
  const room=actionRooms[i]
- act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.exitReady=false;act.noise=null
+ act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
  act.keys.clear();act.touch={x:0,y:0};act.particles=[];act.projectiles=[];act.transition=0
  act.solids=[...room.walls,...room.cover];act.enemies=room.enemies.map(([x,y,type],id)=>({id,x,y,homeX:x,homeY:y,type,hp:1,phase:'patrol',timer:0,facing:id%2?1:-1,angle:(id*2.39)%6.28,alert:false,path:[],pathTime:0,stagger:0,hit:false,patrolTime:0,patrolTarget:null,lastX:x,lastY:y,flash:0,walk:0}))
  actionBuildGrid();actionBuildScene();actionVisionInit();act.bgKey='';actionCamera(1,true);$('#actionOverlay').hidden=true;actionHUD();actionMusicSync()
@@ -159,25 +159,73 @@ function actionDash(){
 }
 function actionSlash(){
  if(act.mode!=='play'||act.cool>0||act.dash>0)return false
- act.entrySafe=false;act.wind=ACTION_WIND;act.cool=ACTION_CD;act.attackPhase='wind';act.slashAngle=act.angle;act.attackCount++
+ act.entrySafe=false;act.wind=ACTION_WIND;act.cool=ACTION_CD;act.attackPhase='wind';act.slashAngle=act.angle;act.attackCount++;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[]
  actionNoise(155)
  return true
 }
 function actionDoStrike(){
+ // Damage begins only when the visible blade starts moving from the wind-up edge.
  act.slash=ACTION_SWING;act.attackPhase='swing';act.shake=Math.max(act.shake,2);effectsPlay('archive-slash',.84,.96+Math.random()*.08)
- const candidates=act.enemies.filter(e=>{
- if(e.hp<=0)return false
- const dx=e.x-act.x,dy=e.y-act.y,dist=Math.hypot(dx,dy),diff=Math.atan2(Math.sin(Math.atan2(dy,dx)-act.slashAngle),Math.cos(Math.atan2(dy,dx)-act.slashAngle))
- return dist<ACTION_REACH+(e.type==='brute'?9:0)&&Math.abs(diff)<.86&&actionLOS(act.x,act.y,e.x,e.y)
- }).sort((a,b)=>Math.hypot(a.x-act.x,a.y-act.y)-Math.hypot(b.x-act.x,b.y-act.y))
- // A single committed directional cut, two targets only if they genuinely overlap the arc.
- if(!candidates.length)act.misses++
- for(const e of candidates.slice(0,2)){
- let dx=e.x-act.x,dy=e.y-act.y,dist=Math.max(1,Math.hypot(dx,dy));e.hp=0;e.stagger=.19;e.phase='recover';e.timer=.15;e.flash=.16
- act.shake=Math.max(act.shake,5);act.hitStop=.026;actionBurst(e.x,e.y,'#8c4a4b',24);effectsPlay('archive-hit',.76,.92+Math.random()*.12)
- for(let j=0;j<4;j++)actionMove(e,dx/dist*7,dy/dist*7,actionEnemyStats[e.type]?.r||16)
- if(!e.hp){actionBlood(e.x,e.y,act.slashAngle);actionKillReaction(e);act.combo=act.comboTime>0?act.combo+1:1;act.comboTime=2.3;act.score+=100*act.combo;act.shake=6}
+}
+function actionSlashClear(x,y,xx,yy){
+ // Exact slab segment/rectangle intersections, including thin walls and low cover.
+ // Unlike coarse marching, a large time step cannot step across a narrow obstacle.
+ const len=Math.hypot(xx-x,yy-y);if(len<.01)return true
+ if(!actionValid(x,y,1))return false
+ const dx=(xx-x)/len,dy=(yy-y)/len
+ for(const r of act.solids)if(actionRayRect(x,y,dx,dy,r,len)<len-.1)return false
+ return true
+}
+function actionBladeSample(progress,x,y,u=0){
+ const t=clamp(progress,0,1),p=actionHeroPose({frame:t<.5?2:3,progress:t,x,y,dir:act.slashAngle})
+ const dx=Math.cos(p.weaponAngle),dy=Math.sin(p.weaponAngle)
+ let len=ACTION_BLADE_LENGTH
+ if(!actionValid(p.gripX,p.gripY,1)||!actionSlashClear(x,y,p.gripX,p.gripY))len=0
+ else for(const r of act.solids)len=actionRayRect(p.gripX,p.gripY,dx,dy,r,len)
+ return {t,u,x,y,gx:p.gripX,gy:p.gripY,dx,dy,len,tipX:p.gripX+dx*len,tipY:p.gripY+dy*len}
+}
+function actionSweepContact(e,fromX=e.x,fromY=e.y){
+ if(!e.hp||!act.sweepStep?.length)return false
+ const r=(actionEnemyStats[e.type]?.r||16)+ACTION_BLADE_PAD
+ for(const b of act.sweepStep){
+  if(b.len<6)continue
+  // Sample target movement at the same instant as the blade, including a hound
+  // rushing across the arc before its own contact attack is allowed to resolve.
+  const ex=fromX+(e.x-fromX)*b.u,ey=fromY+(e.y-fromY)*b.u
+  const dx=ex-b.x,dy=ey-b.y
+  if(dx*dx+dy*dy>(ACTION_REACH+r)*(ACTION_REACH+r))continue
+  // The committed half-plane is forward-facing; no hit on a target behind the player.
+  if(dx*Math.cos(act.slashAngle)+dy*Math.sin(act.slashAngle)<-1)continue
+  const along=clamp((ex-b.gx)*b.dx+(ey-b.gy)*b.dy,6,b.len)
+  const cx=b.gx+b.dx*along,cy=b.gy+b.dy*along
+  if((ex-cx)*(ex-cx)+(ey-cy)*(ey-cy)>r*r)continue
+  if(!actionSlashClear(b.x,b.y,ex,ey)||!actionSlashClear(b.gx,b.gy,cx,cy))continue
+  // Contact on the same substep wins over the enemy's subsequent direct attack.
+  e.x=ex;e.y=ey;actionKillFromSweep(e,b);return true
  }
+ return false
+}
+function actionKillFromSweep(e,b){
+ if(!e.hp)return
+ let dx=e.x-b.x,dy=e.y-b.y,dist=Math.max(1,Math.hypot(dx,dy));e.hp=0;e.stagger=.19;e.phase='recover';e.timer=.15;e.flash=.16;act.sweepHits++
+ act.shake=Math.max(act.shake,5);act.hitStop=Math.max(act.hitStop,.026);actionBurst(e.x,e.y,'#8c4a4b',24);effectsPlay('archive-hit',.76,.92+Math.random()*.12)
+ for(let j=0;j<4;j++)actionMove(e,dx/dist*7,dy/dist*7,actionEnemyStats[e.type]?.r||16)
+ actionBlood(e.x,e.y,act.slashAngle);actionKillReaction(e);act.combo=act.comboTime>0?act.combo+1:1;act.comboTime=2.3;act.score+=100*act.combo;act.shake=6
+}
+function actionAdvanceSweep(start,end,u0,u1,x0,y0,x1,y1){
+ // Angular samples and the actual hand poses are shared with rendering. Always
+ // include both interval endpoints and the hand-pose discontinuity at mid-sweep.
+ const n=Math.max(1,Math.ceil((end-start)*2*ACTION_SWEEP_HALF/.075)),times=[]
+ for(let i=0;i<=n;i++)times.push(start+(end-start)*i/n)
+ if(start<.5&&end>=.5)times.push(.5-.00001,.5)
+ times.sort((a,b)=>a-b)
+ act.sweepStep=times.map(t=>{
+  const u=u0+(u1-u0)*(end>start?(t-start)/(end-start):0)
+  return actionBladeSample(t,x0+(x1-x0)*u,y0+(y1-y0)*u,u)
+ })
+ for(const b of act.sweepStep){act.sweepTrace.push(b);if(act.sweepTrace.length>56)act.sweepTrace.shift()}
+ // Every valid target is evaluated, not only the two closest to a cursor ray.
+ for(const e of act.enemies)actionSweepContact(e)
 }
 function actionBurst(x,y,color,n){for(let i=0;i<n;i++){let a=Math.random()*Math.PI*2,v=38+Math.random()*190;act.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.15+Math.random()*.32,color})}}
 function actionBlood(x,y,angle){
@@ -238,6 +286,7 @@ function actionEnemy(e,dt){
  if(!act.entrySafe&&los&&d<spec.sight){if(!e.alert)e.alertFlash=.4;e.alert=true;e.lastX=act.x;e.lastY=act.y;e.searchTime=3.2;e.searchTarget=null}
  if(e.phase==='lunge'){
   const oldX=e.x,oldY=e.y;actionMove(e,Math.cos(e.angle)*spec.burst*dt,Math.sin(e.angle)*spec.burst*dt,r);e.walk+=Math.hypot(e.x-oldX,e.y-oldY)
+  if(actionSweepContact(e,oldX,oldY))return
   if(e.type==='hound')actionBurst(e.x,e.y,'#9b7866',Math.random()<.30?1:0)
   const near=Math.hypot(e.x-act.x,e.y-act.y),core=r+act.playerR+3
   if(!e.hit&&near<core+12&&actionLOS(e.x,e.y,act.x,act.y))e.hit=actionHurt(e,near<=core)
@@ -278,19 +327,22 @@ function actionEnemy(e,dt){
  for(const o of act.enemies){if(o===e||!o.hp)continue;let dd=Math.hypot(e.x-o.x,e.y-o.y),gap=r+(actionEnemyStats[o.type]?.r||16)+9;if(dd<gap&&dd>.01){vx+=(e.x-o.x)/dd*(gap-dd)*10;vy+=(e.y-o.y)/dd*(gap-dd)*10}}
  let mag=Math.max(1,Math.hypot(vx,vy)/speed);let xx=e.x,yy=e.y
  actionMove(e,vx/mag*dt,vy/mag*dt,r);e.walk+=Math.hypot(e.x-xx,e.y-yy)
+ if(actionSweepContact(e,xx,yy))return
  if(Math.hypot(e.x-xx,e.y-yy)<.08){e.pathTime=0;if(patrol)e.patrolTime=0}
 }
 function actionUpdate(dt){
  if(act.mode==='transition'){actionTransition(dt);return}
  if(act.mode!=='play')return
- act.elapsed+=dt
+ act.elapsed+=dt;act.sweepStep=[]
  if(act.hitStop>0){act.hitStop=Math.max(0,act.hitStop-dt);return}
- act.cool=Math.max(0,act.cool-dt);act.slash=Math.max(0,act.slash-dt);act.dashCool=Math.max(0,act.dashCool-dt);act.inv=Math.max(0,act.inv-dt);act.shake=Math.max(0,act.shake-dt*28);act.redFlash=Math.max(0,act.redFlash-dt);act.grazeFlash=Math.max(0,act.grazeFlash-dt);act.slow=Math.max(0,act.slow-dt);act.comboTime-=dt
- if(act.wind>0){act.wind-=dt;if(act.wind<=0){act.wind=0;actionDoStrike()}}
+ let sweepStart=null,sweepEnd=null,sweepU0=0,sweepU1=1
+ if(act.slash>0){const prev=act.slash;sweepStart=1-prev/ACTION_SWING;sweepU1=Math.min(1,prev/Math.max(dt,.0001));act.slash=Math.max(0,prev-dt);sweepEnd=1-act.slash/ACTION_SWING}
+ act.cool=Math.max(0,act.cool-dt);act.dashCool=Math.max(0,act.dashCool-dt);act.inv=Math.max(0,act.inv-dt);act.shake=Math.max(0,act.shake-dt*28);act.redFlash=Math.max(0,act.redFlash-dt);act.grazeFlash=Math.max(0,act.grazeFlash-dt);act.slow=Math.max(0,act.slow-dt);act.comboTime-=dt
+ if(act.wind>0){const prev=act.wind;act.wind-=dt;if(act.wind<=0){act.wind=0;actionDoStrike();sweepStart=0;sweepU0=clamp(prev/Math.max(dt,.0001),0,1);const active=Math.max(0,dt-prev);act.slash=Math.max(0,ACTION_SWING-active);sweepEnd=1-act.slash/ACTION_SWING;sweepU1=Math.min(1,sweepU0+ACTION_SWING/Math.max(dt,.0001))}}
  if(act.cool<=0)act.attackPhase='ready';else if(act.wind<=0&&act.slash<=0)act.attackPhase='recover'
  let v=actionDir(),speed=act.slow>0?235:295;if(Math.hypot(v.x,v.y)>.05||act.dash>0)act.entrySafe=false
  if(act.dash>0){act.dash=Math.max(0,act.dash-dt);v=act.dashDir;speed=780;actionBurst(act.x,act.y,'#c7a185',Math.random()<.38?1:0)}
- else if(act.cool>0)speed*=act.wind>0||act.slash>0?.36:.74
+ else if(act.cool>0)speed*=act.wind>0||act.slash>0||sweepStart!==null?.36:.74
  const xx=act.x,yy=act.y;actionMove(act,v.x*speed*dt,v.y*speed*dt,act.playerR)
  // Solid bodies: dash can thread past a monster but normal walking cannot.
  if(act.dash<=0)for(const e of act.enemies){if(e.hp<=0)continue;let dx=act.x-e.x,dy=act.y-e.y,d=Math.hypot(dx,dy),r=act.playerR+(actionEnemyStats[e.type]?.r||16)-2;if(d<r&&d>.01){actionMove(act,dx/d*(r-d),dy/d*(r-d),act.playerR);}}
@@ -298,7 +350,9 @@ function actionUpdate(dt){
  if(act.screenAim){act.aim={x:(act.screenAim.x-act.cam.x)/act.cam.s,y:(act.screenAim.y-act.cam.y)/act.cam.s};act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}else if(Math.hypot(v.x,v.y)>.1)act.angle=Math.atan2(v.y,v.x)
  if(Math.abs(Math.cos(act.angle))>.17)act.facing=Math.cos(act.angle)>=0?1:-1
  act.step+=Math.hypot(act.x-xx,act.y-yy);if(act.step>95){act.step=0;effectsPlay('stone-'+(1+Math.floor(Math.random()*6)),.25,1.1)}
+ if(sweepStart!==null)actionAdvanceSweep(sweepStart,sweepEnd,sweepU0,sweepU1,xx,yy,act.x,act.y)
  for(let e of act.enemies){actionEnemy(e,dt);if(act.mode!=='play')break}
+ if(sweepEnd!==null&&sweepEnd>=1&&act.sweepHits===0)act.misses++
  for(const q of act.projectiles){q.life-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;if(!actionValid(q.x,q.y,5))q.life=0;else if(Math.hypot(q.x-act.x,q.y-act.y)<act.playerR+12){const dist=Math.hypot(q.x-act.x,q.y-act.y);actionHurt(q,dist<=act.playerR+2);q.life=0}}
  act.projectiles=act.projectiles.filter(q=>q.life>0)
  for(const q of act.particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt}act.particles=act.particles.filter(q=>q.life>0)
@@ -398,8 +452,8 @@ const HERO_GRIPS={
  action_hero:[136,235],action_hero_up:[27,245],action_hero_down:[35,257],
  step0:[176,205],step1:[132,223],step2:[202,182],step3:[108,227]
 }
-function actionHeroPose(){
- const frame=actionBladeFrame(),dir=frame?act.slashAngle:act.angle
+function actionHeroPose(sample=null){
+ const frame=sample?.frame??actionBladeFrame(),dir=sample?.dir??(frame?act.slashAngle:act.angle),progress=sample?.progress??(act.slash>0?1-act.slash/ACTION_SWING:frame===4?1:0)
  let pose='action_hero',side=true
  if(Math.sin(dir)<-.72&&art.action_hero_up){pose='action_hero_up';side=false}
  else if(Math.sin(dir)>.72&&art.action_hero_down){pose='action_hero_down';side=false}
@@ -409,11 +463,11 @@ function actionHeroPose(){
  const hero=art[pose],h=77,w=h*hero.width/hero.height,offset=[0,-3,3,5,2][frame]
  const flip=side?(Math.abs(Math.cos(dir))>.17?(Math.cos(dir)>=0?1:-1):(act.facing||1)):1
  const sx=frame===1?1.02:1,sy=frame===1?.96:1
- const x=act.x+Math.cos(dir)*offset,y=act.y+Math.sin(dir)*offset
+ const x=(sample?.x??act.x)+Math.cos(dir)*offset,y=(sample?.y??act.y)+Math.sin(dir)*offset
  const [px,py]=HERO_GRIPS[pose]||HERO_GRIPS.action_hero
  // Mirror/scale relative to exactly the same origin as the body draw.
  const gripX=x+(px/hero.width-.5)*w*flip*sx,gripY=y+(py/hero.height-.54)*h*sy
- return {frame,dir,pose,hero,side,flip,sx,sy,x,y,h,w,gripX,gripY,weaponAngle:dir+[0,-1.23,-.52,.62,1.14][frame]}
+ return {frame,dir,pose,hero,side,flip,sx,sy,x,y,h,w,gripX,gripY,weaponAngle:dir+(frame===0?0:frame===1?-ACTION_SWEEP_HALF:frame===4?ACTION_SWEEP_HALF:(2*clamp(progress,0,1)-1)*ACTION_SWEEP_HALF)}
 }
 function actionDrawGrippedSword(g,p){
  // Handle passes through actual grip. Blade roots at guard, and fist pixels overlay
@@ -484,11 +538,22 @@ function actionDraw(time){
  else polygon([[-11,-26],[11,-26],[15,22],[-13,22]],'#7c4c49')
  g.restore()
  actionDrawGrippedSword(g,heroPose)
- if(act.wind>0){g.save();g.translate(act.x,act.y);g.rotate(act.slashAngle);g.strokeStyle='#d0a47a99';g.lineWidth=1;g.setLineDash([5,4]);g.beginPath();g.arc(0,0,ACTION_REACH,-.86,.86);g.stroke();g.restore()}
- if(act.slash>0){
- const a=act.slashAngle,alpha=bladeFrame===2?.75:.51;g.save();g.translate(gripX,gripY);g.rotate(a);g.globalAlpha=alpha
- const start=bladeFrame===2?-1.03:-.47,end=bladeFrame===2?-.40:.78
- g.beginPath();g.arc(0,0,60,start,end);g.arc(0,0,43,end,start,true);g.closePath();g.fillStyle='#e6c594';g.fill();g.strokeStyle='#fff0c8';g.lineWidth=1.5;g.stroke();g.restore()
+ if(act.wind>0){g.save();g.translate(act.x,act.y);g.rotate(act.slashAngle);g.strokeStyle='#d0a47a99';g.lineWidth=1;g.setLineDash([5,4]);g.beginPath();g.arc(0,0,ACTION_REACH,-ACTION_SWEEP_HALF,ACTION_SWEEP_HALF);g.stroke();g.restore()}
+ if((act.slash>0||bladeFrame===4)&&act.sweepTrace?.length>1){
+ // The ribbon uses recorded collision samples (same grip, angle and wall-limited tip),
+ // rather than a second, unrelated decorative cone.
+ const progress=act.slash>0?1-act.slash/ACTION_SWING:1,fade=act.slash>0?1:clamp((act.cool-(ACTION_CD-ACTION_WIND-ACTION_SWING-.11))/.11,0,1)*.52
+ actionClipVision(g)
+ const trace=act.sweepTrace
+ for(let i=1;i<trace.length;i++){
+  const a=trace[i-1],b=trace[i],age=progress-b.t
+  if(age>.57||Math.abs(b.t-a.t)>.16||a.len<10||b.len<10)continue
+  const iA=Math.max(6,a.len-19),iB=Math.max(6,b.len-19)
+  g.globalAlpha=fade*(.16+.42*(1-clamp(age/.57,0,1)))
+  g.beginPath();g.moveTo(a.tipX,a.tipY);g.lineTo(b.tipX,b.tipY);g.lineTo(b.gx+b.dx*iB,b.gy+b.dy*iB);g.lineTo(a.gx+a.dx*iA,a.gy+a.dy*iA);g.closePath();g.fillStyle='#e6c594';g.fill()
+  g.strokeStyle='#fff0c8';g.lineWidth=1.2;g.beginPath();g.moveTo(a.tipX,a.tipY);g.lineTo(b.tipX,b.tipY);g.stroke()
+ }
+ g.restore()
  }
  for(const q of act.particles){if(!vis(q.x,q.y)||!actionVisible(q.x,q.y))continue;g.globalAlpha=Math.min(1,q.life*4);g.fillStyle=q.color;g.fillRect(q.x,q.y,2.6,2.6)}g.globalAlpha=1
  if(act.aim&&act.mode==='play'){const {x,y}=act.aim;g.strokeStyle=act.cool>0?'#ab756c':'#efcf9b';g.lineWidth=1.3;g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.moveTo(x-12,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(x+12,y);g.moveTo(x,y-12);g.lineTo(x,y-5);g.moveTo(x,y+5);g.lineTo(x,y+12);g.stroke()}
