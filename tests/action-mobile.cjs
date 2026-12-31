@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
  p.on('pageerror',e=>{console.error(e);process.exitCode=1})
  await p.goto(process.env.ECHO_TEST_URL||pathToFileURL(process.cwd()+'/ECHO.html').href);await p.waitForFunction(()=>$('#new').onclick);await p.locator('#new').tap()
  await p.evaluate('p.x=875;p.y=2960;snap();draw()')
- await p.evaluate(()=>action({code:'KeyE'}));await p.getByRole('button',{name:'I · Запретная библиотека'}).tap();await p.locator('#actionPrimary').tap()
+ await p.evaluate(()=>action({code:'KeyE'}));await p.getByRole('button',{name:'Отправиться в архив'}).tap();await p.locator('#actionPrimary').tap()
  await p.locator('#actionJoystick').waitFor({state:'visible'});await p.locator('#actionStrike').waitFor({state:'visible'})
  await p.evaluate(()=>{act.x=135;act.y=515;act.enemies[0].x=195;act.enemies[0].y=515;act.enemies[0].phase='recover';act.enemies[0].timer=5})
  await p.locator('#actionStrike').tap();await p.waitForTimeout(160);assert.equal(await p.evaluate(()=>act.enemies[0].hp),0)

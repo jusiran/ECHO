@@ -175,6 +175,51 @@ function actionBuildScene(){
  for(const [x,y] of room.lamps){g.save();g.globalCompositeOperation='screen';let grad=g.createRadialGradient(x,y,4,x,y,121);grad.addColorStop(0,'rgba(215,145,82,.31)');grad.addColorStop(.3,'rgba(187,121,75,.16)');grad.addColorStop(1,'rgba(158,95,70,0)');g.fillStyle=grad;g.fillRect(x-122,y-122,244,244);g.restore()
   oval(x+3,y+4,8,7,'#100d17bb');if(typeof art!=='undefined'&&art.action_lantern?.complete){let im=art.action_lantern;g.drawImage(im,x-7,y-21,14,29)}else{oval(x,y,6,6,'#aa835d');oval(x,y,3,3,'#f1cb85');line(x-5,y+6,x+5,y+6,'#38232a',2)}}
  const vign=g.createRadialGradient(A_W*.5,A_H*.52,210,A_W*.5,A_H*.52,880);vign.addColorStop(0,'#1c112100');vign.addColorStop(.72,'#180b2840');vign.addColorStop(1,'#080610a6');g.fillStyle=vign;g.fillRect(0,0,A_W,A_H)
- // Door markers remain legible on dark materials; the live scene adds exit state.
- for(const [pos,label] of [[room.spawn,'ВХОД'],[room.exit,'ВЫХОД']]){let [x,y]=pos;g.save();g.translate(x,y);g.strokeStyle='#d5b17b7a';g.setLineDash([6,5]);g.lineWidth=2;g.strokeRect(-42,-38,84,76);g.setLineDash([]);g.fillStyle='#ead0a5b0';g.textAlign='center';g.font='600 11px Georgia';g.fillText(label,0,-44);g.restore()}
+ // The expedition's connections are illustrations only: the exact v12
+ // geometry and collision footprints remain unchanged. Live FoW masks these
+ // pre-rendered decorations like every other part of the arena.
+ function landmark(pos,kind,label,angle=0){
+  const [x,y]=pos
+  g.save();g.translate(x,y)
+  if(kind==='stairs'){
+   g.save();g.rotate(angle)
+   // Sunk, bevelled staircase: successive worn treads leading into darkness.
+   polygon([[-44,-38],[44,-38],[44,38],[-44,38]],'#1a1420','#a88b675f')
+   rect(-40,-34,80,68,'#281e2a','#5e4956')
+   g.save();g.beginPath();g.rect(-35,-29,70,58);g.clip()
+   for(let j=0;j<7;j++){
+    const yy=-29+j*8.3,light=31+j*6
+    rect(-35,yy,70,8.3,'rgb('+(light+18)+','+(light+8)+','+(light+11)+')')
+    line(-35,yy+1,35,yy+1,'#c9b18a64',1.8)
+    line(-35,yy+7,35,yy+7,'#16111b9a',1.5)
+    for(let k=0;k<8;k++){let u=-33+rnd()*65,v=yy+2+rnd()*4;line(u,v,u+2+rnd()*3,v+(rnd()-.5)*2,'#ac947142')}
+   }
+   const depth=g.createLinearGradient(0,-29,0,29);depth.addColorStop(0,'#09071195');depth.addColorStop(.58,'#100d1900');depth.addColorStop(1,'#b0986a20');g.fillStyle=depth;g.fillRect(-35,-29,70,58)
+   g.restore()
+   // Bronze stair edging and stony jambs read in the top-down view.
+   for(const side of [-1,1]){
+    let a=side*39;rect(a-3,-34,6,68,'#62515e','#b09770');line(a,-30,a,30,'#d4b37b7a',1.8)
+    for(let j of [-30,30]){oval(a+2,j+3,6,5,'#100e18aa');oval(a,j,4.5,4.5,'#b69c74');oval(a-1,j-1,2.1,2,'#edc78d')}
+   }
+   rect(-35,30,70,5,'#887255','#bba27a')
+   g.restore()
+  } else if(kind==='portal'){
+   // Embedded extraction sigil, kept traversable (no new colliders).
+   oval(2,4,43,35,'#130d1c9a');oval(0,0,42,34,'#3a293d');oval(0,0,36,28,'#211929')
+   for(const r of [39,33,23]){g.strokeStyle=r===33?'#ba9b63b0':'#7d6a5a9c';g.lineWidth=r===33?2:1.6;g.beginPath();g.ellipse(0,0,r,r*.79,0,0,Math.PI*2);g.stroke()}
+   for(let j=0;j<8;j++){g.save();g.rotate(j*Math.PI/4);polygon([[0,-32],[4,-23],[0,-19],[-4,-23]],'#b69b6b9c','#2e243598');g.restore()}
+   polygon([[0,-18],[15,0],[0,18],[-15,0]],'#755773','#c5a471aa')
+   polygon([[0,-10],[8,0],[0,10],[-8,0]],'#c4a26b8c','#e4c28b96')
+  } else {
+   g.strokeStyle='#d5b17b7a';g.setLineDash([6,5]);g.lineWidth=2;g.strokeRect(-42,-38,84,76);g.setLineDash([])
+  }
+  g.fillStyle='#ead0a5b9';g.textAlign='center';g.font='600 11px Georgia';g.fillText(label,0,53);g.restore()
+ }
+ if(act.room===0){
+  landmark(room.spawn,'entry','ВХОД')
+  landmark(room.exit,'stairs','ЛЕСТНИЦА ВНИЗ',Math.PI/2)
+ }else{
+  landmark(room.spawn,'stairs','ЛЕСТНИЦА НАВЕРХ',-Math.PI/2)
+  landmark(room.exit,'portal','ПОРТАЛ ВОЗВРАЩЕНИЯ')
+ }
 }

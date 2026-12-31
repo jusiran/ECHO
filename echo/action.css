@@ -18,3 +18,10 @@
 #actionHealth{display:block;color:#c27168;font-size:19px;letter-spacing:5px;margin-top:3px}
 .action-motion{font-size:13px;color:#c29e86;display:block;margin-top:10px}
 @media (pointer:coarse){#actionMeters{bottom:1%;width:min(360px,48vw)}#actionMeters span{font-size:9px}#actionMeters>div{padding:4px 6px}}
+#actionFade{position:absolute;inset:0;background:#100b14;z-index:12;pointer-events:auto}
+#actionOverlay{z-index:13}
+#actionHealth{font:600 11px Georgia,serif;letter-spacing:1px;color:#e5ad86}
+/* World and fog are cached compositor layers at native map / low mask resolution. */
+#actionBackground,#actionFog{position:absolute;inset:auto;left:0;top:0;pointer-events:none;transform-origin:0 0;will-change:transform}
+#actionFog{image-rendering:auto}
+#actionRadar{position:absolute;inset:auto;top:110px;right:15px;pointer-events:none}
