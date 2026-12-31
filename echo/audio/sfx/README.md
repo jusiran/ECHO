@@ -25,3 +25,6 @@ d9384d00ef387d90183c5173cbc9088834f922673253cd37c9b63d7e88018385  stone-2.ogg
 31d85d85c4e974a821cb255031a0d9f9000a179bb570521f9420cbe35141d206  wood-3.ogg
 c0deab95776ebe113b9165c49dec55e2a882904c8913fc511adb76ffcff387a4  wood-4.ogg
 ```
+
+## v11 original action effects
+The following three files are original filtered-noise, decaying foley effects authored for ECHO (not from the SpritePilot collection): `archive-slash.ogg`, `archive-dash.ogg`, `archive-hit.ogg`. They contain no music or third-party samples.

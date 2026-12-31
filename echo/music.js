@@ -12,7 +12,7 @@ function musicAudio(){
   }return musicState.audio
 }
 function musicVolume(){const n=Number(state.musicVolume);return Number.isFinite(n)?Math.min(1,Math.max(0,n)):.18}
-function musicDesired(){return !!(musicState.source&&musicState.activated&&menu.hidden&&!document.hidden&&!state.musicMuted&&musicVolume()>0&&!musicState.lesson&&!musicState.preview)}
+function musicDesired(){return !!(!act.active&&musicState.source&&musicState.activated&&menu.hidden&&!document.hidden&&!state.musicMuted&&musicVolume()>0&&!musicState.lesson&&!musicState.preview)}
 function musicShowStatus(){
   const box=$('#musicStatus');if(!box)return;const remove=$('#musicRemove');if(remove)remove.disabled=!musicState.local
   if(musicState.error){box.textContent=musicState.error;return}

@@ -12,9 +12,10 @@ const fxInline={},fxExternal={}
 for(const file of fs.readdirSync('echo/audio/sfx').filter(x=>x.endsWith('.ogg'))){
  const name=file.slice(0,-4),filePath='echo/audio/sfx/'+file;fxInline[name]='data:audio/ogg;base64,'+fs.readFileSync(filePath).toString('base64');fxExternal[name]=filePath
 }
-const code=['world','hub','render','music','sfx','ui','word','web-voice','voice','voice-review','study'].map(x=>read(x+'.js')).join('\n')
-function build(assets,music,fx){return read('index.html').replace('/*ASSETS*/',JSON.stringify(assets)).replace('/*MUSIC*/',JSON.stringify(music)).replace('/*EFFECTS*/',JSON.stringify(fx)).replace('/*VOICE_WORKER*/',()=>JSON.stringify(read('web-voice-worker.js')).replace(/<\/script/gi,'<\\/script')).replace('/*GAME*/',code)}
-fs.writeFileSync('ECHO.html',build(inline,bundledInline,fxInline))
+const code=['world','hub','render','music','sfx','action-layout','action-level','ui','word','web-voice','voice','voice-review','study','gamepad-ui','gamepad'].map(x=>read(x+'.js')).join('\n')
+const levelSound='echo/audio/black-relay.mp3',levelInline=fs.existsSync(levelSound)?'data:audio/mpeg;base64,'+fs.readFileSync(levelSound).toString('base64'):null,levelExternal=fs.existsSync(levelSound)?levelSound:null
+function build(assets,music,fx,level){return read('index.html').replace('/*ASSETS*/',JSON.stringify(assets)).replace('/*MUSIC*/',JSON.stringify(music)).replace('/*EFFECTS*/',JSON.stringify(fx)).replace('/*ACTION_MUSIC*/',JSON.stringify(level)).replace('/*ACTION_CSS*/',read('action.css')+'\n'+read('gamepad-ui.css')+'\n'+read('gamepad.css')).replace('/*VOICE_WORKER*/',()=>JSON.stringify(read('web-voice-worker.js')).replace(/<\/script/gi,'<\\/script')).replace('/*GAME*/',code)}
+fs.writeFileSync('ECHO.html',build(inline,bundledInline,fxInline,levelInline))
 // Static web entry: the same game, but browser-cacheable same-origin images
 // and soundtrack rather than a 13+ MB single inline resource.
-fs.writeFileSync('index.html',build(external,bundledExternal,fxExternal))
+fs.writeFileSync('index.html',build(external,bundledExternal,fxExternal,levelExternal))

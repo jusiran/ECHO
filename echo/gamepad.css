@@ -1,0 +1,8 @@
+#padStatus,#padHints{position:fixed;z-index:42;pointer-events:none;color:#f5d5a5;background:#201323e8;border:1px solid #977358;font-size:clamp(10px,1.05vw,14px);padding:6px 11px;line-height:1.35;max-width:min(660px,94vw);text-shadow:0 1px 3px #100b10}
+#padStatus{right:1.8%;bottom:1.8%;border-radius:3px;max-width:min(460px,94vw)}
+#padHints{left:50%;bottom:.6%;transform:translateX(-50%);white-space:normal;text-align:center;border-radius:4px;max-width:95vw;width:max-content}
+body.pad-mode #padStatus{top:1.6%;bottom:auto;left:50%;right:auto;transform:translateX(-50%);max-width:min(360px,75vw)}
+body.pad-mode #actionHelp{display:none}
+#padConsent{position:fixed;inset:0;display:grid;place-items:center;z-index:65;background:#120a14d9;padding:16px;backdrop-filter:blur(4px)}
+#padConsent .action-card{color:#f5d5a5;font-family:Georgia,serif}
+@media(max-width:680px){#padStatus{max-width:82vw;font-size:10px}body.pad-mode #padStatus{top:6%}#padHints{font-size:10px}}

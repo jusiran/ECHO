@@ -25,3 +25,17 @@ No audio recordings, voice model weights or third-party JS/WASM binaries are bun
 
 ## Faster recognition (v8)
 Optional [multilingual Whisper Tiny](https://huggingface.co/openai/whisper-tiny) (Apache-2.0) is loaded from [the pinned ONNX conversion](https://huggingface.co/onnx-community/whisper-tiny/tree/ff4177021cc41f7db950912b73ea4fdf7d01d8e7) only if selected. Base and Small versions and all Piper/music/SFX licenses and assets are unchanged.
+
+## v11: Пепельный архив / Ash Archive
+Original ECHO level, room graphics, top-down heroine/monster sprites and electronic instrumental **Ash Archive** composed specifically for this project (148 BPM, 48 bars, 77.84 s). The music is synthesized from original patterns and includes no borrowed melodies, samples or recordings. Its composition source is `tools/compose_ash_archive.py`. Exact bundled MP3 SHA-256: `f6c6539b465755248915f4eb865281891ea4df84ae99e32ad7e33baf46bbdcb8`.
+Original nonmusical synthesized slash/dash/impact effects (`archive-*.ogg`) added to the existing CC0 effects collection. No Hotline Miami music, images, characters, maps or other game assets were used.
+
+## v12 — redesigned action levels / Black Relay
+The original v11 soundtrack Ash Archive was superseded by **Black Relay**, an original instrumental composed specifically for ECHO (140 BPM, 109.74 s, dark electronic club/techno rhythm). No downloaded samples, copied melodies or protected recordings. The old MP3 and composition script are no longer in the v12 package; previous versions retain their original track. Exact new MP3 SHA-256: `a7782b82c9904c40c930023e23a4a07099c53bc4ea143fe7a4e5e9cfefe14f6f`; original synthesis source `tools/compose_black_relay.py`.
+Original action sprites and props created for ECHO as transparent generated artwork: `echo/art/action_*.webp` (12 props, 5 actor sprites). Original room designs and renderer: `echo/action-layout.js`. No Hotline Miami artwork, layouts, soundtrack, or third-party game resources used. Existing hub music and existing sound effects are unchanged.
+
+## v13 — directional heroine and expedition continuity
+Original approved Strannitsa side and rear character art from ECHO's hub is reused byte-identically as `echo/art/action_hero.webp` and `echo/art/action_hero_up.webp`. New front directional sprite `echo/art/action_hero_down.webp` was generated using the project owner's approved character concept reference, matching the dark plum jacket, beige hood, cargo trousers, headphones around neck, satchel and red-haired bun. No reference sheet is included in the repository. Sword and effects are separate code-drawn layers; body sprites never rotate. Black Relay and all existing audio are unchanged.
+
+## v19 — original contact effects
+Three new short, dry blade-contact variations, `echo/audio/sfx/archive-contact-1.ogg`, `archive-contact-2.ogg` and `archive-contact-3.ogg`, are original nonmusical procedural ECHO audio. Low falling impact, filtered-noise transient, short inharmonic metallic resonances; no samples or recordings. Deterministic generator source: `tools/compose_archive_contacts.py`. The existing separate `archive-slash.ogg` remains the whiff/swing cue.

@@ -1,0 +1,20 @@
+/* Controller-only focus is explicit and visible, without changing pointer styles. */
+.pad-focus{outline:2px solid #ffd58a!important;outline-offset:3px!important;box-shadow:0 0 0 3px #3a241c,0 0 16px #f4bc6d80!important}
+#padUIToast{position:fixed;z-index:101;bottom:5vh;left:50%;transform:translateX(-50%);width:max-content;max-width:min(650px,92vw);padding:11px 18px;background:#241421fa;color:#ffe1b3;border:1px solid #cb986a;box-shadow:0 8px 26px #0e0716b0;font-size:15px;line-height:1.35;text-align:center;pointer-events:none}
+#padKeyboard{position:fixed;inset:auto 0 0;z-index:100;display:flex;justify-content:center;padding:8px;pointer-events:none;color:#f8d7ac}
+.pad-kb-shell{pointer-events:auto;width:min(760px,98vw);max-height:62vh;overflow:auto;padding:12px;border:1px solid #d5a071;outline:1px solid #623a47;outline-offset:2px;background:linear-gradient(145deg,#32202dee,#1b101cee);box-shadow:0 12px 50px #100a16dd}
+.pad-kb-shell header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 2px 6px}
+.pad-kb-shell header strong{font:600 clamp(12px,1.8vw,16px) Georgia,serif;color:#ffe4b9}
+.pad-kb-shell header small{font-size:clamp(9px,1.25vw,12px);letter-spacing:0;text-align:right}
+.pad-kb-preview{position:relative;white-space:pre-wrap;overflow-wrap:anywhere;min-height:28px;max-height:11vh;overflow:auto;padding:7px 10px;margin-bottom:8px;background:#170d19;color:#f0d7b4;border:1px solid #795549;font:16px/1.35 Georgia,serif}
+.pad-kb-preview mark{background:#9e684d;color:#fff4db}
+.pad-kb-caret{display:inline-block;width:2px;height:1.1em;background:#ffc578;vertical-align:text-bottom;box-shadow:0 0 8px #f4b65d}
+.pad-kb-rows{display:grid;gap:4px}
+.pad-kb-row{display:flex;justify-content:center;gap:4px;min-width:0}
+.pad-kb-row button{min-width:0;flex:0 1 43px;padding:5px 3px;font:clamp(13px,2.1vw,19px)/1.2 Georgia,serif;min-height:clamp(25px,4.7vh,38px);white-space:nowrap;border:1px solid #9a6b55;background:#55303b;color:#f9ddaf}
+.pad-kb-row button.wide{flex:1 1 95px;font-size:clamp(10px,1.6vw,15px)}
+.pad-kb-row button.space{flex:3 1 210px;font-size:clamp(12px,1.7vw,16px)}
+.pad-kb-row button.on{background:#896147;color:#fff0c7}
+.pad-kb-row button.prime{background:#ddad79;color:#2a1823}
+.pad-kb-row button.pad-key-focus{outline:2px solid #ffe4a3!important;outline-offset:1px;box-shadow:0 0 10px #eebe73aa;background:#f0c58e;color:#2e1724;position:relative;z-index:1}
+@media(max-height:520px){.pad-kb-shell{padding:7px;max-height:70vh}.pad-kb-preview{min-height:20px;max-height:8vh;padding:3px 6px;margin-bottom:4px;font-size:13px}.pad-kb-rows,.pad-kb-row{gap:3px}.pad-kb-row button{min-height:21px;padding:3px 2px}.pad-kb-shell header{margin-bottom:3px}}

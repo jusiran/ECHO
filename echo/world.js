@@ -38,8 +38,11 @@ function resize() {
 resize()
 onresize = resize
 onblur = () => keys.clear()
-onkeyup = (e) => keys.delete(e.code)
+onkeyup = (e) => {if(actionKey(e))return;keys.delete(e.code)}
 onkeydown = (e) => {
+  if(padState.consent&&e.code==='Escape'){e.preventDefault();padCloseMicConsent(false);return}
+  if(padUIActive()&&e.code==='Escape'){e.preventDefault();padUIBack();return}
+  if(actionKey(e))return
   const editing = e.target instanceof Element && (e.target.matches('input,textarea,select') || e.target.isContentEditable)
   if (editing && e.code !== 'Escape') return
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
@@ -48,12 +51,12 @@ onkeydown = (e) => {
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 function update(dt) {
-  let dx = +keys.has('KeyD') - keys.has('KeyA'),
-    dy = +keys.has('KeyS') - keys.has('KeyW')
-  let dist = (dt * 300) / (Math.hypot(dx, dy) || 1),
+  let pad=padMovement('hub'),dx = (+keys.has('KeyD') - keys.has('KeyA'))+pad.x,
+    dy = (+keys.has('KeyS') - keys.has('KeyW'))+pad.y
+  let dist = (dt * 300) / Math.max(1,Math.hypot(dx, dy)),
     x = p.x,
     y = p.y
-  if (dx) p.face = dx
+  if (dx) p.face = dx>0?1:-1
   if (valid(x + dx * dist, y)) p.x += dx * dist
   if (valid(p.x, y + dy * dist)) p.y += dy * dist
   let delta = Math.hypot(x - p.x, y - p.y)
@@ -65,6 +68,7 @@ function update(dt) {
   cam.y += (roomCameraY() - cam.y) * k
 }
 function frame(ms) {
+  padPoll(ms)
   let dt = Math.min(.12, Math.max(0, (ms - last) / 1000))
   last = ms
   if (!paused) {
@@ -87,7 +91,7 @@ function paintHUD(){
   // HUD has an independent compositor layer. Canvas text/measureText can
   // otherwise force the large Retina world to finish rasterizing after
   // every frame. Static HUD stays untouched; only changes update it.
-  const now=performance.now(), o=near(), key=[floor(),state.xp,Math.round(p.x/9),Math.round(p.y/9),Math.round(cam.x/10),Math.round(cam.y/10),o?.id||''].join('|')
+  const now=performance.now(), o=near(), key=[floor(),state.xp,Math.round(p.x/9),Math.round(p.y/9),Math.round(cam.x/10),Math.round(cam.y/10),o?.id||'',padState.active?padState.family:'native'].join('|')
   if(key===lastHudState || now-lastHudAt<1000/30)return
   lastHudState=key;lastHudAt=now
   const previous=c;c=hudContext

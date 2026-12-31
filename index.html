@@ -9,9 +9,20 @@ button:hover,button:focus-visible,.prime{background:#ecc295;color:#2d101a;border
 .prime:hover{background:#ffe0ad}button:disabled{opacity:.52;cursor:default}
 #menu,#veil,#end{position:fixed;inset:0;display:grid;place-items:center;background:#140c15}
 #board{width:min(100vw,177.68vh);aspect-ratio:1672/941;background-size:100% 100%;position:relative}
-#board button{position:absolute;left:11%;width:33%;height:10%;color:transparent;border:none;background:transparent}
-#board button:hover,#board button:focus-visible{background:#ffbf6030;box-shadow:0 0 30px #fcac5833}
-#board #load{top:91%;color:#eabf98;height:6%;font-size:clamp(14px,1.66vw,28px)}
+/* Keep the original painted scene; split its menu plaques into movable artwork
+   layers. The transparent, untransformed buttons retain stable hit targets. */
+#board{--menu-image:none}
+#board::before{content:"";position:absolute;left:9.75%;top:35.5%;width:36.1%;height:50%;pointer-events:none;background:radial-gradient(ellipse at 42% 25%,#20141d 0%,transparent 72%),linear-gradient(112deg,#261624 0%,#21151e 42%,#321d2d 100%);mask-image:linear-gradient(to right,transparent,#000 2%,#000 98%,transparent),linear-gradient(to bottom,transparent,#000 2.5%,#000 97.5%,transparent);mask-composite:intersect}
+#board::after{content:"";position:absolute;left:7.35%;top:41.1%;width:3.1%;height:4.7%;pointer-events:none;background:linear-gradient(90deg,transparent 42%,#a47760 43%,#a47760 45%,transparent 46%),linear-gradient(90deg,#1d121a,#271722);mask-image:linear-gradient(to right,transparent 0%,#000 12%,#000 88%,transparent)}
+#board .menu-rail-mark{position:absolute;z-index:1;left:8.31%;top:42.55%;width:.86%;aspect-ratio:1;transform:rotate(45deg);border:1.5px solid #a47760;background:#231620;pointer-events:none}
+#board .menu-plaque{position:absolute;left:10.4%;width:33.9%;height:10.6%;color:transparent!important;padding:0;border:none!important;border-radius:0;background:transparent!important;outline:none!important;box-shadow:none!important;opacity:1;z-index:2}
+#board .menu-plaque::before{position:absolute;content:"";inset:5% 3.8%;pointer-events:none;background-image:var(--menu-image);background-repeat:no-repeat;background-size:var(--crop-size);background-position:var(--crop-pos);clip-path:polygon(8% 0,100% 1%,90% 98%,0 99%);transition:transform 150ms ease,filter 150ms ease;transform-origin:center;filter:var(--normal-filter,none)}
+#board .menu-plaque:disabled::before{filter:brightness(.68) saturate(.63)}
+body:not(.pad-mode) #board .menu-plaque:not(:disabled):hover::before,body:not(.pad-mode) #board:not(:has(button:not(:disabled):hover)) .menu-plaque:not(:disabled):focus-visible::before,body.pad-mode #board .menu-plaque:not(:disabled).pad-focus::before{transform:translateX(1.7%) scale(1.055);filter:var(--hover-filter,brightness(1.09) drop-shadow(0 5px 5px #0e080e))}
+#board #load{position:absolute;left:11%;width:33%;top:91%;height:6%;color:#eabf98!important;font-size:clamp(14px,1.66vw,28px);border:none!important;background:transparent!important;outline:none!important;box-shadow:none!important}
+#board #load span{display:inline-block;transition:transform 150ms ease,filter 150ms ease}
+body:not(.pad-mode) #board #load:hover span,body:not(.pad-mode) #board:not(:has(button:not(:disabled):hover)) #load:focus-visible span,body.pad-mode #board #load.pad-focus span{transform:scale(1.06) translateY(-2px);filter:brightness(1.09) drop-shadow(0 3px 4px #0a050a)}
+@media(prefers-reduced-motion:reduce){#board .menu-plaque::before,#board #load span{transition:none}}
 #veil{background:#110913ac;backdrop-filter:blur(4px)}
 article{width:min(680px,94vw);max-height:91vh;overflow:auto;background:radial-gradient(ellipse at top,#492332,#22121f 74%);border:1px solid #dfaa76;outline:1px solid #8b5345;outline-offset:5px;padding:26px 34px;box-shadow:0 15px 80px #08030c;line-height:1.45}
 h1,h2{font-weight:normal;margin:8px 0 20px;color:#ffe1b3}h1{font-size:34px}
@@ -29,19 +40,81 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 #status{color:#ffd590;overflow-wrap:anywhere}
 #voiceReview{margin:14px 0;padding:12px 15px;border:1px solid #c48a61;background:#2e1724;overflow-wrap:anywhere}#voiceReview .voice-raw{padding:10px;background:#1a0e17}#voiceReview mark{background:#77473f;color:#ffd9a8;padding:1px 5px}#voiceReview .voice-corrections{padding-left:22px;line-height:1.75}#voiceReview strong{color:#e8c99a}#voiceReview .row{margin-bottom:0}
 .music-settings{border:1px solid #885445;padding:12px 16px;margin:12px 0}.music-settings legend{color:#ffe1b3;padding:0 7px}.music-settings a{color:#f6cb90}.music-settings .sub{overflow-wrap:anywhere}.music-settings input[type=range]{max-width:45%;vertical-align:middle}.music-settings .row{margin:8px 0}
+#actionScene{position:fixed;inset:0;z-index:20;background:#100b12;color:#f4d0a1;touch-action:none;user-select:none;overflow:hidden}
+#actionCanvas{position:absolute;inset:0;cursor:none}
+#actionHud{position:absolute;top:2%;left:3%;right:3%;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 6px #000}
+#actionHud strong,#actionHud small{display:block}#actionHud strong{font-size:clamp(17px,2.1vw,30px);letter-spacing:1px}#actionHud small{font-size:clamp(11px,1.2vw,17px)}
+.act-eyebrow{display:block;font:10px Georgia,serif;letter-spacing:4px;color:#b58d71;margin-bottom:5px}
+.act-right{text-align:right}#actionHelp{position:absolute;bottom:2%;left:0;right:0;text-align:center;font-size:clamp(10px,1.2vw,14px);color:#bf997e;pointer-events:none}
+#actionOverlay{position:absolute;inset:0;display:grid;place-items:center;background:#100a14c9;backdrop-filter:blur(3px);padding:16px}
+.action-card{width:min(570px,94vw);padding:33px;background:linear-gradient(140deg,#49262f,#211420);border:1px solid #bc845b;outline:1px solid #6c4141;outline-offset:6px;box-shadow:0 20px 70px #080309;color:#e5c4a0}
+.action-card h1{font-size:clamp(27px,4vw,47px);letter-spacing:2px}.action-card p{line-height:1.55}.action-map-card{border:1px solid #b17a61;background:#3d202b;padding:18px;margin-top:20px}.action-map-card h2{margin:8px 0}.action-map-card button{display:block;margin:12px 0}
+#actionTouch{display:none;position:absolute;inset:0;pointer-events:none}#actionTouch button,#actionJoystick{pointer-events:auto;position:absolute}#actionJoystick{width:96px;height:96px;bottom:4%;left:3%;border:1px solid #a47760;background:#311d2caa;border-radius:50%;display:grid;place-items:center}#actionJoystick i{display:block;width:40px;height:40px;border-radius:50%;background:#c2976ebd}#actionStrike{bottom:4%;right:4%}#actionDash{bottom:4%;right:calc(4% + 90px)}#actionPause{top:12%;right:3%}
+@media (pointer:coarse){#actionTouch{display:block}#actionHelp{display:none}#actionCanvas{cursor:default}}
+#actionBackground{position:absolute;inset:0;pointer-events:none}
+#actionMeters{position:absolute;bottom:5.5%;left:50%;transform:translateX(-50%);display:flex;gap:12px;width:min(540px,76vw);pointer-events:none}
+#actionMeters>div{flex:1;background:#1a101bdb;padding:7px 10px;border:1px solid #88634d}
+#actionMeters span{display:block;color:#e3c2a0;font:600 10px Georgia,serif;letter-spacing:1px;min-height:15px}
+#actionMeters i{display:block;height:5px;background:#412631;overflow:hidden}
+#actionMeters b{display:block;background:linear-gradient(90deg,#7b463c,#e1b178);height:100%;width:100%}
+#actionHealth{display:block;color:#c27168;font-size:19px;letter-spacing:5px;margin-top:3px}
+.action-motion{font-size:13px;color:#c29e86;display:block;margin-top:10px}
+@media (pointer:coarse){#actionMeters{bottom:1%;width:min(360px,48vw)}#actionMeters span{font-size:9px}#actionMeters>div{padding:4px 6px}}
+#actionFade{position:absolute;inset:0;background:#100b14;z-index:12;pointer-events:auto}
+#actionOverlay{z-index:13}
+#actionHealth{font:600 11px Georgia,serif;letter-spacing:1px;color:#e5ad86}
+/* World and fog are cached compositor layers at native map / low mask resolution. */
+#actionBackground{position:absolute;inset:auto;left:0;top:0;pointer-events:none;transform-origin:0 0;will-change:transform}
+#actionRadar{position:absolute;inset:auto;top:110px;right:15px;pointer-events:none}
+
+@media (max-width:639px){#actionRadar{top:128px;right:9px}}
+
+/* Controller-only focus is explicit and visible, without changing pointer styles. */
+.pad-focus{outline:2px solid #ffd58a!important;outline-offset:3px!important;box-shadow:0 0 0 3px #3a241c,0 0 16px #f4bc6d80!important}
+#padUIToast{position:fixed;z-index:101;bottom:5vh;left:50%;transform:translateX(-50%);width:max-content;max-width:min(650px,92vw);padding:11px 18px;background:#241421fa;color:#ffe1b3;border:1px solid #cb986a;box-shadow:0 8px 26px #0e0716b0;font-size:15px;line-height:1.35;text-align:center;pointer-events:none}
+#padKeyboard{position:fixed;inset:auto 0 0;z-index:100;display:flex;justify-content:center;padding:8px;pointer-events:none;color:#f8d7ac}
+.pad-kb-shell{pointer-events:auto;width:min(760px,98vw);max-height:62vh;overflow:auto;padding:12px;border:1px solid #d5a071;outline:1px solid #623a47;outline-offset:2px;background:linear-gradient(145deg,#32202dee,#1b101cee);box-shadow:0 12px 50px #100a16dd}
+.pad-kb-shell header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 2px 6px}
+.pad-kb-shell header strong{font:600 clamp(12px,1.8vw,16px) Georgia,serif;color:#ffe4b9}
+.pad-kb-shell header small{font-size:clamp(9px,1.25vw,12px);letter-spacing:0;text-align:right}
+.pad-kb-preview{position:relative;white-space:pre-wrap;overflow-wrap:anywhere;min-height:28px;max-height:11vh;overflow:auto;padding:7px 10px;margin-bottom:8px;background:#170d19;color:#f0d7b4;border:1px solid #795549;font:16px/1.35 Georgia,serif}
+.pad-kb-preview mark{background:#9e684d;color:#fff4db}
+.pad-kb-caret{display:inline-block;width:2px;height:1.1em;background:#ffc578;vertical-align:text-bottom;box-shadow:0 0 8px #f4b65d}
+.pad-kb-rows{display:grid;gap:4px}
+.pad-kb-row{display:flex;justify-content:center;gap:4px;min-width:0}
+.pad-kb-row button{min-width:0;flex:0 1 43px;padding:5px 3px;font:clamp(13px,2.1vw,19px)/1.2 Georgia,serif;min-height:clamp(25px,4.7vh,38px);white-space:nowrap;border:1px solid #9a6b55;background:#55303b;color:#f9ddaf}
+.pad-kb-row button.wide{flex:1 1 95px;font-size:clamp(10px,1.6vw,15px)}
+.pad-kb-row button.space{flex:3 1 210px;font-size:clamp(12px,1.7vw,16px)}
+.pad-kb-row button.on{background:#896147;color:#fff0c7}
+.pad-kb-row button.prime{background:#ddad79;color:#2a1823}
+.pad-kb-row button.pad-key-focus{outline:2px solid #ffe4a3!important;outline-offset:1px;box-shadow:0 0 10px #eebe73aa;background:#f0c58e;color:#2e1724;position:relative;z-index:1}
+@media(max-height:520px){.pad-kb-shell{padding:7px;max-height:70vh}.pad-kb-preview{min-height:20px;max-height:8vh;padding:3px 6px;margin-bottom:4px;font-size:13px}.pad-kb-rows,.pad-kb-row{gap:3px}.pad-kb-row button{min-height:21px;padding:3px 2px}.pad-kb-shell header{margin-bottom:3px}}
+
+#padStatus,#padHints{position:fixed;z-index:42;pointer-events:none;color:#f5d5a5;background:#201323e8;border:1px solid #977358;font-size:clamp(10px,1.05vw,14px);padding:6px 11px;line-height:1.35;max-width:min(660px,94vw);text-shadow:0 1px 3px #100b10}
+#padStatus{right:1.8%;bottom:1.8%;border-radius:3px;max-width:min(460px,94vw)}
+#padHints{left:50%;bottom:.6%;transform:translateX(-50%);white-space:normal;text-align:center;border-radius:4px;max-width:95vw;width:max-content}
+body.pad-mode #padStatus{top:1.6%;bottom:auto;left:50%;right:auto;transform:translateX(-50%);max-width:min(360px,75vw)}
+body.pad-mode #actionHelp{display:none}
+#padConsent{position:fixed;inset:0;display:grid;place-items:center;z-index:65;background:#120a14d9;padding:16px;backdrop-filter:blur(4px)}
+#padConsent .action-card{color:#f5d5a5;font-family:Georgia,serif}
+@media(max-width:680px){#padStatus{max-width:82vw;font-size:10px}body.pad-mode #padStatus{top:6%}#padHints{font-size:10px}}
+
 </style>
 <nav id="quick" hidden></nav>
 <section id="menu"><div id="board">
-<button style="top:37%" id="new">Новая игра</button><button style="top:50%" id="continue">Продолжить</button>
-<button style="top:62%" id="settings">Настройки</button><button style="top:74%" id="exit">Выход</button>
-<button id="load">✧　Загрузить определения</button></div></section>
+<i class="menu-rail-mark" aria-hidden="true"></i>
+<button class="menu-plaque" style="top:37.25%;--crop-size:302.89855% 1001.06383%;--crop-pos:16.69643% 41.91263%;--normal-filter:brightness(.73) saturate(1.05) hue-rotate(-14deg);--hover-filter:brightness(.73) saturate(1.05) hue-rotate(-14deg) brightness(1.09) drop-shadow(0 5px 5px #0e080e)" id="new">Новая игра</button>
+<button class="menu-plaque" style="top:50.05%;--crop-size:319.08397% 1057.30337%;--crop-pos:16.55052% 55.98592%" id="continue">Продолжить</button>
+<button class="menu-plaque" style="top:62.05%;--crop-size:319.08397% 1069.31818%;--crop-pos:16.55052% 69.16764%" id="settings">Настройки</button>
+<button class="menu-plaque" style="top:73.85%;--crop-size:321.53846% 1081.60920%;--crop-pos:16.49306% 82.08431%" id="exit">Выход</button>
+<button id="load"><span>✧　Загрузить определения</span></button></div></section>
 <section id="end" hidden><div><h1>E C H O</h1><p>Теперь можно закрыть вкладку.</p><button onclick="this.closest('section').hidden=true">В меню</button></div></section>
 <section id="veil" hidden><article><button id="close" aria-label="Закрыть">×</button><small>✦　E C H O　 /　 ДОМ СТРАННИКОВ</small><main></main></article></section>
 <div id="toast" hidden></div>
 <script>
 'use strict'
 const webVoiceWorkerSource="/* ECHO browser-local neural speech. Runs inside dedicated workers.\n * Only model/runtime files are fetched. Neither PCM nor definitions enter fetch.\n */\nconst WHISPER_MODELS={tiny:['onnx-community/whisper-tiny','ff4177021cc41f7db950912b73ea4fdf7d01d8e7'],small:['onnx-community/whisper-small','36050c46d777d46dc4b5f43f6d90574fc38f8732'],base:['onnx-community/whisper-base','27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c']}\nlet modelSize='base',preferredDevice='wasm'\nconst TRANSFORMERS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js'\nconst PIPER_BASE='https://huggingface.co/diffusionstudio/piper-voices/resolve/840e38a7e26d813bd6221b78cfbaefa3585b3f71/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx'\nconst PHONEMIZER='https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-o91UDS6e.js'\nconst PHONEMIZER_WASM='https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/'\nconst ORT_ROOT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'\nlet whisper=null,piper=null,current=0\nconst progress=(message,phase)=>postMessage({id:current,progress:message,phase})\nconst mb=n=>(n/1048576).toFixed(1)+' МБ'\nfunction modelProgress(x){\n  if(x.status==='progress')progress('Whisper · '+String(x.file||'модель').split('/').pop()+' · '+mb(x.loaded)+(x.total>x.loaded?' / '+mb(x.total):''))\n  else if(x.status==='initiate')progress('Whisper · загружаю '+String(x.file||'модель').split('/').pop())\n}\nasync function loadWhisper(){\n  if(whisper)return whisper\n  const [WHISPER,WHISPER_REV]=WHISPER_MODELS[modelSize]\n  progress('Whisper · загружаю библиотеку')\n  const {pipeline,env}=await import(TRANSFORMERS)\n  env.allowLocalModels=false\n  env.useBrowserCache=true\n  // Pages has no COOP/COEP headers. One WASM thread avoids need for SharedArrayBuffer.\n  env.backends.onnx.wasm.numThreads=1\n  // Only test the GPU path if a usable GPU advertises fp16; WASM is portable.\n  let gpu=false\n  try{const a=preferredDevice==='webgpu'?await navigator.gpu?.requestAdapter():null;gpu=!!a&&!a.isFallbackAdapter&&a.features.has('shader-f16')}catch{}\n  const opts={revision:WHISPER_REV,progress_callback:modelProgress}\n  if(gpu){\n    try{\n      progress('Whisper · инициализирую WebGPU')\n      whisper=await pipeline('automatic-speech-recognition',WHISPER,{...opts,device:'webgpu',dtype:'q8'})\n      whisper.echoDevice='WebGPU'\n      return whisper\n    }catch{progress('WebGPU недоступен · переключаюсь на WASM')}\n  }\n  whisper=await pipeline('automatic-speech-recognition',WHISPER,{...opts,device:'wasm',dtype:'q8'})\n  whisper.echoDevice='WASM'\n  return whisper\n}\nasync function modelFile(url,label){\n  let cache=null\n  try{cache=await caches.open('echo-neural-piper-v1');const hit=await cache.match(url);if(hit)return await hit.arrayBuffer()}catch{}\n  const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'})\n  if(!r.ok||r.type==='opaque')throw Error('Не удалось загрузить '+label+' (HTTP '+r.status+')')\n  const total=Number(r.headers.get('content-length'))||0\n  if(!r.body)return await r.arrayBuffer()\n  const chunks=[];let loaded=0;const reader=r.body.getReader()\n  while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);loaded+=value.length\n    progress(label+' · '+mb(loaded)+(total?' / '+mb(total)+' ('+Math.round(100*loaded/total)+'%)':''))}\n  const blob=new Blob(chunks,{type:r.headers.get('content-type')||'application/octet-stream'})\n  // Cache only model artifacts, not player audio or text.\n  if(cache){try{await cache.put(url,new Response(blob))}catch{}}\n  return await blob.arrayBuffer()\n}\nasync function loadPiper(){\n  if(piper)return piper\n  progress('Piper · загружаю библиотеку')\n  const [{createPiperPhonemize},ortModule,configRaw,model]=await Promise.all([\n    import(PHONEMIZER),import(ORT_ROOT+'ort.wasm.min.mjs'),\n    modelFile(PIPER_BASE+'.json','Piper · настройки'),modelFile(PIPER_BASE,'Piper · русский голос')\n  ])\n  const config=JSON.parse(new TextDecoder().decode(configRaw)),ort=ortModule.default||ortModule\n  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=ORT_ROOT\n  progress('Piper · запускаю модель')\n  const runtime=await ort.InferenceSession.create(model,{executionProviders:['wasm']})\n  piper={createPiperPhonemize,config,ort,runtime};return piper\n}\nfunction wav(pcm,rate){\n  const buf=new ArrayBuffer(44+pcm.length*2),v=new DataView(buf)\n  function s(at,x){for(let i=0;i<x.length;i++)v.setUint8(at+i,x.charCodeAt(i))}\n  s(0,'RIFF');v.setUint32(4,buf.byteLength-8,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true)\n  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true)\n  v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,pcm.length*2,true)\n  for(let i=0;i<pcm.length;i++)v.setInt16(44+2*i,Math.round(Math.max(-1,Math.min(1,pcm[i]))*32767),true)\n  return buf\n}\nasync function phonemes(p,text){\n  let ids=[],errors=[]\n  const module=await p.createPiperPhonemize({\n    print:data=>{try{const x=JSON.parse(data);if(Array.isArray(x.phoneme_ids))ids.push(...x.phoneme_ids)}catch{}},\n    printErr:message=>errors.push(String(message)),locateFile:url=>PHONEMIZER_WASM+url\n  })\n  module.callMain(['-l',p.config.espeak.voice,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data'])\n  if(!ids.length)throw Error('Piper не смог разобрать текст'+(errors.length?': '+errors[0]:''))\n  return ids\n}\nfunction chunks(text){\n  const words=text.trim().split(/\\s+/),out=[];let part=''\n  for(const word of words){\n    if(part&&part.length+word.length>280){out.push(part);part=''}\n    part+=(part?' ':'')+word\n  }\n  if(part)out.push(part);return out\n}\nasync function speak(text,rate){\n  const p=await loadPiper(),{config,ort,runtime}=p,pcm=[]\n  const pieces=chunks(text)\n  for(let i=0;i<pieces.length;i++){\n    progress('Piper · озвучиваю '+(i+1)+' / '+pieces.length)\n    const ids=await phonemes(p,pieces[i])\n    const feeds={input:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),input_lengths:new ort.Tensor('int64',BigInt64Array.of(BigInt(ids.length)),[1]),\n      scales:new ort.Tensor('float32',Float32Array.of(config.inference.noise_scale,config.inference.length_scale/rate,config.inference.noise_w),[3])}\n    if(runtime.inputNames.includes('sid'))feeds.sid=new ort.Tensor('int64',BigInt64Array.of(0n),[1])\n    const result=await runtime.run(feeds),data=result.output?.data||result[runtime.outputNames[0]].data\n    pcm.push(data,new Float32Array(Math.round(config.audio.sample_rate*.12)))\n  }\n  let out=new Float32Array(pcm.reduce((s,x)=>s+x.length,0)),at=0\n  for(const x of pcm){out.set(x,at);at+=x.length}\n  if(!out.length)throw Error('Piper вернул пустое аудио.')\n  return wav(out,config.audio.sample_rate)\n}\nasync function transcribe(audio){\n  let asr=await loadWhisper()\n  const [WHISPER,WHISPER_REV]=WHISPER_MODELS[modelSize]\n  const opts={language:'russian',task:'transcribe',chunk_length_s:25,stride_length_s:4,return_timestamps:false,num_beams:modelSize==='small'?2:1,do_sample:false}\n  progress('Whisper · распознаю запись','inference')\n  let result\n  try{result=await asr(audio,opts)}catch(e){\n    if(asr.echoDevice!=='WebGPU')throw e\n    // A compatible adapter can still fail an ONNX kernel at inference.\n    // The main thread owns the hard deadline and can terminate a stuck worker,\n    // then retry the original recording on the CPU without uploading it.\n    throw Error('WebGPU не справился: '+String(e?.message||e))\n  }\n  if(typeof result?.text!=='string')throw Error('Whisper не вернул текст')\n  return result.text.trim()\n}\nself.onmessage=async({data})=>{\n  current=data.id\n  try{\n    if(data.op==='loadWhisper'||data.op==='transcribe'){const wanted=['tiny','base','small'].includes(data.model)?data.model:'base',device=data.device==='webgpu'?'webgpu':'wasm';if((wanted!==modelSize||device!==preferredDevice)&&whisper){await whisper.dispose?.();whisper=null}modelSize=wanted;preferredDevice=device}\n    if(data.op==='loadWhisper'){const a=await loadWhisper();postMessage({id:current,result:a.echoDevice});return}\n    if(data.op==='loadPiper'){await loadPiper();postMessage({id:current,result:'WASM'});return}\n    if(data.op==='transcribe'){const text=await transcribe(new Float32Array(data.audio));postMessage({id:current,result:text});return}\n    if(data.op==='speak'){const audio=await speak(data.text,Math.max(.6,Math.min(1.5,Number(data.rate)||1)));postMessage({id:current,result:audio},[audio]);return}\n    throw Error('Неизвестная команда')\n  }catch(e){postMessage({id:current,error:String(e?.message||e).slice(0,350)})}\n}\n"
-const sources={"archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, bundledEffects={"campfire":"echo/audio/sfx/campfire.ogg","click":"echo/audio/sfx/click.ogg","menu-close":"echo/audio/sfx/menu-close.ogg","menu-open":"echo/audio/sfx/menu-open.ogg","page-turn":"echo/audio/sfx/page-turn.ogg","stone-1":"echo/audio/sfx/stone-1.ogg","stone-2":"echo/audio/sfx/stone-2.ogg","stone-3":"echo/audio/sfx/stone-3.ogg","stone-4":"echo/audio/sfx/stone-4.ogg","stone-5":"echo/audio/sfx/stone-5.ogg","stone-6":"echo/audio/sfx/stone-6.ogg","wood-1":"echo/audio/sfx/wood-1.ogg","wood-2":"echo/audio/sfx/wood-2.ogg","wood-3":"echo/audio/sfx/wood-3.ogg","wood-4":"echo/audio/sfx/wood-4.ogg"}, art={}, $=s=>document.querySelector(s)
+const sources={"action_altar":"echo/art/action_altar.webp","action_books":"echo/art/action_books.webp","action_broken_shelf":"echo/art/action_broken_shelf.webp","action_brute":"echo/art/action_brute.webp","action_chair":"echo/art/action_chair.webp","action_coffin":"echo/art/action_coffin.webp","action_crate":"echo/art/action_crate.webp","action_desk":"echo/art/action_desk.webp","action_hero":"echo/art/action_hero.webp","action_hero_down":"echo/art/action_hero_down.webp","action_hero_up":"echo/art/action_hero_up.webp","action_hound":"echo/art/action_hound.webp","action_lantern":"echo/art/action_lantern.webp","action_ranged":"echo/art/action_ranged.webp","action_rubble":"echo/art/action_rubble.webp","action_shade":"echo/art/action_shade.webp","action_shelf":"echo/art/action_shelf.webp","action_statue":"echo/art/action_statue.webp","action_wrecked_chair":"echo/art/action_wrecked_chair.webp","archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, bundledEffects={"archive-contact-1":"echo/audio/sfx/archive-contact-1.ogg","archive-contact-2":"echo/audio/sfx/archive-contact-2.ogg","archive-contact-3":"echo/audio/sfx/archive-contact-3.ogg","archive-dash":"echo/audio/sfx/archive-dash.ogg","archive-hit":"echo/audio/sfx/archive-hit.ogg","archive-slash":"echo/audio/sfx/archive-slash.ogg","campfire":"echo/audio/sfx/campfire.ogg","click":"echo/audio/sfx/click.ogg","menu-close":"echo/audio/sfx/menu-close.ogg","menu-open":"echo/audio/sfx/menu-open.ogg","page-turn":"echo/audio/sfx/page-turn.ogg","stone-1":"echo/audio/sfx/stone-1.ogg","stone-2":"echo/audio/sfx/stone-2.ogg","stone-3":"echo/audio/sfx/stone-3.ogg","stone-4":"echo/audio/sfx/stone-4.ogg","stone-5":"echo/audio/sfx/stone-5.ogg","stone-6":"echo/audio/sfx/stone-6.ogg","wood-1":"echo/audio/sfx/wood-1.ogg","wood-2":"echo/audio/sfx/wood-2.ogg","wood-3":"echo/audio/sfx/wood-3.ogg","wood-4":"echo/audio/sfx/wood-4.ogg"}, bundledActionMusic="echo/audio/black-relay.mp3", art={}, $=s=>document.querySelector(s)
 async function start(){
  await Promise.all(Object.entries(sources).map(async([key,url])=>{let img=art[key]=new Image;img.src=url;await img.decode()}))
  init();boot();requestAnimationFrame(frame)
@@ -86,8 +159,11 @@ function resize() {
 resize()
 onresize = resize
 onblur = () => keys.clear()
-onkeyup = (e) => keys.delete(e.code)
+onkeyup = (e) => {if(actionKey(e))return;keys.delete(e.code)}
 onkeydown = (e) => {
+  if(padState.consent&&e.code==='Escape'){e.preventDefault();padCloseMicConsent(false);return}
+  if(padUIActive()&&e.code==='Escape'){e.preventDefault();padUIBack();return}
+  if(actionKey(e))return
   const editing = e.target instanceof Element && (e.target.matches('input,textarea,select') || e.target.isContentEditable)
   if (editing && e.code !== 'Escape') return
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
@@ -96,12 +172,12 @@ onkeydown = (e) => {
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 function update(dt) {
-  let dx = +keys.has('KeyD') - keys.has('KeyA'),
-    dy = +keys.has('KeyS') - keys.has('KeyW')
-  let dist = (dt * 300) / (Math.hypot(dx, dy) || 1),
+  let pad=padMovement('hub'),dx = (+keys.has('KeyD') - keys.has('KeyA'))+pad.x,
+    dy = (+keys.has('KeyS') - keys.has('KeyW'))+pad.y
+  let dist = (dt * 300) / Math.max(1,Math.hypot(dx, dy)),
     x = p.x,
     y = p.y
-  if (dx) p.face = dx
+  if (dx) p.face = dx>0?1:-1
   if (valid(x + dx * dist, y)) p.x += dx * dist
   if (valid(p.x, y + dy * dist)) p.y += dy * dist
   let delta = Math.hypot(x - p.x, y - p.y)
@@ -113,6 +189,7 @@ function update(dt) {
   cam.y += (roomCameraY() - cam.y) * k
 }
 function frame(ms) {
+  padPoll(ms)
   let dt = Math.min(.12, Math.max(0, (ms - last) / 1000))
   last = ms
   if (!paused) {
@@ -135,7 +212,7 @@ function paintHUD(){
   // HUD has an independent compositor layer. Canvas text/measureText can
   // otherwise force the large Retina world to finish rasterizing after
   // every frame. Static HUD stays untouched; only changes update it.
-  const now=performance.now(), o=near(), key=[floor(),state.xp,Math.round(p.x/9),Math.round(p.y/9),Math.round(cam.x/10),Math.round(cam.y/10),o?.id||''].join('|')
+  const now=performance.now(), o=near(), key=[floor(),state.xp,Math.round(p.x/9),Math.round(p.y/9),Math.round(cam.x/10),Math.round(cam.y/10),o?.id||'',padState.active?padState.family:'native'].join('|')
   if(key===lastHudState || now-lastHudAt<1000/30)return
   lastHudState=key;lastHudAt=now
   const previous=c;c=hudContext
@@ -525,7 +602,7 @@ function musicAudio(){
   }return musicState.audio
 }
 function musicVolume(){const n=Number(state.musicVolume);return Number.isFinite(n)?Math.min(1,Math.max(0,n)):.18}
-function musicDesired(){return !!(musicState.source&&musicState.activated&&menu.hidden&&!document.hidden&&!state.musicMuted&&musicVolume()>0&&!musicState.lesson&&!musicState.preview)}
+function musicDesired(){return !!(!act.active&&musicState.source&&musicState.activated&&menu.hidden&&!document.hidden&&!state.musicMuted&&musicVolume()>0&&!musicState.lesson&&!musicState.preview)}
 function musicShowStatus(){
   const box=$('#musicStatus');if(!box)return;const remove=$('#musicRemove');if(remove)remove.disabled=!musicState.local
   if(musicState.error){box.textContent=musicState.error;return}
@@ -683,11 +760,814 @@ function effectsBoot(){
   window.addEventListener('pagehide',()=>{effectsStopFire();try{sfx.ctx?.suspend()}catch{}})
 }
 function renderEffectsSettings(parent){
-  parent.innerHTML='<fieldset class="music-settings"><legend>Звуки игры</legend><p><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="1" aria-label="Громкость эффектов"><span id="effectsVolumeLabel"></span></label></p><label><input id="effectsMute" type="checkbox"> Отключить эффекты</label><p class="sub">Шаги, тихий огонь, страницы и меню. Во время занятия и проверки голоса эффекты отключаются. Независимо от музыки.</p></fieldset>'
+  parent.innerHTML='<fieldset class="music-settings"><legend>Звуки игры</legend><p><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="1" aria-label="Громкость эффектов"><span id="effectsVolumeLabel"></span></label></p><label><input id="effectsMute" type="checkbox"> Отключить эффекты</label><p class="sub">Шаги, тихий огонь, страницы, меню и контакт катаны. Во время занятия и проверки голоса эффекты отключаются. Независимо от музыки.</p></fieldset>'
   const volume=$('#effectsVolume'),label=$('#effectsVolumeLabel'),mute=$('#effectsMute')
   volume.value=Math.round(effectsVolume()*100);label.textContent=' '+volume.value+'%';mute.checked=!!state.effectsMuted
   volume.oninput=()=>{state.effectsVolume=Number(volume.value)/100;label.textContent=' '+volume.value+'%';save();effectsUnlock();effectsSync()}
   mute.onchange=()=>{state.effectsMuted=mute.checked;save();effectsUnlock();effectsSync()}
+}
+
+/* ECHO v12: original archive and sanctum floorplans, no external artwork required.
+   Logical arena 1600 × 1000; walkable rectangle [48,96]..[1552,936].
+   Each [x,y,w,h,kind] matches the solid collision footprint. "void" denotes
+   masonry outside the actual irregular building silhouette. */
+const A_W=1600,A_H=1000
+const actionRooms=[
+ {name:'I / Запретная библиотека',hint:'Заброшенные читальни и архивные коридоры. Очисти библиотеку и найди проход в крипту.',spawn:[135,515],exit:[1450,515],
+ walls:[
+  [48,96,194,130,'void'],[1360,790,192,146,'void'],
+  [400,96,24,138],[400,330,24,70],[700,96,24,190],[700,400,24,76],[700,582,24,178],[700,870,24,66],
+  [48,400,202,24],[350,400,306,24],[790,400,290,24],[1230,400,322,24],
+  [1080,96,24,154],[1080,350,24,150],[1080,610,24,55],[1080,770,24,166],
+  [1080,250,242,24],[1428,250,124,24],
+  [48,665,173,24],[340,665,360,24],[810,665,340,24],[1250,665,110,24],
+  [446,798,24,138]
+ ],
+ cover:[
+  [264,122,104,48,'shelf'],[268,244,106,42,'shelf'],[492,137,156,46,'shelf'],[488,302,132,51,'desk'],
+  [760,135,125,45,'broken_shelf'],[913,135,125,45,'shelf'],[799,246,155,62,'desk'],
+  [1180,120,125,43,'shelf'],[1380,124,114,52,'desk'],[1360,350,81,36,'crate'],
+  [183,591,113,42,'broken_shelf'],[525,511,128,45,'desk'],[835,478,130,44,'shelf'],[1225,530,130,50,'desk'],
+  [90,770,121,43,'desk'],[278,824,125,52,'shelf'],[519,779,119,57,'desk'],
+  [770,771,125,50,'shelf'],[920,832,96,55,'crate'],[1146,805,134,51,'broken_shelf'],[130,710,38,38,'chair'],[968,356,38,36,'wrecked_chair']
+ ],
+ enemies:[[310,525,'hound'],[309,315,'shade'],[561,251,'shade'],[906,339,'hound'],[1250,194,'shade'],[1286,358,'hound'],[985,579,'brute'],[369,755,'hound'],[592,860,'shade'],[990,751,'shade'],[1274,754,'brute']],
+ zones:[
+  [242,96,458,303,'parquet'],[724,96,356,303,'library'],[1104,96,448,154,'parquet'],
+  [1104,274,448,126,'library'],[48,424,652,241,'stone'],[724,424,828,241,'stone'],
+  [48,689,398,247,'parquet'],[470,689,230,247,'library'],[724,689,356,247,'parquet'],[1104,689,256,247,'library'],[1360,689,192,101,'stone']
+ ], rugs:[[70,459,160,119],[454,192,190,92],[755,320,290,64],[1126,448,370,102],[93,708,292,70],[746,701,296,58]],
+ doors:[[250,412,'h',100],[412,234,'v',96],[712,343,'v',114],[712,529,'v',106],[712,815,'v',110],[1092,300,'v',100],[1092,555,'v',110],[1092,718,'v',105],[656,412,'h',134],[1090,412,'h',140],[221,677,'h',119],[700,677,'h',110],[1150,677,'h',100],[1322,262,'h',106]],
+ lamps:[[260,416],[414,192],[640,110],[713,396],[715,679],[1055,116],[1095,618],[1210,390],[1424,550],[88,687],[436,902],[1070,920],[1350,738],[520,653]]
+ },
+ {name:'II / Подземное святилище',hint:'Ритуальные камеры и погребальные залы. Тяжёлые стражи охраняют выход.',spawn:[145,720],exit:[1450,245],
+ walls:[
+  [48,96,248,203,'void'],[1420,96,132,69,'void'],[1295,815,257,121,'void'],
+  [347,299,27,90],[347,548,27,112],[347,780,27,156],
+  [48,475,190,25],[374,475,228,25],[716,475,160,25],[985,475,190,25],[1290,475,262,25],
+  [586,96,27,132],[586,343,27,132],[586,655,27,281],
+  [872,96,27,220],[872,432,27,156],[872,704,27,232],
+  [1175,165,27,172],[1175,452,27,108],[1175,680,27,135],
+  [899,254,276,24],[1202,337,109,24],[1423,337,129,24],
+  [613,654,132,25],[854,654,18,25],[899,782,166,25],[1168,782,7,25],
+  [48,836,190,25]
+ ],
+ cover:[
+  [85,337,116,72,'coffin'],[250,312,66,45,'rubble'],[408,164,117,77,'altar'],[433,351,80,63,'statue'],
+  [646,136,157,63,'altar'],[665,373,124,61,'coffin'],[944,130,143,67,'coffin'],[964,310,95,85,'statue'],
+  [1250,210,111,58,'rubble'],[1356,400,112,60,'coffin'],
+  [96,552,94,58,'crate'],[82,752,84,59,'rubble'],[80,891,135,34,'coffin'],
+  [455,550,90,58,'coffin'],[431,833,109,47,'crate'],[651,758,119,67,'coffin'],[644,542,126,60,'rubble'],
+  [936,542,150,78,'altar'],[1014,681,99,53,'statue'],[1238,544,110,65,'crate'],[1403,704,105,73,'coffin'],[1230,365,45,38,'wrecked_chair'],[510,673,39,36,'chair']
+ ],
+ enemies:[[250,621,'hound'],[249,413,'shade'],[486,285,'shade'],[756,269,'brute'],[1001,225,'ranged'],[1105,391,'hound'],[1415,286,'ranged'],[482,735,'hound'],[700,708,'ranged'],[791,860,'hound'],[1089,648,'brute'],[1419,588,'hound'],[1267,742,'brute']],
+ zones:[
+  [296,96,290,379,'mosaic'],[613,96,259,379,'ritual'],[899,96,276,158,'crypt'],[899,278,276,197,'mosaic'],
+  [1202,165,350,310,'crypt'],[48,299,299,176,'crypt'],[48,500,299,436,'stone'],
+  [374,500,212,436,'crypt'],[613,500,259,436,'mosaic'],[899,500,276,436,'ritual'],[1202,500,350,315,'crypt']
+ ], rugs:[[77,693,120,110],[376,248,187,86],[636,235,213,101],[920,362,232,86],[906,630,260,136]],
+ doors:[[360,468,'v',159],[360,720,'v',120],[238,487,'h',136],[599,285,'v',115],[599,565,'v',155],[602,487,'h',114],[885,374,'v',116],[885,646,'v',116],[876,488,'h',109],[1188,394,'v',115],[1188,620,'v',120],[1175,487,'h',115],[1311,350,'h',112],[745,666,'h',109],[1065,794,'h',103],[238,848,'h',109]],
+ lamps:[[306,309],[394,170],[575,227],[812,118],[906,264],[1140,460],[1360,176],[1480,470],[339,799],[579,602],[866,694],[1194,588],[1307,809],[925,911]]
+ }
+]
+function actionBuildScene(){
+ const cv=document.createElement('canvas');cv.width=A_W;cv.height=A_H;const g=cv.getContext('2d'),room=actionRooms[act.room];act.paint=cv
+ let seed=17931+act.room*4177;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+ const rect=(x,y,w,h,fill,stroke)=>{g.fillStyle=fill;g.fillRect(x,y,w,h);if(stroke){g.strokeStyle=stroke;g.strokeRect(x+.5,y+.5,w-1,h-1)}}
+ const line=(x,y,xx,yy,col,w=1)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(xx,yy);g.stroke()}
+ const oval=(x,y,rx,ry,col)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill()}
+ const polygon=(points,fill,stroke)=>{g.beginPath();for(let i=0;i<points.length;i++){const [x,y]=points[i];i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=1.3;g.stroke()}}
+ const clip=(x,y,w,h,fn)=>{g.save();g.beginPath();g.rect(x,y,w,h);g.clip();fn();g.restore()}
+ rect(0,0,A_W,A_H,'#110e16');rect(38,86,1524,860,'#241a25','#736150')
+ function stone(x,y,w,h,type){
+  const crypt=type==='crypt',mosaic=type==='mosaic'||type==='ritual',ritual=type==='ritual', tw=mosaic?43:68,th=mosaic?43:44
+  const p=crypt?[58,54,60]:ritual?[67,56,60]:mosaic?[68,61,61]:[65,59,58]
+  clip(x,y,w,h,()=>{rect(x,y,w,h,'#332c34')
+   for(let j=0;j<Math.ceil(h/th)+1;j++)for(let i=-1;i<Math.ceil(w/tw)+1;i++){
+    let u=x+i*tw+(mosaic?0:(j%2)*tw*.5),v=y+j*th,t=Math.round((rnd()-.5)*18),a=2+rnd()*3
+    polygon([[u+1,v+2],[u+tw-2,v+1],[u+tw-1,v+th-a],[u+tw-5,v+th-2],[u+1,v+th-1]],'rgb('+(p[0]+t)+','+(p[1]+t)+','+(p[2]+t)+')','#211d28')
+    line(u+4,v+4,u+tw-5,v+3,'#9b8c7934');line(u+4,v+4,u+3,v+th-6,'#a69b8431')
+    if(mosaic){let col=(i+j)%3===0?'#9c735658':'#bfa58a22';g.save();g.translate(u+tw/2,v+th/2);g.rotate(Math.PI/4);rect(-10,-10,20,20,'#33233255',col);g.restore()}
+    for(let k=0;k<4;k++){let a=u+4+rnd()*(tw-8),b=v+5+rnd()*(th-10);line(a,b,a+(rnd()-.3)*9,b+(rnd()-.5)*5,rnd()<.5?'#b4a58c27':'#211c2b45')}
+    if(rnd()<.17){line(u+tw*.45,v+1,u+tw*.48,v+th*.43,'#16152290');line(u+tw*.48,v+th*.43,u+tw*.30,v+th-2,'#16152290')}
+   }
+  })
+ }
+ function parquet(x,y,w,h,type){
+  clip(x,y,w,h,()=>{rect(x,y,w,h,'#362a2d')
+   const bw=type==='library'?24:29,bl=type==='library'?72:104
+   for(let j=0;j<Math.ceil(h/bw)+2;j++)for(let i=-1;i<Math.ceil(w/bl)+1;i++){
+    let u=x+i*bl+(j%3)*bl/3,v=y+j*bw,t=Math.round((rnd()-.5)*17)
+    polygon([[u,v+1],[u+bl-1,v+1],[u+bl-2,v+bw-1],[u+2,v+bw-1]],'rgb('+(76+t)+','+(55+t)+','+(51+t)+')','#2c232a')
+    line(u+3,v+3,u+bl-4,v+3,'#c7a37540');line(u+4,v+bw-5,u+bl-6,v+bw-5,'#201e2a56')
+    for(let k=0;k<3;k++){let a=v+5+rnd()*(bw-10),b=u+7+rnd()*bl*.6;g.strokeStyle='#211d2755';g.lineWidth=.9;g.beginPath();g.moveTo(b,a);g.bezierCurveTo(b+9,a-1,b+15,a+3,b+24,a);g.stroke()}
+    if(rnd()<.26){oval(u+bl*.5,v+bw*.48,5,2,'#261e286b');oval(u+bl*.5,v+bw*.48,2,1,'#b08c5b62')}
+   }
+  })
+ }
+ stone(48,96,1504,840,'stone')
+ for(const [x,y,w,h,type] of room.zones){if(type==='parquet'||type==='library')parquet(x,y,w,h,type);else stone(x,y,w,h,type)}
+ // Floor runners and damaged embroidered rugs provide different thematic rooms.
+ for(const [x,y,w,h] of room.rugs){g.save();g.globalAlpha=.9;oval(x+w/2+6,y+h/2+6,w/2+3,h/2,'#160d1840');polygon([[x+2,y],[x+w-5,y+2],[x+w,y+h-5],[x+10,y+h],[x,y+h-8]],'#583243','#241722');
+   rect(x+8,y+7,w-16,h-14,'#713c4b','#b88e66');rect(x+13,y+12,w-26,h-24,'#633548','#ae825b80')
+   for(let k=0;k<Math.floor(w/18);k++){let xx=x+13+k*18;line(xx,y+6,xx+5,y+12,'#c29b6c88');line(xx,y+h-6,xx+5,y+h-12,'#c29b6c88')}
+   for(let k=0;k<7;k++){const a=(k+.5)*w/7;g.save();g.translate(x+a,y+h/2);g.rotate(Math.PI/4);rect(-h*.17,-h*.17,h*.34,h*.34,'#38243d50','#c49b6970');rect(-h*.095,-h*.095,h*.19,h*.19,'#713d4d70','#2a1c2a80');g.restore()}
+   for(let k=0;k<90;k++){let a=x+5+rnd()*(w-10),b=y+5+rnd()*(h-10);line(a,b,a+rnd()*2,b+2+rnd()*2,'#deb88b26')}
+  g.restore()
+ }
+ // Door thresholds are strictly decorative: no phantom collision.
+ for(const [x,y,axis,span] of room.doors){let h=axis==='h'?11:span,w=axis==='h'?span:11,xx=axis==='h'?x:x-5,yy=axis==='h'?y-5:y-span/2
+  rect(xx,yy,w,h,'#97765536','#aa89655f');if(axis==='h'){line(xx+1,yy+2,xx+w-1,yy+2,'#e1bd805a',2);line(xx+1,yy+h-2,xx+w-1,yy+h-2,'#23182580',2)}
+  else{line(xx+2,yy+1,xx+2,yy+h-1,'#e1bd805a',2);line(xx+w-2,yy+1,xx+w-2,yy+h-1,'#23182580',2)}
+ }
+ const solids=[...room.walls,...room.cover]
+ function allowed(x,y,r=8){return x>60&&x<1540&&y>108&&y<924&&!solids.some(([a,b,w,h])=>x>a-r&&x<a+w+r&&y>b-r&&y<b+h+r)}
+ // Small individual papers, ash fragments, stone chips and fallen leaves.
+ for(let i=0;i<540;i++){let x=60+rnd()*1480,y=108+rnd()*816;if(!allowed(x,y,9))continue
+  if(i%5===0){g.save();g.translate(x,y);g.rotate(rnd()*Math.PI*2);let w=4+rnd()*7,h=5+rnd()*8;polygon([[-w/2,-h/2],[w*.45,-h*.4],[w/2,h*.2],[w*.2,h/2],[-w/2,h*.4]],act.room===0?'#a8977860':'#7a6e655c','#211a2980');line(-w*.26,-h*.15,w*.28,-h*.15,'#41303960');g.restore()}
+  else if(i%3===0)oval(x,y,1+rnd()*4,1+rnd()*2,'#201b2b70')
+  else line(x,y,x+1+rnd()*6,y-2+rnd()*4,'#aa8d652b')
+ }
+ // Torn volumes are visual litter rather than invisible blockers.
+ if(typeof art!=='undefined'&&art.action_books?.complete)for(let k=0;k<32;k++){
+  let x=80+rnd()*1430,y=120+rnd()*770;if(!allowed(x,y,18))continue;let im=art.action_books,z=21+rnd()*10;
+  g.save();g.translate(x,y);g.rotate(rnd()*Math.PI*2);g.globalAlpha=.85;g.drawImage(im,-z/2,-z/2,z,z*im.naturalHeight/im.naturalWidth);g.restore()
+ }
+ // Ritual mosaics painted beneath the furniture; original geometric flourishes.
+ if(act.room===1)for(const [x,y,r] of [[748,310,75],[1040,712,89]]){g.save();g.translate(x,y);g.strokeStyle='#b5956f65';g.lineWidth=2;for(let s of [r,r-6,r*.57]){g.beginPath();g.arc(0,0,s,0,Math.PI*2);g.stroke()}for(let j=0;j<8;j++){g.save();g.rotate(j*Math.PI/4);line(0,-r,-r*.22,-r*.71,'#a88e6860',1.8);line(0,-r,r*.22,-r*.71,'#a88e6860',1.8);g.restore()}g.restore()}
+ // Exterior cut-outs form irregular silhouette, with beveled hand-drawn masonry.
+ for(const [x,y,w,h,kind] of room.walls)if(kind==='void'){rect(x,y,w,h,'#110e17');rect(x+w-9,y,9,h,'#443944','#ad907354');rect(x,y+h-9,w,9,'#443944','#ad907354')}
+ function shadow(x,y,w,h){polygon([[x+3,y+4],[x+w,y+2],[x+w+18,y+h+17],[x+14,y+h+18],[x,y+h]],'#110e1bbb')}
+ function stoneWall(x,y,w,h){shadow(x,y,w,h);rect(x,y,w,h,'#201c29','#0c0b15');rect(x+3,y+3,w-6,h-6,'#514851','#8e8170');let v=h>w,span=v?h:w,short=v?w:h
+  for(let i=4;i<span-5;i+=21+rnd()*10){const a=v?x+4:x+i,b=v?y+i:y+4
+   if(v){line(a,b,x+w-4,b+1,'#25202b',1.5);line(a,b+2,x+w-5,b+3,'#a39b8766')}else{line(a,b,a+1,y+h-4,'#25202b',1.5);line(a+2,b,a+3,y+h-5,'#a39b8766')}
+  }
+  line(x+3,y+3,x+w-3,y+3,'#c3ab865e',2);line(x+3,y+3,x+3,y+h-3,'#b8a47a54',1.8)
+  for(let k=0;k<span/7;k++){let u=x+4+rnd()*(w-8),vv=y+4+rnd()*(h-8);line(u,vv,u+Math.min(3,w*.1),vv+Math.min(4,h*.1),'#2d253153')}
+  // Broken and inlaid wall niches; visually a wall, not a walkable opening.
+  if(span>130){const n=Math.max(1,Math.floor(span/125));for(let j=0;j<n;j++){let t=(j+.5)*span/n;if(v){rect(x+5,y+t-10,w-10,20,'#251c2b','#987f686a');line(x+w*.5,y+t-8,x+w*.5,y+t+8,'#af946a9c',2)}else{rect(x+t-10,y+5,20,h-10,'#251c2b','#987f686a');line(x+t-8,y+h*.5,x+t+8,y+h*.5,'#af946a9c',2)}}}
+ }
+ for(const [x,y,w,h,kind] of room.walls)if(kind!=='void')stoneWall(x,y,w,h)
+ // Perimeter masonry matches movement bounds; hand-tooled capstones.
+ stoneWall(30,73,1540,23);stoneWall(30,936,1540,24);stoneWall(25,96,23,840);stoneWall(1552,96,23,840)
+ // Props only occupy their declared collision footprint. If generated sprite art
+ // is supplied, use trimmed transparent images; otherwise draw textured foley-style
+ // material studies directly on the static scene.
+ function artProp(x,y,w,h,kind){
+  let key='action_'+kind,im=typeof art!=='undefined'?art[key]:null;if(!im||!im.complete||!im.naturalWidth)return false
+  let iw=im.naturalWidth,ih=im.naturalHeight, upright=['statue','lantern','chair','wrecked_chair'].includes(kind),naturalH=w*ih/iw
+  // The atlas uses shallow illustrated perspective. Keep upright props upright,
+  // with their bottom touching the collision footprint and a small plinth.
+  // Elongated book cases may be mildly foreshortened to match actual floor plan.
+  let dh=Math.min(h*(upright?1.48:1.28),naturalH),dw=Math.min(w,dh*iw/ih*(upright?1.22:1.5))
+  if(upright){rect(x+4,y+h*.68,w-8,h*.30,'#4e4048','#8e7664');oval(x+w/2,y+h*.85,w*.46,h*.13,'#170f1c99')}
+  else if(dw<w*.77||dh<h*.8){rect(x+2,y+2,w-4,h-4,'#42313b','#846554');rect(x+5,y+h-8,w-10,6,'#251b28')}
+  let oy=y+h-dh
+  g.drawImage(im,x+(w-dw)/2,oy,dw,dh);return true
+ }
+ function prop(x,y,w,h,kind){shadow(x,y,w,h);if(artProp(x,y,w,h,kind))return
+  const wood=['shelf','desk','broken_shelf','crate'].includes(kind),base=wood?'#634b41':'#655b61',edge=wood?'#be996a':'#b3a08d'
+  if(kind==='rubble'){for(let i=0;i<14;i++){let u=x+rnd()*w,v=y+rnd()*h,r=7+rnd()*14;polygon([[Math.max(x,u-r),v],[u,Math.max(y,v-r)],[Math.min(x+w,u+r),v+2],[u,Math.min(y+h,v+r)]],i%2?'#766870':'#514c57','#241d2a');line(u-r*.35,v-1,u,v-r*.4,'#b8a38b74')}return}
+  if(kind==='statue'){rect(x+5,y+5,w-10,h-10,'#4c454e','#b59d7c');oval(x+w/2,y+h/2,w*.35,h*.34,'#2d2736');polygon([[x+w*.21,y+h*.72],[x+w*.35,y+h*.28],[x+w*.58,y+h*.16],[x+w*.79,y+h*.49],[x+w*.71,y+h*.75]],'#837775','#bca58b');oval(x+w*.52,y+h*.25,w*.14,h*.12,'#aaa08b');line(x+w*.43,y+h*.39,x+w*.35,y+h*.65,'#352e3c',3);return}
+  if(kind==='coffin'){polygon([[x+3,y+h*.24],[x+w*.16,y+2],[x+w*.82,y+2],[x+w-3,y+h*.24],[x+w-1,y+h*.73],[x+w*.80,y+h-1],[x+w*.15,y+h-2],[x+1,y+h*.70]],'#47414e','#bd9e85');polygon([[x+w*.1,y+h*.27],[x+w*.2,y+h*.1],[x+w*.78,y+h*.1],[x+w*.9,y+h*.27],[x+w*.9,y+h*.70],[x+w*.78,y+h*.86],[x+w*.2,y+h*.86],[x+w*.1,y+h*.65]],'#625867','#302737')
+    line(x+w*.24,y+h*.5,x+w*.76,y+h*.5,'#b4a18c80',2);line(x+w*.48,y+h*.24,x+w*.48,y+h*.76,'#b4a18c80',2);return}
+  rect(x,y,w,h,'#2d212a','#160f1d');rect(x+3,y+3,w-6,h-6,base,edge);rect(x+7,y+7,w-14,h-14,wood?'#49313a':'#4b424b','#251e2b')
+  for(let j=0;j<6;j++){let yy=y+9+(h-18)*(j+.5)/6;line(x+8,yy,x+w-8,yy+(rnd()-.5)*4,wood?'#9b77553c':'#a398862f')}
+  if(kind==='shelf'||kind==='broken_shelf'){const cols=['#98636a','#62666a','#a58b60','#523f4c','#725b4f','#425460'];let u=x+11
+   while(u<x+w-10){let bw=5+rnd()*11;if(kind==='broken_shelf'&&rnd()<.3){u+=bw+3;continue}let hh=h-23-rnd()*8;rect(u,y+11,Math.min(bw,x+w-10-u),hh,cols[Math.floor(rnd()*cols.length)],'#251c28');line(u+2,y+14,u+2,y+hh+7,'#cdb28e55');if(bw>8)line(u+2,y+17,u+bw-2,y+17,'#d0b59255');u+=bw+2}
+  }else if(kind==='desk'){rect(x+10,y+8,w-20,h-16,'#7f5a46','#b99868');for(let i=0;i<4;i++){let u=x+16+rnd()*(w-35),v=y+11+rnd()*(h-28);g.save();g.translate(u,v);g.rotate((rnd()-.5)*.8);rect(-3,-2,10,9,'#bca98b','#4d3e40');line(-1,1,5,1,'#51423f');g.restore()}oval(x+w*.8,y+h*.4,5,5,'#332633');oval(x+w*.8,y+h*.4,2,2,'#b99b72')
+  }else if(kind==='altar'){polygon([[x+6,y+h*.14],[x+w*.5,y+2],[x+w-6,y+h*.14],[x+w-6,y+h*.8],[x+w*.5,y+h-3],[x+6,y+h*.8]],'#766565','#c3a486');rect(x+w*.35,y+7,w*.3,h-14,'#5d3448','#a77f68');oval(x+w*.5,y+h*.4,w*.11,h*.16,'#2b2232');for(let k of [.18,.82]){oval(x+w*k,y+h*.38,5,4,'#bd9464');oval(x+w*k,y+h*.38,2.4,2.4,'#e8c585')}
+  }else{for(let k=.22;k<1;k+=.28)line(x+5,y+h*k,x+w-5,y+h*k,'#b48b6a66',2);line(x+7,y+7,x+w-7,y+h-7,'#392831',5);line(x+w-7,y+7,x+7,y+h-7,'#392831',5)}
+ }
+ for(const [x,y,w,h,kind] of room.cover)prop(x,y,w,h,kind)
+ // Lamps and atmospheric pools of amber light, subtle mauve shadows.
+ for(const [x,y] of room.lamps){g.save();g.globalCompositeOperation='screen';let grad=g.createRadialGradient(x,y,4,x,y,121);grad.addColorStop(0,'rgba(215,145,82,.31)');grad.addColorStop(.3,'rgba(187,121,75,.16)');grad.addColorStop(1,'rgba(158,95,70,0)');g.fillStyle=grad;g.fillRect(x-122,y-122,244,244);g.restore()
+  oval(x+3,y+4,8,7,'#100d17bb');if(typeof art!=='undefined'&&art.action_lantern?.complete){let im=art.action_lantern;g.drawImage(im,x-7,y-21,14,29)}else{oval(x,y,6,6,'#aa835d');oval(x,y,3,3,'#f1cb85');line(x-5,y+6,x+5,y+6,'#38232a',2)}}
+ const vign=g.createRadialGradient(A_W*.5,A_H*.52,210,A_W*.5,A_H*.52,880);vign.addColorStop(0,'#1c112100');vign.addColorStop(.72,'#180b2840');vign.addColorStop(1,'#080610a6');g.fillStyle=vign;g.fillRect(0,0,A_W,A_H)
+ // The expedition's connections are illustrations only: the exact v12
+ // geometry and collision footprints remain unchanged. Live FoW masks these
+ // pre-rendered decorations like every other part of the arena.
+ function landmark(pos,kind,label,angle=0){
+  const [x,y]=pos
+  g.save();g.translate(x,y)
+  if(kind==='stairs'){
+   g.save();g.rotate(angle)
+   // Sunk, bevelled staircase: successive worn treads leading into darkness.
+   polygon([[-44,-38],[44,-38],[44,38],[-44,38]],'#1a1420','#a88b675f')
+   rect(-40,-34,80,68,'#281e2a','#5e4956')
+   g.save();g.beginPath();g.rect(-35,-29,70,58);g.clip()
+   for(let j=0;j<7;j++){
+    const yy=-29+j*8.3,light=31+j*6
+    rect(-35,yy,70,8.3,'rgb('+(light+18)+','+(light+8)+','+(light+11)+')')
+    line(-35,yy+1,35,yy+1,'#c9b18a64',1.8)
+    line(-35,yy+7,35,yy+7,'#16111b9a',1.5)
+    for(let k=0;k<8;k++){let u=-33+rnd()*65,v=yy+2+rnd()*4;line(u,v,u+2+rnd()*3,v+(rnd()-.5)*2,'#ac947142')}
+   }
+   const depth=g.createLinearGradient(0,-29,0,29);depth.addColorStop(0,'#09071195');depth.addColorStop(.58,'#100d1900');depth.addColorStop(1,'#b0986a20');g.fillStyle=depth;g.fillRect(-35,-29,70,58)
+   g.restore()
+   // Bronze stair edging and stony jambs read in the top-down view.
+   for(const side of [-1,1]){
+    let a=side*39;rect(a-3,-34,6,68,'#62515e','#b09770');line(a,-30,a,30,'#d4b37b7a',1.8)
+    for(let j of [-30,30]){oval(a+2,j+3,6,5,'#100e18aa');oval(a,j,4.5,4.5,'#b69c74');oval(a-1,j-1,2.1,2,'#edc78d')}
+   }
+   rect(-35,30,70,5,'#887255','#bba27a')
+   g.restore()
+  } else if(kind==='portal'){
+   // Embedded extraction sigil, kept traversable (no new colliders).
+   oval(2,4,43,35,'#130d1c9a');oval(0,0,42,34,'#3a293d');oval(0,0,36,28,'#211929')
+   for(const r of [39,33,23]){g.strokeStyle=r===33?'#ba9b63b0':'#7d6a5a9c';g.lineWidth=r===33?2:1.6;g.beginPath();g.ellipse(0,0,r,r*.79,0,0,Math.PI*2);g.stroke()}
+   for(let j=0;j<8;j++){g.save();g.rotate(j*Math.PI/4);polygon([[0,-32],[4,-23],[0,-19],[-4,-23]],'#b69b6b9c','#2e243598');g.restore()}
+   polygon([[0,-18],[15,0],[0,18],[-15,0]],'#755773','#c5a471aa')
+   polygon([[0,-10],[8,0],[0,10],[-8,0]],'#c4a26b8c','#e4c28b96')
+  } else {
+   g.strokeStyle='#d5b17b7a';g.setLineDash([6,5]);g.lineWidth=2;g.strokeRect(-42,-38,84,76);g.setLineDash([])
+  }
+  g.fillStyle='#ead0a5b9';g.textAlign='center';g.font='600 11px Georgia';g.fillText(label,0,53);g.restore()
+ }
+ if(act.room===0){
+  landmark(room.spawn,'entry','ВХОД')
+  landmark(room.exit,'stairs','ЛЕСТНИЦА ВНИЗ',Math.PI/2)
+ }else{
+  landmark(room.spawn,'stairs','ЛЕСТНИЦА НАВЕРХ',-Math.PI/2)
+  landmark(room.exit,'portal','ПОРТАЛ ВОЗВРАЩЕНИЯ')
+ }
+}
+
+/* ECHO — Пепельный архив. Original top-down action scene. */
+const act={active:false,hp:1,blood:[],facing:1,lastVX:0,lastVY:0,grazeFlash:0,grazeCount:0,slow:0,transition:0,visionWalls:[],wind:0,attackPhase:"ready",attackCount:0,misses:0,projectiles:[],cameraX:0,cameraY:0,screenAim:null,redFlash:0,hitStop:0,noise:null,exitReady:false,room:0,mode:'',x:115,y:400,angle:0,aim:null,keys:new Set(),playerR:16,slash:0,slashAngle:0,cool:0,dash:0,dashCool:0,inv:0,particles:[],impacts:[],lastImpactSound:-Infinity,impactVariant:0,impactX:0,impactY:0,enemies:[],solids:[],score:0,combo:0,comboTime:0,elapsed:0,deaths:0,shake:0,last:0,cam:{x:0,y:0,s:1},touch:{x:0,y:0},audio:null,paint:null,step:0}
+const A_CELL=20, ACTION_CD=.60, ACTION_WIND=.085, ACTION_SWING=.16, ACTION_REACH=90, ACTION_SWEEP_HALF=1.48, ACTION_BLADE_LENGTH=60, ACTION_BLADE_PAD=8, ACTION_DASH_CD=1.35
+function actionBoot(){
+ const root=document.createElement('section');root.id='actionScene';root.hidden=true
+ root.innerHTML='<canvas id="actionBackground" aria-hidden="true"></canvas><canvas id="actionCanvas" aria-label="Пепельный архив"></canvas><canvas id="actionRadar" aria-label="Мини-карта этажа: красные точки — противники, светлая — игрок"></canvas><div id="actionHud"><div><span class="act-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ</span><strong id="actionRoom"></strong><small id="actionObjective"></small></div><div class="act-right"><strong id="actionScore"></strong><small id="actionCombo"></small><span id="actionHealth"></span></div></div><div id="actionMeters"><div><span id="bladeLabel">КАТАНА</span><i><b id="bladeMeter"></b></i></div><div><span id="dashLabel">РЫВОК</span><i><b id="dashMeter"></b></i></div></div><div id="actionHelp">WASD · курсор · ЛКМ / пробел — катана · Shift — рывок · Esc — пауза</div><div id="actionTouch"><div id="actionJoystick"><i></i></div><button id="actionDash">Рывок</button><button id="actionStrike">Удар</button><button id="actionPause">Ⅱ</button></div><div id="actionFade" hidden></div><div id="actionOverlay" hidden><div class="action-card"><span class="act-eyebrow">E C H O  /  ПЕПЕЛЬНЫЙ АРХИВ</span><h1 id="actionTitle"></h1><p id="actionText"></p><div class="row"><button id="actionPrimary" class="prime"></button><button id="actionLeave">В хаб</button></div><label class="action-motion"><input type="checkbox" id="actionLowMotion"> Меньше тряски камеры</label><label class="action-motion"><input type="checkbox" id="actionLessBlood"> Убрать следы крови</label><label class="action-motion"><input type="checkbox" id="actionRumble"> Вибрация геймпада при попадании</label></div></div>'
+ document.body.append(root)
+ const cv=$('#actionCanvas')
+ cv.addEventListener('pointermove',e=>{if(act.active&&e.pointerType!=='touch'){padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}})
+ cv.addEventListener('pointerdown',e=>{if(!act.active||act.mode!=='play'||e.button!==0)return;padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x);actionSlash();e.preventDefault()})
+ $('#actionPrimary').onclick=()=>{if(act.mode==='dead')actionRoom(act.room);else if(act.mode==='pause'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}else if(act.mode==='victory')actionLeave();else if(act.mode==='intro'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}}
+ $('#actionLeave').onclick=actionLeave
+ const motion=$('#actionLowMotion');motion.checked=state.archiveLowMotion??matchMedia('(prefers-reduced-motion: reduce)').matches;motion.onchange=()=>{state.archiveLowMotion=motion.checked;save()}
+ const blood=$('#actionLessBlood');blood.checked=!!state.archiveLessBlood;blood.onchange=()=>{state.archiveLessBlood=blood.checked;save()}
+ const rumble=$('#actionRumble');rumble.checked=state.padRumble!==false;rumble.onchange=()=>{state.padRumble=rumble.checked;if(!rumble.checked)padStopRumble();save()}
+ $('#actionDash').onclick=actionDash;$('#actionStrike').onclick=()=>{act.screenAim=null;act.aim=null;const e=act.enemies.filter(e=>e.hp>0&&actionLOS(act.x,act.y,e.x,e.y)).sort((a,b)=>Math.hypot(a.x-act.x,a.y-act.y)-Math.hypot(b.x-act.x,b.y-act.y))[0];if(e)act.angle=Math.atan2(e.y-act.y,e.x-act.x);actionSlash()}
+ $('#actionPause').onclick=actionPause
+ const joy=$('#actionJoystick'), reset=()=>{act.touch={x:0,y:0};joy.firstElementChild.style.transform='translate(0,0)'}
+ const steer=e=>{let b=joy.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,d=Math.max(1,Math.hypot(x,y)/(b.width*.32));act.touch={x:x/d/(b.width*.32),y:y/d/(b.width*.32)};joy.firstElementChild.style.transform='translate('+x/d+'px,'+y/d+'px)'}
+ joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);steer(e)};joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))steer(e)};joy.onpointerup=joy.onpointercancel=reset
+ addEventListener('visibilitychange',()=>{if(document.hidden&&act.active&&act.mode==='play')actionPause();actionMusicSync()})
+ addEventListener('blur',()=>{act.keys.clear();reset();if(act.active&&act.mode==='play')actionPause()})
+ addEventListener('resize',()=>{if(act.active)actionResize()})
+}
+function actionMap(){
+ guide('KeyE')
+ const card=document.createElement('div');card.className='action-map-card';card.innerHTML='<span class="act-eyebrow">ДОСТУПНАЯ ЭКСПЕДИЦИЯ　✦</span><h2>Пепельный архив</h2><p>Спустись по лестнице в подземное святилище и очисти оба этажа. Все противники видны на карте этажа. Стены блокируют атаки. Один прямой удар смертелен.</p><small>Одна экспедиция · два этажа · без потери учебного прогресса</small>'
+ main.append(card);const resume=state.archiveV13Checkpoint===1
+ const b=btn(resume?'Продолжить экспедицию':'Отправиться в архив',()=>actionEnter(resume?1:0),card);b.classList.add('prime')
+ if(resume)btn('Начать заново',()=>{state.archiveV13Checkpoint=0;state.archiveV13CheckpointScore=0;save();actionEnter(0)},card)
+ if(state.archiveV13Best)card.insertAdjacentHTML('beforeend','<small>Лучший результат: '+Number(state.archiveV13Best)+' очков</small>')
+}
+function actionEnter(startRoom=0){
+ if(act.active)return
+ save();closePanel();act.active=true;paused=true;keys.clear();quick.hidden=true;act.keys.clear();act.score=0;act.deaths=0;act.elapsed=0;act.combo=0;act.lastScore=startRoom===1?Number(state.archiveV13CheckpointScore)||0:0
+ $('#actionScene').hidden=false;$('#actionFade').hidden=true;musicSync();effectsSync();effectsUnlock();actionResize();actionRoom(startRoom)
+ act.mode='intro';actionMessage('Пепельный архив','Катана: прицелься и нажми ЛКМ / пробел. Следующий удар после восстановления. Shift — рывок. Тени убивают одним прямым попаданием; уходи с линии атаки. Красные точки на мини-карте — все живые тени этажа. Найди лестницу после зачистки. R — мгновенный повтор этажа. Геймпад: левый стик — движение, правый — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор, Menu / Options — пауза.','Войти')
+ act.last=performance.now();let token=act.frameToken=(act.frameToken||0)+1;requestAnimationFrame(ms=>actionFrame(ms,token))
+}
+function actionLeave(){
+ if(!act.active)return
+ padStopRumble();act.active=false;act.mode='';act.keys.clear();act.touch={x:0,y:0};$('#actionScene').hidden=true;$('#actionOverlay').hidden=true;$('#actionFade').hidden=true
+ actionMusicSync();paused=false;quick.hidden=false;keys.clear();snap();musicSync(true);effectsSync();save()
+}
+function actionMusicSync(){
+ if(!act.audio&&bundledActionMusic){const a=act.audio=new Audio(bundledActionMusic);a.loop=true;a.preload='metadata'}
+ const a=act.audio;if(!a)return
+ a.volume=musicVolume();a.muted=!!state.musicMuted
+ if(act.active&&(act.mode==='play'||act.mode==='transition')&&!document.hidden&&!state.musicMuted&&musicVolume()>0){a.play().catch(()=>{})}
+ else{a.pause();if(!act.active||act.mode==='dead'||act.mode==='victory')try{a.currentTime=0}catch{}}
+}
+function actionMessage(title,body,button){
+ padStopRumble();$('#actionRumble').checked=state.padRumble!==false;
+ $('#actionTitle').textContent=title;$('#actionText').textContent=body;$('#actionPrimary').textContent=button;$('#actionOverlay').hidden=false;act.keys.clear();act.touch={x:0,y:0};actionMusicSync()
+}
+function actionPause(){
+ if(!act.active)return
+ if(act.mode==='play'){act.mode='pause';actionMessage('Передышка','Экспедиция приостановлена. Можно продолжить или вернуться в Дом странников.','Продолжить')}
+ else if(act.mode==='pause')$('#actionPrimary').click()
+}
+function actionKey(e){
+ if(!act.active)return false
+ if(e.type==='keyup'){act.keys.delete(e.code);return true}
+ if(e.ctrlKey||e.metaKey||e.altKey)return true
+ if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','KeyR','KeyE'].includes(e.code))e.preventDefault()
+ act.keys.add(e.code)
+ if(!e.repeat){if(e.code==='Escape')actionPause();if(e.code==='KeyR'&&(act.mode==='dead'||act.mode==='play')){if(act.mode==='play')act.deaths++;actionRoom(act.room)};if(e.code==='Space'){if(act.mode==='dead'||act.mode==='intro')$('#actionPrimary').click();else actionSlash()}if(e.code.startsWith('Shift'))actionDash();if(e.code==='KeyE'&&act.mode==='play')actionGate()}
+ return true
+}
+function actionRoom(i){
+ padStopRumble();
+ const room=actionRooms[i]
+ act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.padAim=false;act.padAngle=0;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
+ act.keys.clear();act.touch={x:0,y:0};act.particles=[];act.impacts=[];act.lastImpactSound=-Infinity;act.impactX=act.impactY=0;act.projectiles=[];act.transition=0
+ act.solids=[...room.walls,...room.cover];act.enemies=room.enemies.map(([x,y,type],id)=>({id,x,y,homeX:x,homeY:y,type,hp:1,phase:'patrol',timer:0,facing:id%2?1:-1,angle:(id*2.39)%6.28,alert:false,path:[],pathTime:0,stagger:0,hit:false,patrolTime:0,patrolTarget:null,lastX:x,lastY:y,flash:0,walk:0}))
+ actionBuildGrid();actionBuildScene();actionVisionInit();act.bgKey='';actionCamera(1,true);$('#actionOverlay').hidden=true;actionHUD();actionMusicSync()
+}
+function actionResize(){
+ const cv=$('#actionCanvas'),d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d)
+ const radar=$('#actionRadar'),mw=Math.min(166,Math.max(108,innerWidth*.15)),mh=mw*A_H/A_W;radar.width=Math.ceil(mw+12);radar.height=Math.ceil(mh+12);radar.style.width=radar.width+'px';radar.style.height=radar.height+'px';radar.hidden=false
+ act.bgKey=''
+ const s=Math.min(innerWidth/1120,innerHeight/700);act.cam={x:0,y:0,s,d};actionCamera(1,true)
+}
+function actionCamera(dt,snap=false){
+ const vW=innerWidth/act.cam.s,vH=innerHeight/act.cam.s
+ const ox=act.screenAim?(act.screenAim.x-innerWidth/2)/act.cam.s*.13:0,oy=act.screenAim?(act.screenAim.y-innerHeight/2)/act.cam.s*.13:0
+ const tx=clamp(act.x-vW/2+ox,0,Math.max(0,A_W-vW)),ty=clamp(act.y-vH/2+oy,0,Math.max(0,A_H-vH))
+ let k=snap?1:1-Math.exp(-14*dt);act.cameraX+=(tx-act.cameraX)*k;act.cameraY+=(ty-act.cameraY)*k
+ act.cam.x=(vW>A_W?(vW-A_W)*.5: -act.cameraX)*act.cam.s
+ act.cam.y=(vH>A_H?(vH-A_H)*.5: -act.cameraY)*act.cam.s
+}
+function actionPoint(e){return {x:(e.clientX-act.cam.x)/act.cam.s,y:(e.clientY-act.cam.y)/act.cam.s}}
+function actionValid(x,y,r=act.playerR){
+ const b=actionRooms[act.room].bounds||[48,96,A_W-48,A_H-64]
+ if(x<b[0]+r||x>b[2]-r||y<b[1]+r||y>b[3]-r)return false
+ return !act.solids.some(([a,b,w,h])=>{let dx=x-clamp(x,a,a+w),dy=y-clamp(y,b,b+h);return dx*dx+dy*dy<r*r})
+}
+function actionMove(o,dx,dy,r){if(actionValid(o.x+dx,o.y,r))o.x+=dx;if(actionValid(o.x,o.y+dy,r))o.y+=dy}
+function actionLOS(x,y,xx,yy){
+ const d=Math.hypot(xx-x,yy-y),n=Math.ceil(d/14)
+ for(let i=1;i<n;i++)if(!actionValid(x+(xx-x)*i/n,y+(yy-y)*i/n,2))return false
+ return true
+}
+function actionBuildGrid(){
+ const nx=Math.ceil(A_W/A_CELL),ny=Math.ceil(A_H/A_CELL),pass=new Uint8Array(nx*ny)
+ for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)pass[y*nx+x]=actionValid(x*A_CELL+A_CELL/2,y*A_CELL+A_CELL/2,20)?1:0
+ act.grid={nx,ny,pass}
+}
+function actionPath(x,y,tx,ty){
+ const {nx,ny,pass}=act.grid,idx=(x,y)=>clamp(Math.floor(y/A_CELL),0,ny-1)*nx+clamp(Math.floor(x/A_CELL),0,nx-1)
+ const start=idx(x,y),end=idx(tx,ty),prev=new Int16Array(nx*ny);prev.fill(-1);prev[start]=start
+ let q=[start],best=start,dist=Infinity
+ for(let k=0;k<q.length;k++){let a=q[k],ax=a%nx,ay=Math.floor(a/nx),d=Math.hypot(ax-end%nx,ay-Math.floor(end/nx));if(d<dist){best=a;dist=d}if(a===end)break
+ for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let bx=ax+dx,by=ay+dy,b=by*nx+bx;if(bx>=0&&bx<nx&&by>=0&&by<ny&&pass[b]&&prev[b]<0){prev[b]=a;q.push(b)}}}
+ const out=[];for(let a=best;a!==start&&a>=0;a=prev[a])out.push({x:a%nx*A_CELL+A_CELL/2,y:Math.floor(a/nx)*A_CELL+A_CELL/2});return out.reverse()
+}
+function actionDir(){
+ let k=act.keys,pad=padMovement('action'),x=+(k.has('KeyD')||k.has('ArrowRight'))-(k.has('KeyA')||k.has('ArrowLeft'))+act.touch.x+pad.x,y=+(k.has('KeyS')||k.has('ArrowDown'))-(k.has('KeyW')||k.has('ArrowUp'))+act.touch.y+pad.y,d=Math.max(1,Math.hypot(x,y));return {x:x/d,y:y/d}
+}
+const actionEnemyStats={
+ hound:{r:14,speed:210,range:135,lunge:.20,burst:650,recover:.72,sight:415,patrol:92},
+ shade:{r:16,speed:190,range:49,lunge:.10,burst:290,recover:.56,sight:425,patrol:83},
+ brute:{r:21,speed:141,range:58,lunge:.12,burst:300,recover:.82,sight:405,patrol:65},
+ ranged:{r:15,speed:158,range:300,lunge:.10,burst:0,recover:1.04,sight:450,patrol:72}
+}
+function actionAlertAt(e,x,y,reaction=false){
+ if(!e.hp)return false
+ if(!e.alert||reaction)e.alertFlash=reaction?.75:.4
+ e.alert=true;e.lastX=x;e.lastY=y;e.searchTime=3.2;e.searchTarget=null;e.pathTime=0
+ if(e.phase==='patrol')e.phase='chase'
+ return true
+}
+function actionHear(e,x,y,radius){
+ const d=Math.hypot(e.x-x,e.y-y)
+ if(d>radius)return false
+ if(actionSightLOS(e.x,e.y,x,y))return true
+ if(d>radius*.62)return false
+ // Hearing through a nearby open passage, not through an arbitrary solid wall.
+ const path=actionPath(e.x,e.y,x,y);if(!path.length)return false
+ let len=0,px=e.x,py=e.y;for(const q of path){len+=Math.hypot(q.x-px,q.y-py);px=q.x;py=q.y;if(len>radius*1.12)return false}
+ return Math.hypot(px-x,py-y)<32
+}
+function actionNoise(radius){
+ act.noise={x:act.x,y:act.y,radius}
+ for(const e of act.enemies)if(e.hp>0&&actionHear(e,act.x,act.y,radius))actionAlertAt(e,act.x,act.y)
+}
+function actionKillReaction(dead){
+ let alerted=0
+ for(const e of act.enemies){
+  if(e===dead||!e.hp)continue
+  const d=Math.hypot(e.x-dead.x,e.y-dead.y)
+  if(d<=325&&(actionSightLOS(e.x,e.y,dead.x,dead.y)||actionHear(e,dead.x,dead.y,230))){actionAlertAt(e,dead.x,dead.y,true);alerted++}
+ }
+ // Alert markers and enemy movement already convey this reaction; do not layer
+ // the player's contact sound onto a nearby witness.
+ return alerted
+}
+function actionDash(){
+ if(act.mode!=='play'||act.dashCool>0||act.cool>0.22||act.dash>0)return false
+ let v=actionDir();if(Math.hypot(v.x,v.y)<.1)v={x:Math.cos(act.angle),y:Math.sin(act.angle)}
+ act.entrySafe=false;act.dashDir=v;act.dash=.145;act.dashCool=ACTION_DASH_CD;act.inv=0
+ effectsPlay('archive-dash',.65,1.02);return true
+}
+function actionSlash(){
+ if(act.mode!=='play'||act.cool>0||act.dash>0)return false
+ act.entrySafe=false;act.wind=ACTION_WIND;act.cool=ACTION_CD;act.attackPhase='wind';act.slashAngle=act.angle;act.attackCount++;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[]
+ actionNoise(155)
+ return true
+}
+function actionDoStrike(){
+ // Damage begins only when the visible blade starts moving from the wind-up edge.
+ act.slash=ACTION_SWING;act.attackPhase='swing';act.shake=Math.max(act.shake,2);effectsPlay('archive-slash',.84,.96+Math.random()*.08)
+}
+function actionSlashClear(x,y,xx,yy){
+ // Exact slab segment/rectangle intersections, including thin walls and low cover.
+ // Unlike coarse marching, a large time step cannot step across a narrow obstacle.
+ const len=Math.hypot(xx-x,yy-y);if(len<.01)return true
+ if(!actionValid(x,y,1))return false
+ const dx=(xx-x)/len,dy=(yy-y)/len
+ for(const r of act.solids)if(actionRayRect(x,y,dx,dy,r,len)<len-.1)return false
+ return true
+}
+function actionBladeSample(progress,x,y,u=0){
+ const t=clamp(progress,0,1),p=actionHeroPose({frame:t<.5?2:3,progress:t,x,y,dir:act.slashAngle})
+ const dx=Math.cos(p.weaponAngle),dy=Math.sin(p.weaponAngle)
+ let len=ACTION_BLADE_LENGTH
+ if(!actionValid(p.gripX,p.gripY,1)||!actionSlashClear(x,y,p.gripX,p.gripY))len=0
+ else for(const r of act.solids)len=actionRayRect(p.gripX,p.gripY,dx,dy,r,len)
+ return {t,u,x,y,gx:p.gripX,gy:p.gripY,dx,dy,len,tipX:p.gripX+dx*len,tipY:p.gripY+dy*len}
+}
+function actionSweepContact(e,fromX=e.x,fromY=e.y){
+ if(!e.hp||!act.sweepStep?.length)return false
+ const r=(actionEnemyStats[e.type]?.r||16)+ACTION_BLADE_PAD
+ for(const b of act.sweepStep){
+  if(b.len<6)continue
+  // Sample target movement at the same instant as the blade, including a hound
+  // rushing across the arc before its own contact attack is allowed to resolve.
+  const ex=fromX+(e.x-fromX)*b.u,ey=fromY+(e.y-fromY)*b.u
+  const dx=ex-b.x,dy=ey-b.y
+  if(dx*dx+dy*dy>(ACTION_REACH+r)*(ACTION_REACH+r))continue
+  // The committed half-plane is forward-facing; no hit on a target behind the player.
+  if(dx*Math.cos(act.slashAngle)+dy*Math.sin(act.slashAngle)<-1)continue
+  const along=clamp((ex-b.gx)*b.dx+(ey-b.gy)*b.dy,6,b.len)
+  const cx=b.gx+b.dx*along,cy=b.gy+b.dy*along
+  if((ex-cx)*(ex-cx)+(ey-cy)*(ey-cy)>r*r)continue
+  if(!actionSlashClear(b.x,b.y,ex,ey)||!actionSlashClear(b.gx,b.gy,cx,cy))continue
+  // Contact on the same substep wins over the enemy's subsequent direct attack.
+  e.x=ex;e.y=ey;actionKillFromSweep(e,b,cx,cy);return true
+ }
+ return false
+}
+function actionKillFromSweep(e,b,cx=e.x,cy=e.y){
+ if(!e.hp)return
+ let dx=e.x-b.x,dy=e.y-b.y,dist=Math.max(1,Math.hypot(dx,dy));e.hp=0;e.stagger=.19;e.phase='recover';e.timer=.15;e.flash=.16;act.sweepHits++
+ // Contact feedback is emitted only here, after the exact blade/wall test.
+ // Existing knockback and one-hit lethality are unchanged.
+ const first=act.sweepHits===1
+ act.shake=Math.max(act.shake,first?7:5);act.hitStop=Math.max(act.hitStop,first?.038:.026)
+ act.impactX=dx/dist;act.impactY=dy/dist
+ act.impacts.push({x:cx,y:cy,dx:dx/dist,dy:dy/dist,life:.15,enemy:e.id})
+ if(act.impacts.length>16)act.impacts.shift()
+ actionBurst(cx,cy,'#f3d9ae',6);actionBurst(cx,cy,'#8c4a4b',16)
+ if(act.elapsed-act.lastImpactSound>=.045){
+  const n=1+Math.floor(Math.random()*(act.impactVariant?2:3)),next=n>=act.impactVariant&&act.impactVariant?n+1:n
+  act.impactVariant=next;act.lastImpactSound=act.elapsed
+  effectsPlay('archive-contact-'+next,.78,.96+Math.random()*.08)
+ }
+ padImpactRumble()
+ for(let j=0;j<4;j++)actionMove(e,dx/dist*7,dy/dist*7,actionEnemyStats[e.type]?.r||16)
+ actionBlood(e.x,e.y,act.slashAngle);actionKillReaction(e);act.combo=act.comboTime>0?act.combo+1:1;act.comboTime=2.3;act.score+=100*act.combo
+}
+function actionAdvanceSweep(start,end,u0,u1,x0,y0,x1,y1){
+ // Angular samples and the actual hand poses are shared with rendering. Always
+ // include both interval endpoints and the hand-pose discontinuity at mid-sweep.
+ const n=Math.max(1,Math.ceil((end-start)*2*ACTION_SWEEP_HALF/.075)),times=[]
+ for(let i=0;i<=n;i++)times.push(start+(end-start)*i/n)
+ if(start<.5&&end>=.5)times.push(.5-.00001,.5)
+ times.sort((a,b)=>a-b)
+ act.sweepStep=times.map(t=>{
+  const u=u0+(u1-u0)*(end>start?(t-start)/(end-start):0)
+  return actionBladeSample(t,x0+(x1-x0)*u,y0+(y1-y0)*u,u)
+ })
+ for(const b of act.sweepStep){act.sweepTrace.push(b);if(act.sweepTrace.length>56)act.sweepTrace.shift()}
+ // Every valid target is evaluated, not only the two closest to a cursor ray.
+ for(const e of act.enemies)actionSweepContact(e)
+}
+function actionBurst(x,y,color,n){for(let i=0;i<n;i++){let a=Math.random()*Math.PI*2,v=38+Math.random()*190;act.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.15+Math.random()*.32,color})}}
+function actionBlood(x,y,angle){
+ // Persist stylized, non-graphic crimson ink marks, scoped to this floor.
+ let seed=(Math.random()*1e9)>>>0;act.blood.push({x,y,angle,seed})
+ if(!state.archiveLessBlood)actionBurst(x,y,'#8e303d',14)
+}
+function actionGraze(source){
+ if(act.mode!=='play')return false
+ act.grazeFlash=.38;act.grazeCount++;act.slow=.10;act.shake=Math.max(act.shake,3);effectsPlay('archive-hit',.30,1.35)
+ actionBurst(act.x,act.y,'#ba8267',6);return true
+}
+function actionHurt(source,core=true){
+ if(act.mode!=='play')return false
+ // A solid hit is lethal regardless of dash state. Edge contact may graze only when moving away/across.
+ if(!core){
+ const dx=act.x-source.x,dy=act.y-source.y,d=Math.max(1,Math.hypot(dx,dy)),speed=Math.hypot(act.lastVX,act.lastVY)
+ const radial=(act.lastVX*dx+act.lastVY*dy)/d
+ if(speed>95&&(radial>=-speed*.17||act.dash>0))return actionGraze(source)
+ }
+ act.hp=0;act.redFlash=.22;act.shake=6;actionBlood(act.x,act.y,Math.atan2(act.y-source.y,act.x-source.x));effectsPlay('archive-hit',.75,.65);actionDeath();return true
+}
+function actionDeath(){
+ if(act.mode!=='play')return
+ act.mode='dead';act.deaths++;act.shake=8;act.projectiles=[];actionMessage('Тень забрала тебя','Прямое попадание смертельно. R / пробел — мгновенный повтор текущего этажа. Прогресс обучения сохранён. Уходи с линии броска, не надейся на рывок сквозь удар.','Повторить этаж')
+}
+function actionGate(){
+ const room=actionRooms[act.room],exit=room.exit
+ if(act.mode!=='play'||!act.exitReady||Math.hypot(act.x-exit[0],act.y-exit[1])>57)return
+ padStopRumble();
+ if(act.room<actionRooms.length-1){
+  state.archiveV13Checkpoint=1;state.archiveV13CheckpointScore=act.score;save();act.lastScore=act.score;act.mode='transition';act.transition=0;act.keys.clear();act.touch={x:0,y:0}
+  const fade=$('#actionFade');fade.hidden=false;fade.style.opacity='0';return
+ }
+ act.mode='victory';state.archiveV13Best=Math.max(state.archiveV13Best||0,act.score);state.archiveV13Clears=(state.archiveV13Clears||0)+1;state.archiveV13Checkpoint=0;state.archiveV13CheckpointScore=0;state.archiveBest=Math.max(state.archiveBest||0,act.score);state.archiveClears=(state.archiveClears||0)+1;save()
+ actionMessage('Архив очищен','Счёт: '+act.score+' · падений: '+act.deaths+' · время: '+Math.round(act.elapsed)+' сек. Рукописи снова в безопасности.','Вернуться к Навигатору')
+}
+function actionTransition(dt){
+ act.transition+=dt
+ const fade=$('#actionFade')
+ if(act.transition<.32){fade.style.opacity=String(Math.min(1,act.transition/.28));return}
+ if(act.room===0){const carry=act.transition;actionRoom(1);act.mode='transition';act.transition=carry;fade.style.opacity='1';effectsPlay('wood-1',.38,.8)}
+ if(act.transition<.46){fade.style.opacity='1';return}
+ fade.style.opacity=String(Math.max(0,1-(act.transition-.46)/.34))
+ if(act.transition>=.80){act.mode='play';act.transition=0;fade.hidden=true;act.keys.clear();actionMusicSync()}
+}
+function actionPatrol(e){
+ for(let attempt=0;attempt<12;attempt++){
+ let ang=e.angle+1.1+attempt*1.72+(e.id%3)*.2,d=65+Math.random()*95,x=e.homeX+Math.cos(ang)*d,y=e.homeY+Math.sin(ang)*d
+ if(actionValid(x,y,actionEnemyStats[e.type]?.r||16)&&actionLOS(e.x,e.y,x,y)){e.patrolTarget={x,y};return}
+ }
+ e.patrolTarget={x:e.homeX,y:e.homeY}
+}
+function actionEnemy(e,dt){
+ if(e.hp<=0)return
+ const spec=actionEnemyStats[e.type]||actionEnemyStats.shade,dx=act.x-e.x,dy=act.y-e.y,d=Math.hypot(dx,dy),r=spec.r,los=actionLOS(e.x,e.y,act.x,act.y)
+ e.timer-=dt;e.flash=Math.max(0,e.flash-dt);e.alertFlash=Math.max(0,(e.alertFlash||0)-dt);e.stagger=Math.max(0,e.stagger-dt)
+ if(e.stagger>0)return
+ if(!act.entrySafe&&los&&d<spec.sight){if(!e.alert)e.alertFlash=.4;e.alert=true;e.lastX=act.x;e.lastY=act.y;e.searchTime=3.2;e.searchTarget=null}
+ if(e.phase==='lunge'){
+  const oldX=e.x,oldY=e.y;actionMove(e,Math.cos(e.angle)*spec.burst*dt,Math.sin(e.angle)*spec.burst*dt,r);e.walk+=Math.hypot(e.x-oldX,e.y-oldY)
+  if(actionSweepContact(e,oldX,oldY))return
+  if(e.type==='hound')actionBurst(e.x,e.y,'#9b7866',Math.random()<.30?1:0)
+  const near=Math.hypot(e.x-act.x,e.y-act.y),core=r+act.playerR+3
+  if(!e.hit&&near<core+12&&actionLOS(e.x,e.y,act.x,act.y))e.hit=actionHurt(e,near<=core)
+  if(e.timer<=0||Math.hypot(e.x-oldX,e.y-oldY)<.05){e.phase='recover';e.timer=spec.recover}return
+ }
+ if(e.phase==='recover'){if(e.timer<=0)e.phase=e.alert?'chase':'patrol';else return}
+ if(e.alert&&los){
+  if(e.type==='ranged'&&d<spec.range&&d>82){e.angle=Math.atan2(dy,dx);e.facing=Math.cos(e.angle)>=0?1:-1;act.projectiles.push({x:e.x+Math.cos(e.angle)*22,y:e.y+Math.sin(e.angle)*22,vx:Math.cos(e.angle)*470,vy:Math.sin(e.angle)*470,life:1.45});e.phase='recover';e.timer=spec.recover;e.flash=.10;effectsPlay('archive-dash',.32,.72);return}
+  if(e.type==='hound'&&d<spec.range){e.angle=Math.atan2(dy,dx);e.facing=Math.cos(e.angle)>=0?1:-1;e.phase='lunge';e.timer=spec.lunge;e.hit=false;actionBurst(e.x,e.y,'#c29b79',7);effectsPlay('archive-dash',.58,1.16);return}
+  if(e.type!=='hound'&&e.type!=='ranged'&&d<spec.range+7){
+   // Melee hits happen immediately (no idle/windup timer); attack direction and close range are real geometry.
+   e.angle=Math.atan2(dy,dx);e.facing=Math.cos(e.angle)>=0?1:-1;e.phase='lunge';e.timer=spec.lunge;e.hit=actionHurt(e,d<=spec.range);e.flash=.09;return
+  }
+  if(e.type==='ranged'&&d<r+act.playerR+4){e.phase='recover';e.timer=.55;actionHurt(e,true);return}
+ }
+ let tx,ty,patrol=!e.alert
+ if(patrol){e.patrolTime-=dt;if(!e.patrolTarget||e.patrolTime<=0||Math.hypot(e.patrolTarget.x-e.x,e.patrolTarget.y-e.y)<14){actionPatrol(e);e.patrolTime=.8+Math.random()*1.7}
+  ({x:tx,y:ty}=e.patrolTarget)
+ }else{
+  tx=e.lastX;ty=e.lastY
+  if(los){
+   tx=act.x;ty=act.y
+   if(e.type==='ranged'&&d<105){tx=e.x-dx;ty=e.y-dy}
+   else if(d>105&&d<260){const a=Math.atan2(dy,dx)+Math.PI/2*(e.id%2?1:-1),offset=40+(e.id%3)*12,fx=tx+Math.cos(a)*offset,fy=ty+Math.sin(a)*offset;if(actionValid(fx,fy,r)&&actionLOS(e.x,e.y,fx,fy)){tx=fx;ty=fy}}
+  }else if(Math.hypot(tx-e.x,ty-e.y)<30||e.searchTarget){
+   e.searchTime=(e.searchTime??3.2)-dt;if(e.searchTime<=0){e.alert=false;e.phase='patrol';e.searchTarget=null;e.patrolTime=0;return}
+   if(!e.searchTarget||Math.hypot(e.searchTarget.x-e.x,e.searchTarget.y-e.y)<18){let a=e.angle+1.6,x=e.lastX+Math.cos(a)*60,y=e.lastY+Math.sin(a)*60;e.searchTarget=actionValid(x,y,r)?{x,y}:{x:e.lastX,y:e.lastY}}
+   ({x:tx,y:ty}=e.searchTarget)
+  }
+ }
+ if(!actionLOS(e.x,e.y,tx,ty)||(!patrol&&!los)){
+  e.pathTime-=dt;if(e.pathTime<=0){e.path=actionPath(e.x,e.y,tx,ty);e.pathTime=.27+(e.id%4)*.045}
+  while(e.path.length&&Math.hypot(e.path[0].x-e.x,e.path[0].y-e.y)<13)e.path.shift()
+  if(e.path.length)({x:tx,y:ty}=e.path[0]);else {if(patrol)e.patrolTime=0;return}
+ }
+ let a=Math.atan2(ty-e.y,tx-e.x),speed=patrol?spec.patrol:spec.speed;e.angle=a;if(Math.abs(Math.cos(a))>.15)e.facing=Math.cos(a)>=0?1:-1
+ let vx=Math.cos(a)*speed,vy=Math.sin(a)*speed
+ for(const o of act.enemies){if(o===e||!o.hp)continue;let dd=Math.hypot(e.x-o.x,e.y-o.y),gap=r+(actionEnemyStats[o.type]?.r||16)+9;if(dd<gap&&dd>.01){vx+=(e.x-o.x)/dd*(gap-dd)*10;vy+=(e.y-o.y)/dd*(gap-dd)*10}}
+ let mag=Math.max(1,Math.hypot(vx,vy)/speed);let xx=e.x,yy=e.y
+ actionMove(e,vx/mag*dt,vy/mag*dt,r);e.walk+=Math.hypot(e.x-xx,e.y-yy)
+ if(actionSweepContact(e,xx,yy))return
+ if(Math.hypot(e.x-xx,e.y-yy)<.08){e.pathTime=0;if(patrol)e.patrolTime=0}
+}
+function actionUpdate(dt){
+ if(act.mode==='transition'){actionTransition(dt);return}
+ if(act.mode!=='play')return
+ act.elapsed+=dt;act.sweepStep=[]
+ for(const q of act.impacts)q.life-=dt;act.impacts=act.impacts.filter(q=>q.life>0)
+ if(act.hitStop>0){act.hitStop=Math.max(0,act.hitStop-dt);return}
+ let sweepStart=null,sweepEnd=null,sweepU0=0,sweepU1=1
+ if(act.slash>0){const prev=act.slash;sweepStart=1-prev/ACTION_SWING;sweepU1=Math.min(1,prev/Math.max(dt,.0001));act.slash=Math.max(0,prev-dt);sweepEnd=1-act.slash/ACTION_SWING}
+ act.cool=Math.max(0,act.cool-dt);act.dashCool=Math.max(0,act.dashCool-dt);act.inv=Math.max(0,act.inv-dt);act.shake=Math.max(0,act.shake-dt*28);act.redFlash=Math.max(0,act.redFlash-dt);act.grazeFlash=Math.max(0,act.grazeFlash-dt);act.slow=Math.max(0,act.slow-dt);act.comboTime-=dt
+ if(act.wind>0){const prev=act.wind;act.wind-=dt;if(act.wind<=0){act.wind=0;actionDoStrike();sweepStart=0;sweepU0=clamp(prev/Math.max(dt,.0001),0,1);const active=Math.max(0,dt-prev);act.slash=Math.max(0,ACTION_SWING-active);sweepEnd=1-act.slash/ACTION_SWING;sweepU1=Math.min(1,sweepU0+ACTION_SWING/Math.max(dt,.0001))}}
+ if(act.cool<=0)act.attackPhase='ready';else if(act.wind<=0&&act.slash<=0)act.attackPhase='recover'
+ let v=actionDir(),speed=act.slow>0?235:295;if(Math.hypot(v.x,v.y)>.05||act.dash>0)act.entrySafe=false
+ if(act.dash>0){act.dash=Math.max(0,act.dash-dt);v=act.dashDir;speed=780;actionBurst(act.x,act.y,'#c7a185',Math.random()<.38?1:0)}
+ else if(act.cool>0)speed*=act.wind>0||act.slash>0||sweepStart!==null?.36:.74
+ const xx=act.x,yy=act.y;actionMove(act,v.x*speed*dt,v.y*speed*dt,act.playerR)
+ // Solid bodies: dash can thread past a monster but normal walking cannot.
+ if(act.dash<=0)for(const e of act.enemies){if(e.hp<=0)continue;let dx=act.x-e.x,dy=act.y-e.y,d=Math.hypot(dx,dy),r=act.playerR+(actionEnemyStats[e.type]?.r||16)-2;if(d<r&&d>.01){actionMove(act,dx/d*(r-d),dy/d*(r-d),act.playerR);}}
+ act.lastVX=(act.x-xx)/Math.max(dt,.0001);act.lastVY=(act.y-yy)/Math.max(dt,.0001);actionCamera(dt)
+ if(act.padAim&&padState.active){act.angle=act.padAngle}else if(act.screenAim){act.aim={x:(act.screenAim.x-act.cam.x)/act.cam.s,y:(act.screenAim.y-act.cam.y)/act.cam.s};act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}else if(Math.hypot(v.x,v.y)>.1)act.angle=Math.atan2(v.y,v.x)
+ if(Math.abs(Math.cos(act.angle))>.17)act.facing=Math.cos(act.angle)>=0?1:-1
+ act.step+=Math.hypot(act.x-xx,act.y-yy);if(act.step>95){act.step=0;effectsPlay('stone-'+(1+Math.floor(Math.random()*6)),.25,1.1)}
+ if(sweepStart!==null)actionAdvanceSweep(sweepStart,sweepEnd,sweepU0,sweepU1,xx,yy,act.x,act.y)
+ for(let e of act.enemies){actionEnemy(e,dt);if(act.mode!=='play')break}
+ if(sweepEnd!==null&&sweepEnd>=1&&act.sweepHits===0)act.misses++
+ for(const q of act.projectiles){q.life-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;if(!actionValid(q.x,q.y,5))q.life=0;else if(Math.hypot(q.x-act.x,q.y-act.y)<act.playerR+12){const dist=Math.hypot(q.x-act.x,q.y-act.y);actionHurt(q,dist<=act.playerR+2);q.life=0}}
+ act.projectiles=act.projectiles.filter(q=>q.life>0)
+ for(const q of act.particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt}act.particles=act.particles.filter(q=>q.life>0)
+ if(!act.exitReady&&act.enemies.every(e=>!e.hp))act.exitReady=true
+ actionGate();actionHUD()
+}
+function actionHUD(){
+ const room=actionRooms[act.room],objective=act.exitReady?(act.room===0?'Лестница открыта':'Выход открыт'):'Устрани всех теней · красные точки на карте'
+ let vals=[room.name,objective,String(act.score).padStart(6,'0')+' очков',act.comboTime>0&&act.combo>1?'Серия ×'+act.combo:'Прямой удар смертелен',act.grazeFlash>0?'ЗАДЕЛО — УСПЕЛА УКЛОНИТЬСЯ':act.hp?'◆':'◇']
+ for(let [i,id] of ['actionRoom','actionObjective','actionScore','actionCombo','actionHealth'].entries())if($('#'+id).textContent!==vals[i])$('#'+id).textContent=vals[i]
+ const blade=clamp(1-act.cool/ACTION_CD,0,1),dash=clamp(1-act.dashCool/ACTION_DASH_CD,0,1)
+ $('#bladeMeter').style.width=Math.round(blade*100)+'%';$('#dashMeter').style.width=Math.round(dash*100)+'%'
+ const status=act.wind>0?'ЗАМАХ':act.slash>0?'УДАР':act.cool>0?'ВОССТАНОВЛЕНИЕ '+act.cool.toFixed(1)+'с':'КАТАНА ГОТОВА'
+ if($('#bladeLabel').textContent!==status)$('#bladeLabel').textContent=status
+ const ds=act.dashCool>0?'РЫВОК '+act.dashCool.toFixed(1)+'с':'РЫВОК ГОТОВ'
+ if($('#dashLabel').textContent!==ds)$('#dashLabel').textContent=ds
+}
+function actionFrame(ms,token){if(!act.active||act.frameToken!==token)return;let dt=Math.min(.05,Math.max(0,(ms-act.last)/1000));act.last=ms;const n=Math.max(1,Math.ceil(dt/.015));for(let i=0;i<n;i++)actionUpdate(dt/n);actionDraw(ms/1000);requestAnimationFrame(next=>actionFrame(next,token))}
+const VISION_SCALE=.35
+function actionVisionInit(){
+ const room=actionRooms[act.room]
+ // Retain physical line-of-sight for enemy awareness/hearing only.
+ act.visionWalls=[...room.walls,...room.cover.filter(o=>['shelf','broken_shelf','statue'].includes(o[4]))]
+ act.miniMap=document.createElement('canvas');act.miniMap.width=Math.ceil(A_W*VISION_SCALE);act.miniMap.height=Math.ceil(A_H*VISION_SCALE)
+ const m=act.miniMap.getContext('2d');m.fillStyle='#392d39';m.fillRect(0,0,act.miniMap.width,act.miniMap.height)
+ m.fillStyle='#b49b81';for(const [x,y,w,h] of act.visionWalls)m.fillRect(x*VISION_SCALE,y*VISION_SCALE,w*VISION_SCALE,h*VISION_SCALE)
+ m.fillStyle='#71626a';for(const [x,y,w,h] of room.cover.filter(o=>!act.visionWalls.includes(o)))m.fillRect(x*VISION_SCALE,y*VISION_SCALE,w*VISION_SCALE,h*VISION_SCALE)
+}
+function actionRayRect(x,y,dx,dy,rect,max){
+ const [rx,ry,rw,rh]=rect
+ let lo=0,hi=max
+ if(Math.abs(dx)<1e-8){if(x<rx||x>rx+rw)return max}
+ else{let a=(rx-x)/dx,b=(rx+rw-x)/dx;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}
+ if(Math.abs(dy)<1e-8){if(y<ry||y>ry+rh)return max}
+ else{let a=(ry-y)/dy,b=(ry+rh-y)/dy;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}
+ return hi>=lo&&lo>.01&&lo<max?lo:max
+}
+function actionSightLOS(x,y,xx,yy){
+ const dist=Math.hypot(xx-x,yy-y);if(dist<.01)return true
+ const dx=(xx-x)/dist,dy=(yy-y)/dist
+ for(const r of act.visionWalls)if(actionRayRect(x,y,dx,dy,r,dist)<dist-.5)return false
+ return true
+}
+// Rendering no longer uses player light or wall LOS. Camera culling is independent.
+function actionVisible(x,y){return x>=0&&y>=0&&x<=A_W&&y<=A_H}
+// Existing isolated collision/animation tests call this legacy hook; visibility is static.
+function actionVisionUpdate(){}
+function actionDrawBlood(g,mark){
+ if(state.archiveLessBlood)return
+ let seed=mark.seed,rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+ g.save();g.translate(mark.x,mark.y);g.rotate(mark.angle);g.fillStyle='#702f39b5';g.beginPath();for(let i=0;i<17;i++){let a=i*Math.PI*2/17,rr=12+rnd()*7,x=Math.cos(a)*rr*1.35,y=Math.sin(a)*rr*.68;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.fill()
+ for(let j=0;j<12;j++){let a=(rnd()-.5)*Math.PI*1.55,d=9+rnd()*35,rx=1+rnd()*3;g.fillStyle=j%3?'#71303aa3':'#a34e52a0';g.beginPath();g.ellipse(Math.cos(a)*d,Math.sin(a)*d,rx*1.6,rx*.75,a,0,Math.PI*2);g.fill()}
+ g.restore()
+}
+const actorInkCache=new Map()
+function actionActorInk(key,width,flash=false){
+ const hash=key+':'+width+':'+flash;if(actorInkCache.has(hash))return actorInkCache.get(hash)
+ const img=art[key];if(!img)return null
+ const out=document.createElement('canvas'),d=3
+ out.width=Math.round(width*d);out.height=Math.round(width*img.height/img.width*(key.startsWith('action_hero')||key.startsWith('step')?1:.82)*d)
+ const g=out.getContext('2d');g.imageSmoothingQuality='high'
+ // Cached local tone lift makes dark ink sprites legible on dark floors without a neon outline.
+ g.filter=flash?'brightness(1.95) contrast(1.04)':key.startsWith('action_hero')||key.startsWith('step')?'brightness(1.08)':'brightness(1.31) contrast(1.07)'
+ g.drawImage(img,0,0,out.width,out.height);actorInkCache.set(hash,out);return out
+}
+// Deliberate low-frame-count swing animation: no interpolation or body spin.
+// 1: pulled back, 2: leading cut, 3: second discrete impact pose, 4: follow-through.
+function actionBladeFrame(){
+ if(act.wind>0)return 1
+ if(act.slash>ACTION_SWING*.5)return 2
+ if(act.slash>0)return 3
+ if(act.cool>ACTION_CD-ACTION_WIND-ACTION_SWING-.11)return 4
+ return 0
+}
+// Grip coordinates measured directly in the original transparent sprite pixels.
+// These are the visible forward fists (or the cuff on rear-facing art), not body-centre guesses.
+const HERO_GRIPS={
+ action_hero:[136,235],action_hero_up:[27,245],action_hero_down:[35,257],
+ step0:[176,205],step1:[132,223],step2:[202,182],step3:[108,227]
+}
+function actionHeroPose(sample=null){
+ const frame=sample?.frame??actionBladeFrame(),dir=sample?.dir??(frame?act.slashAngle:act.angle),progress=sample?.progress??(act.slash>0?1-act.slash/ACTION_SWING:frame===4?1:0)
+ let pose='action_hero',side=true
+ if(Math.sin(dir)<-.72&&art.action_hero_up){pose='action_hero_up';side=false}
+ else if(Math.sin(dir)>.72&&art.action_hero_down){pose='action_hero_down';side=false}
+ if(side&&frame)pose=['action_hero','step1','step0','step2','step3'][frame]
+ else if(side&&Math.hypot(act.lastVX,act.lastVY)>20&&act.dash<=0){const step='step'+Math.floor(act.step/24)%4;if(art[step])pose=step}
+ if(!art[pose])pose='action_hero'
+ const hero=art[pose],h=77,w=h*hero.width/hero.height,offset=[0,-3,3,5,2][frame]
+ const flip=side?(Math.abs(Math.cos(dir))>.17?(Math.cos(dir)>=0?1:-1):(act.facing||1)):1
+ const sx=frame===1?1.02:1,sy=frame===1?.96:1
+ const x=(sample?.x??act.x)+Math.cos(dir)*offset,y=(sample?.y??act.y)+Math.sin(dir)*offset
+ const [px,py]=HERO_GRIPS[pose]||HERO_GRIPS.action_hero
+ // Mirror/scale relative to exactly the same origin as the body draw.
+ const gripX=x+(px/hero.width-.5)*w*flip*sx,gripY=y+(py/hero.height-.54)*h*sy
+ return {frame,dir,pose,hero,side,flip,sx,sy,x,y,h,w,gripX,gripY,weaponAngle:dir+(frame===0?0:frame===1?-ACTION_SWEEP_HALF:frame===4?ACTION_SWEEP_HALF:(2*clamp(progress,0,1)-1)*ACTION_SWEEP_HALF)}
+}
+function actionDrawGrippedSword(g,p){
+ // Handle passes through actual grip. Blade roots at guard, and fist pixels overlay
+ // center of hilt so no gap remains at any facing or keyframe.
+ const {gripX:x,gripY:y,weaponAngle:a,flip}=p
+ g.save();g.translate(x,y);g.rotate(a)
+ g.lineCap='round';g.strokeStyle='#21161a';g.lineWidth=5.5;g.beginPath();g.moveTo(-5.4,0);g.lineTo(5.5,0);g.stroke()
+ g.strokeStyle='#825a43';g.lineWidth=2.4;g.beginPath();g.moveTo(-4.6,0);g.lineTo(4.5,0);g.stroke()
+ for(let n=-4;n<5;n+=2.6){g.strokeStyle='#c8a47a';g.lineWidth=.85;g.beginPath();g.moveTo(n,-1);g.lineTo(n+.7,1);g.stroke()}
+ g.fillStyle='#22404a';g.strokeStyle='#120e12';g.lineWidth=1.2;g.beginPath();g.ellipse(5.6,0,1.7,4.0,0,0,Math.PI*2);g.fill();g.stroke()
+ // A slender, slightly curved katana; exact point at hilt never translates along the blade.
+ g.beginPath();g.moveTo(6,-1.8);g.quadraticCurveTo(29,-2.3,55,-4.2);g.lineTo(60,-5.7);g.quadraticCurveTo(57,-1,50,.0);g.quadraticCurveTo(25,2.4,6,1.5);g.closePath();g.fillStyle='#e2d4b8';g.fill();g.strokeStyle='#24202a';g.lineWidth=.9;g.stroke()
+ g.beginPath();g.moveTo(7,-.8);g.quadraticCurveTo(30,-1.3,57,-4.1);g.strokeStyle='#fff0ce';g.lineWidth=.85;g.stroke();g.restore()
+ // Use the approved existing clenched-hand pixels from step2 as a tiny grip overlay.
+ // For an idle/back/open-palm pose this also visibly closes the hand around the handle.
+ g.save();g.translate(x,y);if(p.pose==='action_hero_up'||p.pose==='action_hero_down')g.scale(-1,1);else g.scale(flip,1)
+ const fist=art.step2
+ if(fist)g.drawImage(fist,190,168,24,29,-2.65,-3.15,5.3,6.3)
+ g.restore()
+}
+function actionDraw(time){
+ const cv=$('#actionCanvas'),g=cv.getContext('2d'),bg=$('#actionBackground'),{x,y,s,d}=act.cam
+ const low=state.archiveLowMotion??matchMedia('(prefers-reduced-motion: reduce)').matches
+ const shake=low||act.mode!=='play'?0:Math.min(7,act.shake),sx=shake?(Math.sin(time*93)*shake*.58-act.impactX*shake*.42):0,sy=shake?(Math.cos(time*87)*shake*.42-act.impactY*shake*.42):0
+ // Static architecture retains its own painted light and shadow, no player mask.
+ if(act.bgPaint!==act.paint){bg.width=A_W;bg.height=A_H;bg.style.width=A_W+'px';bg.style.height=A_H+'px';bg.getContext('2d').drawImage(act.paint,0,0);act.bgPaint=act.paint}
+ const transform='translate3d('+(x+sx).toFixed(2)+'px,'+(y+sy).toFixed(2)+'px,0) scale('+s+')'
+ if(act.layerTransform!==transform){bg.style.transform=transform;act.layerTransform=transform}
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.setTransform(s*d,0,0,s*d,(x+sx)*d,(y+sy)*d)
+ const oval=(x,y,rx,ry,col)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill()}
+ const polygon=(points,fill,stroke='#171016',lw=2)=>{g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}
+ const vis=(x,y,pad=110)=>x*s+act.cam.x>-pad&&x*s+act.cam.x<innerWidth+pad&&y*s+act.cam.y>-pad&&y*s+act.cam.y<innerHeight+pad
+ const room=actionRooms[act.room],exit=room.exit
+ if(vis(...exit)){const [ex,ey]=exit,glow=g.createRadialGradient(ex,ey,4,ex,ey,88);glow.addColorStop(0,act.exitReady?'#f0c77b95':'#4c253846');glow.addColorStop(1,'#c59c5b00');g.fillStyle=glow;g.fillRect(ex-88,ey-88,176,176);g.fillStyle=act.exitReady?'#e6bf79':'#816453';g.font='600 14px Georgia';g.textAlign='center';g.fillText(act.exitReady?(act.room===0?'ЛЕСТНИЦА ↓':'ВЫХОД ◆'):'ЗАПЕРТО',ex,ey-34);g.strokeStyle=act.exitReady?'#dec17c':'#74514d';g.lineWidth=2;g.beginPath();g.arc(ex,ey,28,0,Math.PI*2);g.stroke();polygon([[ex,ey-13],[ex+12,ey],[ex,ey+13],[ex-12,ey]],act.exitReady?'#e5bf7d':'#3e2e35',act.exitReady?'#ffe6b0':'#986951')}
+ for(const mark of act.blood)if(vis(mark.x,mark.y))actionDrawBlood(g,mark)
+ for(const e of act.enemies){
+ if(!vis(e.x,e.y))continue
+ if(!e.hp){oval(e.x,e.y,22,10,'#150c17aa');g.save();g.translate(e.x,e.y);g.scale(e.facing||1,1);const img=art['action_'+e.type];if(img){g.globalAlpha=.54;g.drawImage(img,-25,-12,50,24)}else polygon([[-17,-5],[4,-10],[15,6],[-7,10]],'#36242f','#20141a');g.restore();continue}
+ const spec=actionEnemyStats[e.type]||actionEnemyStats.shade
+ // Rush trails are directional world-space effects, never rotating the actual model.
+ if(e.phase==='lunge'){
+  const range=e.type==='hound'?85:spec.range,dx=Math.cos(e.angle),dy=Math.sin(e.angle)
+  g.save();g.globalAlpha=.58;g.strokeStyle='#c19a7b';g.lineWidth=e.type==='hound'?2.5:1.6;g.beginPath();g.moveTo(e.x-dx*range,e.y-dy*range);g.lineTo(e.x+dx*18,e.y+dy*18);g.stroke();g.restore()
+  if(e.type!=='hound'){g.beginPath();g.moveTo(e.x,e.y);g.arc(e.x,e.y,range,e.angle-.55,e.angle+.55);g.closePath();g.fillStyle='#b54a372f';g.fill()}
+ }
+ const size=e.type==='brute'?90:e.type==='ranged'?76:e.type==='hound'?76:76
+ oval(e.x+5,e.y+8,spec.r+7,spec.r*.66,'#09060cbc')
+ g.save();g.translate(e.x,e.y);g.scale(e.facing||1,1)
+ const img=art['action_'+e.type],bob=e.type==='ranged'?Math.sin(time*4+e.id)*3:Math.sin(e.walk*.12)*1.5
+ if(img){
+  const w=size,h=size*img.height/img.width*.82,anchor=({hound:[.498,.497],shade:[.498,.513],brute:[.520,.500],ranged:[.521,.453]})[e.type]||[.5,.5],sprite=actionActorInk('action_'+e.type,w,e.flash>0);g.translate(0,bob);if(e.phase==='lunge')g.scale(1.08,.94);g.drawImage(sprite,-w*anchor[0],-h*anchor[1],w,h)
+ }else polygon([[-22,-12],[4,-20],[21,-7],[21,7],[4,20],[-22,12]],'#4d4045')
+ g.restore()
+ if(e.alertFlash>0){g.fillStyle='#edc18a';g.font='bold 17px Georgia';g.textAlign='center';g.fillText('!',e.x,e.y-spec.r-15)}else if(e.alert&&e.phase!=='lunge'){g.fillStyle='#d5a77c';g.fillRect(e.x-1.5,e.y-spec.r-12,3,4)}
+
+ }
+ for(const q of act.projectiles){if(!vis(q.x,q.y))continue;oval(q.x,q.y,8,8,'#8e3e3a');oval(q.x,q.y,4,4,'#eed0a6');g.strokeStyle='#c88a67';g.lineWidth=2;g.beginPath();g.moveTo(q.x,q.y);g.lineTo(q.x-q.vx*.052,q.y-q.vy*.052);g.stroke()}
+  // The exact approved character pixels stay upright. Pose and weapon share one transform/grip.
+ oval(act.x+2,act.y+23,15,7,'#0b070baa')
+ const heroPose=actionHeroPose(),{frame:bladeFrame,dir,pose,hero,side,flip,sx:hsx,sy:hsy,x:hx,y:hy,h,w,gripX,gripY}=heroPose
+ g.save();g.translate(hx,hy);g.scale(hsx*flip,hsy)
+ if(hero)g.drawImage(actionActorInk(pose,w),-w*.5,-h*.54,w,h)
+ else polygon([[-11,-26],[11,-26],[15,22],[-13,22]],'#7c4c49')
+ g.restore()
+ actionDrawGrippedSword(g,heroPose)
+ if(act.wind>0){g.save();g.translate(act.x,act.y);g.rotate(act.slashAngle);g.strokeStyle='#d0a47a99';g.lineWidth=1;g.setLineDash([5,4]);g.beginPath();g.arc(0,0,ACTION_REACH,-ACTION_SWEEP_HALF,ACTION_SWEEP_HALF);g.stroke();g.restore()}
+ if((act.slash>0||bladeFrame===4)&&act.sweepTrace?.length>1){
+ // The ribbon uses recorded collision samples (same grip, angle and wall-limited tip),
+ // rather than a second, unrelated decorative cone.
+ const progress=act.slash>0?1-act.slash/ACTION_SWING:1,fade=act.slash>0?1:clamp((act.cool-(ACTION_CD-ACTION_WIND-ACTION_SWING-.11))/.11,0,1)*.52
+ g.save();const trace=act.sweepTrace
+ for(let i=1;i<trace.length;i++){
+  const a=trace[i-1],b=trace[i],age=progress-b.t
+  if(age>.57||Math.abs(b.t-a.t)>.16||a.len<10||b.len<10)continue
+  const iA=Math.max(6,a.len-19),iB=Math.max(6,b.len-19)
+  g.globalAlpha=fade*(.16+.42*(1-clamp(age/.57,0,1)))
+  g.beginPath();g.moveTo(a.tipX,a.tipY);g.lineTo(b.tipX,b.tipY);g.lineTo(b.gx+b.dx*iB,b.gy+b.dy*iB);g.lineTo(a.gx+a.dx*iA,a.gy+a.dy*iA);g.closePath();g.fillStyle='#e6c594';g.fill()
+  g.strokeStyle='#fff0c8';g.lineWidth=1.2;g.beginPath();g.moveTo(a.tipX,a.tipY);g.lineTo(b.tipX,b.tipY);g.stroke()
+ }
+ g.restore()
+ }
+ // Blade contact flash: small warm ink/sparks at the real contact, not a cursor hit marker.
+ for(const q of act.impacts){if(!vis(q.x,q.y))continue
+  const t=1-q.life/.15,alpha=clamp(1-t,0,1);g.save();g.translate(q.x,q.y);g.rotate(Math.atan2(q.dy,q.dx))
+  g.globalAlpha=alpha;g.strokeStyle='#ffddb0';g.lineWidth=2
+  for(let i=0;i<5;i++){const a=(i-2)*.49,r=5+t*20;g.beginPath();g.moveTo(Math.cos(a)*r,Math.sin(a)*r);g.lineTo(Math.cos(a)*(r+9),Math.sin(a)*(r+9));g.stroke()}
+  if(t<.5){g.strokeStyle='#fff0c8';g.lineWidth=1.6;g.beginPath();g.ellipse(0,0,5+t*13,3+t*8,0,0,Math.PI*2);g.stroke()}
+  g.restore()
+ }
+ for(const q of act.particles){if(!vis(q.x,q.y))continue;g.globalAlpha=Math.min(1,q.life*4);g.fillStyle=q.color;g.fillRect(q.x,q.y,2.6,2.6)}g.globalAlpha=1
+ if(act.padAim&&padState.active&&act.mode==='play'){const a=act.angle,x=act.x+Math.cos(a)*92,y=act.y+Math.sin(a)*92;g.strokeStyle=act.cool>0?'#ab756c':'#efcf9b';g.lineWidth=1.6;g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.stroke();g.beginPath();g.moveTo(x-Math.cos(a)*10,y-Math.sin(a)*10);g.lineTo(x-Math.cos(a)*6,y-Math.sin(a)*6);g.stroke()}
+ if(act.aim&&act.mode==='play'){const {x,y}=act.aim;g.strokeStyle=act.cool>0?'#ab756c':'#efcf9b';g.lineWidth=1.3;g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.moveTo(x-12,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(x+12,y);g.moveTo(x,y-12);g.lineTo(x,y-5);g.moveTo(x,y+5);g.lineTo(x,y+12);g.stroke()}
+ // Full floor radar: static architectural base plus live enemies (not other floors).
+ g.setTransform(d,0,0,d,0,0)
+ if(act.redFlash>0){g.fillStyle='rgba(102,22,30,'+(act.redFlash*(low?.35:1.05))+')';g.fillRect(0,0,innerWidth,innerHeight)}
+ if(act.grazeFlash>0){g.fillStyle='rgba(170,105,66,'+(act.grazeFlash*.19)+')';g.fillRect(0,0,innerWidth,innerHeight)}
+ if(act.miniMap){
+ const radar=$('#actionRadar'),rg=radar.getContext('2d'),mw=radar.width-12,mh=radar.height-12,mx=6,my=6
+ rg.clearRect(0,0,radar.width,radar.height);rg.fillStyle='#100b13ed';rg.fillRect(1,1,mw+10,mh+10);rg.strokeStyle='#82614e';rg.strokeRect(1,1,mw+10,mh+10)
+ rg.drawImage(act.miniMap,mx,my,mw,mh)
+ rg.fillStyle=act.exitReady?'#efc17d':'#826c53';rg.fillRect(mx+exit[0]/A_W*mw-2,my+exit[1]/A_H*mh-2,4,4)
+ for(const e of act.enemies){if(!e.hp)continue;const ex=mx+e.x/A_W*mw,ey=my+e.y/A_H*mh;rg.beginPath();rg.arc(ex,ey,2.7,0,Math.PI*2);rg.fillStyle='#ed796c';rg.fill();rg.strokeStyle='#31151e';rg.lineWidth=.85;rg.stroke()}
+ rg.fillStyle='#f5d6a5';rg.beginPath();rg.arc(mx+act.x/A_W*mw,my+act.y/A_H*mh,3,0,Math.PI*2);rg.fill()
+ }
+
 }
 
 const menu = $('#menu'),
@@ -745,7 +1625,10 @@ function boot() {
   paused = true
   musicBoot()
   effectsBoot()
+  actionBoot()
+  padBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
+  $('#board').style.setProperty('--menu-image', 'url(' + sources.menu + ')')
   $('#continue').disabled = !state.position
   $('#continue').onclick = () => play(state.position)
   $('#new').onclick = () => {
@@ -834,12 +1717,13 @@ function btn(title, fn, parent = main) {
 function settings() {
   panel(
     menu.hidden ? 'Пауза' : 'Настройки',
-    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><div class="row" id="settingsActions"></div>',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><fieldset class="music-settings"><legend>Геймпад</legend><p class="sub">Подключи Xbox / PlayStation / Switch Pro с раскладкой Standard, нажми кнопку на активной странице. Левый стик или крестовина — движение/выбор, A / × — подтвердить/действие, B / ○ — назад, X / □ — изученное, Y / △ — карта, Menu / Options — пауза. В бою правый стик — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор этажа. В меню выбери поле для экранной клавиатуры. Системный выбор файла, разрешение микрофона и первое включение звука могут потребовать мышь/клавиатуру.</p></fieldset><div class="row" id="settingsActions"></div>',
     'Escape',
   )
   renderMusicSettings($('#musicSettings'))
   renderEffectsSettings($('#effectsSettings'))
   renderVoiceSettings($('#voiceSettings'))
+  padRenderRumbleSettings()
   $('#sound').checked = state.voice
   $('#speed').value = state.rate
   $('#sound').onchange = (e) => {
@@ -868,7 +1752,7 @@ function guide(toggleKey = 'KeyB') {
     'Карта хаба',
     '<p>III　Библиотека · Книга у Архивариуса</p><p>II　Залы развития · Мастерская и класс</p><p>I　Центральный зал · Карта, бар и диван</p><p class="sub">Сейчас здесь · ' +
       names[floor()] +
-      '</p><p>Подойди к золотым ступеням в правой части зала. Иди вверх по W, вниз по S. В библиотеке подойди к книге слева от лестницы и нажми E.</p>',
+      '</p><p>Подойди к золотым ступеням в правой части зала. Иди вверх по W, вниз по S (на геймпаде — вверх/вниз). В библиотеке подойди к книге слева от лестницы и нажми E или A / ×.</p>',
     toggleKey,
   )
   btn('Учебные материалы', () => library(false))
@@ -891,7 +1775,7 @@ function action(e) {
   if (e.code === 'KeyE') {
     let o = near()
     if (!o) return
-    if (o.id === 'map') return guide('KeyE')
+    if (o.id === 'map') return actionMap()
     if (o.id === 'book') return library(true, 'KeyE')
     let info = {
       bar: 'У стойки пахнет корицей и печёными яблоками. На доске мелом выведено «Сегодня до последнего гостя».',
@@ -964,15 +1848,15 @@ function hud() {
       x = stairs - cam.x
     if (x < 110 || x > W - 110) continue
     if (y > 80 && y < H - 35)
-      plaque('W  ↑  ' + names[j - 1], x, x > W - 255 ? Math.max(y, 206) : y)
+      plaque((padState.active?'↑  ':'W  ↑  ') + names[j - 1], x, x > W - 255 ? Math.max(y, 206) : y)
     if (y - 540 > 170 && (x < W - 255 || y - 540 > 200) && y - 540 < H - 32)
-      plaque('S  ↓  ' + names[j], x, y - 540)
+      plaque((padState.active?'↓  ':'S  ↓  ') + names[j], x, y - 540)
   }
   let o = near()
-  if (o) plaque('E   ·   ' + labels[o.id], W / 2, H - 65)
+  if (o) plaque((padState.active?padLabels().a:'E')+'   ·   ' + labels[o.id], W / 2, H - 65)
   else if (local < 455 || local > 1015)
-    plaque('W  ↑     Лестница     ↓  S', W / 2, H - 65)
-  textAt('WASD   Ходьба     ·     E   Действие', 166, H - 32, 17)
+    plaque(padState.active?'↑     Лестница     ↓':'W  ↑     Лестница     ↓  S', W / 2, H - 65)
+  textAt(padState.active?'Стик / крестовина   ·   '+padLabels().a+'   Действие':'WASD   Ходьба     ·     E   Действие', 166, H - 32, 17)
 }
 
 /* Dependency-free DOCX / Word 97–2003 import. All document bytes stay local. */
@@ -1368,10 +2252,12 @@ function renderVoiceSettings(parent){
     }
   };update()
 }
-function ensureMicConsent(){
+function ensureMicConsent(retry){
   const key=voiceIsLocal()?'localMicConsent':voiceIsWeb()?'webMicConsent':'browserMicConsent'
   if(state[key])return true
-  const accepted=window.confirm(voiceIsWeb()?'Разрешить микрофон? Запись обрабатывается Whisper прямо в браузере и не отправляется на сервер. Можно ввести ответ вручную.':voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.')
+  const message=voiceIsWeb()?'Разрешить микрофон? Запись обрабатывается Whisper прямо в браузере и не отправляется на сервер. Можно ввести ответ вручную.':voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.'
+  if(padState.active){padAskMicConsent(key,message,retry);return false}
+  const accepted=window.confirm(message)
   if(accepted){state[key]=true;save()}return accepted
 }
 async function neuralSpeak(text,onend,onerror){
@@ -1641,16 +2527,27 @@ function lesson(o, auto = true) {
     answer = $('#answer'),
     row = $('#controls'),
     R = window.SpeechRecognition || window.webkitSpeechRecognition
-  let active = false, finishLocal = null, voiceAttempt=null, recordedBlob=null
+  let active = false, finishLocal = null, voiceAttempt=null, recordedBlob=null, settled=false
   const reviewBox=$('#voiceReview')
   function clearReview(){reviewBox.hidden=true;reviewBox.replaceChildren()}
-  function receivedVoice(text){
+  function receivedVoice(text,complete=true){
     clearReview()
-    voiceAttempt={raw:String(text||''),edited:false}
+    voiceAttempt={raw:String(text||''),edited:false,complete,failed:false}
     answer.value=voiceAttempt.raw
     status.textContent=voiceAttempt.raw?'Проверь распознанный текст и нажми «Проверить». Ошибка распознавания не уменьшит прогресс.':'Ответ не записан. Повтори или введи текст.'
   }
   function forgetVoice(){voiceAttempt=null;recordedBlob=null;clearReview()}
+  function invalidateVoice(){if(voiceAttempt){voiceAttempt.complete=false;voiceAttempt.failed=true}clearReview()}
+  function validFinishedSpeech(){
+    if(!voiceAttempt?.complete||voiceAttempt.failed||!voiceAttempt.raw.trim())return false
+    const raw=voiceAttempt.raw.trim()
+    // Do not allow noise markers, punctuation-only, failed or corrupted output.
+    if (/^(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|\*[^*]*\*)\s*$/u.test(raw))return false
+    if (/^(?:речь не обнаружена|неразборчиво|не слышно|без речи|шум|тишина|пауза|inaudible|unintelligible|no speech)$/iu.test(raw))return false
+    if(/^[-+−]?\d+(?:[.,]\d+)?$/u.test(raw))return true
+    try{return !!validateWebTranscript(raw)}catch{return false}
+  }
+  function canSelfConfirm(){return !settled&&!active&&!!norm(answer.value)&&validFinishedSpeech()}
   function replayRecording(){
     if(!recordedBlob)return
     stopVoice();let url=null,audio=null
@@ -1665,7 +2562,7 @@ function lesson(o, auto = true) {
     const original=voiceAttempt.raw
     const heading=document.createElement('p');heading.className='sub';heading.textContent='Распознанная речь (исходный текст):';reviewBox.append(heading)
     const raw=document.createElement('p');raw.className='voice-raw';raw.textContent=original||'Запись пуста.';reviewBox.append(raw)
-    const proposal=!recall&&!voiceAttempt.edited&&voiceExact(original,answer.value)?voiceReview(o.content,original):{kind:'ambiguous'}
+    const proposal=validFinishedSpeech()&&!recall&&!voiceAttempt.edited&&voiceExact(original,answer.value)?voiceReview(o.content,original):{kind:'ambiguous'}
     if(proposal.kind==='review'){
       const explanation=document.createElement('p');explanation.textContent='Возможно, распознавание исказило отдельные слова. Проверь каждую замену по своей записи.';reviewBox.append(explanation)
       const list=document.createElement('ul');list.className='voice-corrections'
@@ -1675,28 +2572,27 @@ function lesson(o, auto = true) {
         li.append(heard,document.createTextNode(' → '),wanted);list.append(li)
       }
       reviewBox.append(list)
-      const b=btn('Да, я произнёс(ла) именно эти слова',()=>{
-        // Only the confirmed, individually displayed substitutions are applied.
-        if(!voiceAttempt||voiceAttempt.raw!==original||voiceAttempt.edited||recall)return
-        const fixed=proposal.actual.slice()
-        for(const change of proposal.changes)fixed[change.index]=change.expected
-        if(!voiceExact(o.content,fixed.join(' ')))return
-        answer.value=fixed.join(' ');completeCorrect()
-      },reviewBox)
-      b.className='prime'
       status.textContent='Похоже на ошибку распознавания. Прогресс не уменьшен.'
     }else{
-      status.textContent=recall?'Распознанный ответ не подтверждён. Проверь свою запись и исправь текст по памяти; можно повторить без штрафа.':'Распознанный ответ не подтверждён. Возможно, ошибка распознавания или пропуск; прогресс не уменьшен.'
+      status.textContent=recall?'Распознанный ответ не подтверждён. Проверь запись по памяти; можно повторить без штрафа.':'Распознанный ответ не подтверждён. Возможно, ошибка распознавания или пропуск; прогресс не уменьшен.'
     }
     const actions=document.createElement('div');actions.className='row';reviewBox.append(actions)
     if(recordedBlob)btn('Прослушать мою запись',replayRecording,actions)
-    btn('Ошибка распознавания · повторить без штрафа',()=>{stopVoice();lesson(o,false)},actions)
-    btn('Исправить распознанный текст вручную',()=>{answer.focus();status.textContent='Исправь только слова, которые ты действительно произнёс(ла), и проверь снова.'},actions)
+    if(canSelfConfirm()){
+      const confirm=btn('Ошибка распознавания · мой ответ верный',()=>{
+        // Explicit player attestation; do not fabricate/replace a transcript.
+        if(voiceAttempt?.raw===original&&canSelfConfirm())completeCorrect('self')
+      },actions)
+      confirm.className='prime'
+    }else{
+      const noSpeech=document.createElement('p');noSpeech.className='sub';noSpeech.textContent='Нужна завершённая непустая запись речи, чтобы подтвердить ответ.';reviewBox.append(noSpeech)
+    }
+    btn('Ошибка распознавания · повторить без штрафа',()=>{if(settled)return;settled=true;stopVoice();lesson(o,false)},actions)
     if(!recall)btn('Это моя ошибка',()=>{stopVoice();completeWrong()},actions)
   }
   let mic = btn('Микрофон', () => (active ? finish() : listen()), row)
   mic.disabled = !R && !voiceIsNeural()
-  let cancelWeb = btn('Отменить', () => {stopVoice();reset();status.textContent='Отменено. Можно начать снова.'}, row)
+  let cancelWeb = btn('Отменить', () => {stopVoice();invalidateVoice();reset();status.textContent='Отменено. Можно начать снова.'}, row)
   cancelWeb.hidden=true
   let check = btn('Проверить', submit, row)
   check.className = 'prime'
@@ -1712,26 +2608,34 @@ function lesson(o, auto = true) {
       $('#bottom'),
     )
   function completeWrong(){
+    if(settled)return;settled=true
     const text=answer.value
     if(!recall)state.counts[id]=Math.max(0,n-1)
     lesson(o,false)
     $('#status').textContent=(recall?'Не совпало. Попробуй ещё раз по памяти.':'Ошибка. Успешных повторений · '+state.counts[id]+' из 5. Повтори ещё раз.')+' Твой ответ — '+text
   }
   function submit() {
+    if(settled)return
     let val=norm(answer.value)
     if(active){finish();return notice('Дождись завершения записи и проверь текст')}
     if(!val){if(voiceAttempt){showVoiceReview();return}return notice('Сначала дай ответ')}
     stopVoice()
     const matches=voiceAttempt?voiceExact(o.content,answer.value):val===norm(o.content)
-    if(!matches){
+    if(!matches||(voiceAttempt&&!voiceAttempt.edited&&!validFinishedSpeech())){
       if(voiceAttempt){showVoiceReview();return}
       return completeWrong()
     }
-    completeCorrect()
+    completeCorrect(voiceAttempt&&!voiceAttempt.edited?'voice':'text')
   }
-  function completeCorrect(){
-    stopVoice()
-    if(!recall){state.counts[id]=n+1;return lesson(o)}
+  function completeCorrect(source='text'){
+    if(settled)return
+    settled=true;stopVoice()
+    const self=source==='self'
+    if(!recall){
+      state.counts[id]=n+1;lesson(o)
+      notice(self?'Повторение засчитано по твоему подтверждению.':'Повторение засчитано: текст совпал.')
+      return
+    }
     let reward = !state.learned.includes(id)
     if (reward) {
       state.learned.push(id)
@@ -1743,11 +2647,11 @@ function lesson(o, auto = true) {
         (reward ? '✦　+25 XP' : 'Повторение пройдено') +
         '　·　Всего ' +
         state.xp +
-        ' XP</p>',
+        ' XP</p><p class="sub">'+(self?'Ответ засчитан по твоему подтверждению, не по распознанному тексту.':'Текст ответа совпал.')+'</p>',
     )
-    entry(o)
+    if(!self)entry(o)
     btn('Вернуться к книге', () => library(true))
-    if (reward) notice('Выучено　✦　+25 XP')
+    if (reward) notice(self?'Засчитано по твоему подтверждению　✦　+25 XP':'Выучено　✦　+25 XP')
   }
   answer.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -1764,6 +2668,7 @@ function lesson(o, auto = true) {
       window.speechSynthesis?.speaking ||
       window.speechSynthesis?.pending
     ) {
+      if(active)invalidateVoice()
       stopVoice()
       reset()
       status.textContent = voiceAttempt?'Правка распознанного текста':'Ввод с клавиатуры'
@@ -1788,12 +2693,13 @@ function lesson(o, auto = true) {
     }
   }
   function listen() {
-    if (!ensureMicConsent()) {
+    if(settled)return
+    if (!ensureMicConsent(()=>{if(answer.isConnected)listen()})) {
       status.textContent = 'Микрофон не включён. Можно напечатать ответ.'
       return
     }
     if (voiceIsNeural()) {
-      stopVoice(); reset();
+      stopVoice();invalidateVoice();reset();
       if(voiceIsWeb()){mic.disabled=true;check.disabled=true;cancelWeb.hidden=false;active=true;status.textContent='Проверяю готовность Whisper…'}
       const listenNetwork=voiceIsWeb()?webVoiceListen:neuralListen
       listenNetwork({
@@ -1803,7 +2709,7 @@ function lesson(o, auto = true) {
         onprogress: msg=>{status.textContent=msg},
         onrecorded: blob=>{recordedBlob=blob},
         onresult: text => {reset();receivedVoice(text)},
-        onerror: msg => {reset();status.textContent=msg+' Повтори или введи текст.'},
+        onerror: msg => {invalidateVoice();reset();status.textContent=msg+' Повтори или введи текст.'},
       }); return
     }
     if (!R) {
@@ -1813,7 +2719,7 @@ function lesson(o, auto = true) {
     stopVoice()
     let token = session
     try {
-      let r = (recognizer = new R())
+      let r = (recognizer = new R()),finalSpeech=''
       r.lang = 'ru-RU'
       r.continuous = true
       r.interimResults = true
@@ -1824,11 +2730,13 @@ function lesson(o, auto = true) {
       forgetVoice();answer.value = ''
       r.onresult = (e) => {
         if (token !== session) return
-        receivedVoice(Array.from(e.results, (v) => v[0].transcript).join(' ').trim());status.textContent='Слушаю… Закончи запись и проверь текст.'
+        const parts=Array.from(e.results)
+        finalSpeech=parts.filter(v=>v.isFinal!==false).map(v=>v[0].transcript).join(' ').trim()
+        receivedVoice(parts.map(v=>v[0].transcript).join(' ').trim(),false);status.textContent='Слушаю… Закончи запись и проверь текст.'
       }
       r.onerror = (e) => {
         if (token !== session) return
-        reset()
+        invalidateVoice();reset()
         recognizer = null
         status.textContent =
           ({
@@ -1843,13 +2751,13 @@ function lesson(o, auto = true) {
         if (token === session && recognizer === r) {
           recognizer = null
           reset()
-          receivedVoice(answer.value)
+          if(finalSpeech)receivedVoice(finalSpeech);else{receivedVoice(answer.value,false);invalidateVoice();status.textContent='Запись не завершена. Повтори или введи текст.'}
         }
       }
       r.start()
     } catch {
       recognizer = null
-      reset()
+      invalidateVoice();reset()
       status.textContent = 'Не удалось включить микрофон. Введи текст.'
     }
   }
@@ -1897,6 +2805,569 @@ function lesson(o, auto = true) {
     }else if (recall) listen()
     else speak()
   }
+}
+
+/* ECHO controller UI. Input polling and button mapping live in pad.js.
+   All DOM actions are routed through the existing controls/events. */
+const padUI={
+ root:null, mode:null, selected:null, selectedKey:null, rect:null,
+ keyboard:null, field:null, original:'', language:'ru', shift:false, symbols:false,
+ keySelected:null, keyId:'', previewKey:null, toast:null, toastTimer:null, keyboardHandler:false
+}
+const padUISelector='button,input:not([type="hidden"]),textarea,select,summary,a[href],[tabindex]'
+function padUIEligible(el,root=padUI.root){
+ if(!el||!el.isConnected||!root?.contains(el)||el.closest('[hidden],[inert],[aria-hidden="true"]'))return false
+ if(el.matches(':disabled,[aria-disabled="true"],[tabindex="-1"]'))return false
+ if(el.tagName==='INPUT'&&el.type==='hidden')return false
+ // Chromium can report client rectangles even for a closed details subtree.
+ for(let details=el.closest('details:not([open])');details;details=details.parentElement?.closest('details:not([open])')){
+  const summary=Array.from(details.children).find(e=>e.tagName==='SUMMARY')
+  if(!summary?.contains(el))return false
+ }
+ const css=getComputedStyle(el)
+ return css.visibility!=='hidden'&&css.visibility!=='collapse'&&css.display!=='none'&&el.getClientRects().length>0
+}
+function padUICandidates(root=padUI.root){
+ if(!root?.isConnected)return []
+ return Array.from(root.querySelectorAll(padUISelector)).filter(el=>padUIEligible(el,root))
+}
+function padUIKey(el){
+ return el?.id?'id:'+el.id:el?.dataset.padKey?'pad:'+el.dataset.padKey:
+  el?el.tagName+':'+(el.getAttribute('aria-label')||el.title||el.textContent||el.name||el.type||'').trim().replace(/\s+/gu,' ').slice(0,180):null
+}
+function padUIFocus(el,{scroll=true,native=true}={}){
+ if(!el)return false
+ if(padUI.selected!==el)padUI.selected?.classList.remove('pad-focus')
+ padUI.selected=el;padUI.selectedKey=padUIKey(el);el.classList.add('pad-focus')
+ if(native&&document.activeElement!==el){
+  try{el.focus({preventScroll:true})}catch{el.focus()}
+ }
+ if(scroll)try{el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'})}catch{}
+ const r=el.getBoundingClientRect();padUI.rect={left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}
+ return true
+}
+function padUIDefault(root,candidates){
+ if(!candidates.length)return null
+ const prefer=root.id==='menu'?['continue','new']:root.id==='actionOverlay'?['actionPrimary']:root.id==='end'?[]:[]
+ for(const id of prefer){const e=candidates.find(x=>x.id===id);if(e)return e}
+ return candidates.find(e=>e.id!=='close')||candidates[0]
+}
+function padUIUpdate(root,mode='ui'){
+ if(typeof root==='string')root=document.querySelector(root)
+ if(!root?.isConnected||root.closest('[hidden],[inert],[aria-hidden="true"]')){padUIReset();return false}
+ const changed=root!==padUI.root||mode!==padUI.mode
+ if(padUI.field&&(!padUIEligible(padUI.field,root)||root!==padUI.root))padUICloseKeyboard(false)
+ if(changed){
+  padUI.selected?.classList.remove('pad-focus');padUI.selected=null;padUI.selectedKey=null;padUI.rect=null
+  padUI.root=root;padUI.mode=mode
+ }
+ if(padUI.keyboard){padUIKeyboardPreview();return true}
+ const native=document.activeElement
+ // Mouse and physical keyboard are still authoritative if they focused an actual
+ // control after the gamepad. Do not steal focus on every polling tick.
+ if(native!==padUI.selected&&padUIEligible(native,root)&&native.matches(padUISelector)){
+  return padUIFocus(native,{scroll:false,native:false})
+ }
+ if(padUIEligible(padUI.selected,root))return true
+ const list=padUICandidates(root),key=padUI.selectedKey,old=padUI.rect
+ let next=key?list.find(el=>padUIKey(el)===key):null
+ if(!next&&old&&!changed&&list.length){
+  const cx=(old.left+old.right)/2,cy=(old.top+old.bottom)/2
+  next=list.reduce((best,e)=>{let r=e.getBoundingClientRect(),D=Math.hypot((r.left+r.right)/2-cx,(r.top+r.bottom)/2-cy);return !best||D<best.D?{e,D}:best},null)?.e
+ }
+ return padUIFocus(next||padUIDefault(root,list))
+}
+function padUISpatial(current,list,dx,dy){
+ if(!current)return list[0]||null
+ const r=current.getBoundingClientRect(),cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2,horizontal=Math.abs(dx)>=Math.abs(dy),dir=(horizontal?dx:dy)>=0?1:-1
+ let result=null,score=Infinity
+ for(const el of list){
+  if(el===current)continue
+  const b=el.getBoundingClientRect(),x=(b.left+b.right)/2,y=(b.top+b.bottom)/2
+  const along=(horizontal?x-cx:y-cy)*dir,side=Math.abs(horizontal?y-cy:x-cx)
+  if(along<2)continue
+  const overlap=horizontal?Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top):Math.min(r.right,b.right)-Math.max(r.left,b.left)
+  // Favor the same row/column first; allow diagonal continuation if it is the
+  // only natural direction (e.g. wrapped action buttons and keyboard rows).
+  const distance=along+side*(overlap>0?.25:2.6)+(overlap>0?0:34)
+  if(distance<score){score=distance;result=el}
+ }
+ return result
+}
+function padUIEmit(el,kind='change'){
+ if(kind==='input'){
+  try{el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));return}catch{}
+ }
+ el.dispatchEvent(new Event(kind,{bubbles:true}))
+}
+function padUIAdjust(el,dir){
+ if(el.tagName==='SELECT'){
+  let i=el.selectedIndex,opts=Array.from(el.options),step=dir>0?1:-1
+  if(i<0){i=step>0?-1:opts.length}
+  for(let n=i+step;n>=0&&n<opts.length;n+=step){
+   let o=opts[n];if(o.disabled||o.hidden||o.parentElement?.disabled)continue
+   el.selectedIndex=n;padUIEmit(el,'input');padUIEmit(el,'change');return true
+  }
+  return true
+ }
+ if(el.tagName==='INPUT'&&el.type==='range'){
+  let before=el.value
+  try{dir>0?el.stepUp():el.stepDown()}catch{
+   const min=Number(el.min)||0,max=el.max===''?100:Number(el.max),step=el.step==='any'?(max-min)/100:Number(el.step)||1
+   el.value=String(Math.max(min,Math.min(max,Number(el.value)+dir*step)))
+  }
+  if(el.value!==before){padUIEmit(el,'input');padUIEmit(el,'change')}
+  return true
+ }
+ return false
+}
+function padUIMove(dx,dy){
+ if(!padUI.root||(!dx&&!dy))return false
+ if(padUI.keyboard){
+  const list=Array.from(padUI.keyboard.querySelectorAll('button[data-key]')).filter(e=>e.isConnected&&!e.disabled&&e.getClientRects().length)
+  const next=padUISpatial(padUI.keySelected,list,dx,dy);if(next)padUISelectKey(next)
+  return true
+ }
+ if(!padUIEligible(padUI.selected)){if(!padUIUpdate(padUI.root,padUI.mode))return false}
+ const el=padUI.selected
+ if(Math.abs(dx)>=Math.abs(dy)&&dx&&padUIAdjust(el,Math.sign(dx)))return true
+ const next=padUISpatial(el,padUICandidates(),dx,dy)
+ if(next)return padUIFocus(next)
+ // If a long panel contains no other actionable item in this direction, let
+ // the player read the surrounding text by continuing to scroll.
+ if(dy){
+  let node=el?.parentElement
+  while(node&&padUI.root.contains(node)){
+   if(node.scrollHeight>node.clientHeight+6&&['auto','scroll'].includes(getComputedStyle(node).overflowY)){node.scrollTop+=Math.sign(dy)*96;break}
+   node=node.parentElement
+  }
+ }
+ return !!el
+}
+function padUIStatus(message){
+ if(typeof padNotice==='function'){padNotice(message);return}
+ if(!padUI.toast){const el=document.createElement('div');el.id='padUIToast';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.hidden=true;document.body.appendChild(el);padUI.toast=el}
+ padUI.toast.textContent=message;padUI.toast.hidden=false;clearTimeout(padUI.toastTimer);padUI.toastTimer=setTimeout(()=>{if(padUI.toast)padUI.toast.hidden=true},3800)
+}
+function padUITextField(el){
+ return el?.tagName==='TEXTAREA'||(el?.tagName==='INPUT'&&['text','search','email','url','tel','password'].includes(el.type))
+}
+function padUIFileControl(el){
+ return el?.matches('input[type="file"],[data-pad-file],#musicChoose')||/добавить из файла|выбрать аудиофайл|выбрать файл/i.test((el?.textContent||'').trim())
+}
+function padUIUserGesture(){return !!navigator.userActivation?.isActive}
+function padUIConfirm(){
+ if(padUI.keyboard){if(padUI.keySelected)padUIKeyPress(padUI.keySelected.dataset.key);return true}
+ if(!padUI.root)return false
+ if(!padUIEligible(padUI.selected)&&!padUIUpdate(padUI.root,padUI.mode))return false
+ const el=padUI.selected;if(!el)return false
+ if(padUITextField(el)){
+  if(el.readOnly){padUIStatus('Поле только для чтения. Можно прокручивать текст.');return true}
+  padUIOpenKeyboard(el);return true
+ }
+ if(el.tagName==='SELECT'){
+  // A advances to the next enabled value (loops to the first at the end).
+  const opts=Array.from(el.options),i=el.selectedIndex,n=opts.length
+  for(let k=1;k<=n;k++){let j=(i+k+n)%n,o=opts[j];if(o.disabled||o.hidden||o.parentElement?.disabled)continue;if(j!==i){el.selectedIndex=j;padUIEmit(el,'input');padUIEmit(el,'change')}break}
+  return true
+ }
+ if(el.tagName==='INPUT'&&el.type==='range'){padUIEmit(el,'change');return true}
+ if(padUIFileControl(el)&&!padUIUserGesture()){
+  padUIStatus('Браузер требует щелчок мышью, клавишу Enter или касание для выбора файла. Нажми выделенную кнопку.');return true
+ }
+ if(padUIFileControl(el))padUIStatus('Выбери файл в системном окне мышью или клавиатурой.')
+ if(el.tagName==='A'&&el.target==='_blank'&&!padUIUserGesture()){
+  padUIStatus('Для открытия внешней ссылки щёлкни мышью или коснись её.');return true
+ }
+ try{el.click()}catch{padUIStatus('Не удалось выполнить действие. Попробуй щелчок мышью.')}
+ return true
+}
+function padUIBack(){
+ if(padUI.keyboard){padUICloseKeyboard(true);return true}
+ // ECHO's overlay buttons already implement the real close/return handlers.
+ // The action game overlays are left to the parent mapping to distinguish
+ // pause, failure, victory and introduction from a generic panel.
+ if(!padUI.root)return false
+ if(padUI.root.id==='padConsent'||padUI.root.closest('#padConsent'))return false
+ if(padUI.root.id==='veil'||padUI.root.closest('#veil')){
+  const close=document.querySelector('#veil #close');if(close&&!close.closest('[hidden]')){close.click();return true}
+ }
+ if(padUI.root.id==='end'||padUI.root.closest('#end')){
+  const button=padUICandidates(padUI.root)[0];if(button){button.click();return true}
+ }
+ return false
+}
+function padUIReset(){
+ if(padUI.keyboard)padUICloseKeyboard(false)
+ padUI.selected?.classList.remove('pad-focus')
+ padUI.selected=null;padUI.selectedKey=null;padUI.rect=null;padUI.root=null;padUI.mode=null
+}
+function padUIActive(){return !!padUI.keyboard}
+function padUIOpenKeyboard(el){
+ if(padUI.keyboard)padUICloseKeyboard(false)
+ padUI.field=el;padUI.original=el.value;padUI.shift=false;padUI.symbols=false;padUI.keyId='';padUI.previewKey=null
+ const layer=document.createElement('div');layer.id='padKeyboard';layer.setAttribute('role','dialog');layer.setAttribute('aria-label','Экранная клавиатура')
+ layer.innerHTML='<div class="pad-kb-shell"><header><strong>Экранная клавиатура</strong><small>Крестовина · выбор　A / ✕ · ввод　B / ○ · назад</small></header><div class="pad-kb-preview" aria-hidden="true"></div><div class="pad-kb-rows"></div></div>'
+ const labels=typeof padLabels==='function'?padLabels():null
+ if(labels)layer.querySelector('header small').textContent='Крестовина · выбор　'+labels.a+' · ввод　'+labels.b+' · назад'
+ document.body.appendChild(layer);padUI.keyboard=layer
+ // Preserve native editing/caret and never focus virtual keys when navigating.
+ layer.addEventListener('pointerdown',e=>{if(e.target.closest('button[data-key]'))e.preventDefault()})
+ layer.addEventListener('click',e=>{const key=e.target.closest('button[data-key]');if(key){padUISelectKey(key);padUIKeyPress(key.dataset.key)}})
+ try{el.focus({preventScroll:true})}catch{el.focus()}
+ const start=el.selectionStart,end=el.selectionEnd
+ if(start===null||end===null){try{el.setSelectionRange(el.value.length,el.value.length)}catch{}}
+ el.addEventListener('input',padUIKeyboardPreview);document.addEventListener('selectionchange',padUIKeyboardPreview)
+ document.addEventListener('keydown',padUIKeyboardNative,true);document.addEventListener('pointerdown',padUIKeyboardOutside,true)
+ padUIKeyboardRender();padUIKeyboardPreview()
+}
+function padUIKeyboardNative(e){
+ if(!padUI.keyboard)return
+ if(e.key==='Escape'){
+  e.preventDefault();e.stopImmediatePropagation();padUICloseKeyboard(true)
+ }
+ // Other physical keys retain their native behavior on the underlying field.
+}
+function padUIKeyboardOutside(e){
+ if(!padUI.keyboard||padUI.keyboard.contains(e.target)||e.target===padUI.field)return
+ padUICloseKeyboard(false)
+}
+function padUICloseKeyboard(focus=true,emit=true){
+ const field=padUI.field,changed=field&&field.value!==padUI.original
+ field?.removeEventListener('input',padUIKeyboardPreview)
+ document.removeEventListener('selectionchange',padUIKeyboardPreview)
+ document.removeEventListener('keydown',padUIKeyboardNative,true);document.removeEventListener('pointerdown',padUIKeyboardOutside,true)
+ padUI.keyboard?.remove();padUI.keyboard=null;padUI.field=null;padUI.keySelected=null;padUI.keyId='';padUI.previewKey=null
+ if(emit&&field?.isConnected&&changed)padUIEmit(field,'change')
+ if(focus&&field?.isConnected&&padUIEligible(field))padUIFocus(field,{scroll:false})
+}
+function padUIKeyboardRender(){
+ const layer=padUI.keyboard;if(!layer)return
+ const rows=layer.querySelector('.pad-kb-rows'),old=padUI.keyId,upper=padUI.shift
+ const key=(value,label=value,style='')=>({value,label,style})
+ const chars=(s)=>Array.from(s,c=>key(c,upper&&!padUI.symbols?c.toUpperCase():c))
+ const top=[key('lang',padUI.language==='ru'?'RU / EN':'EN / RU','wide'),key('symbols',padUI.symbols?'АБВ / ABC':'123 / #','wide'),key('shift',upper?'⇧ ВКЛ':'⇧ Shift','wide'+(upper?' on':'')),key('left','← Курсор','wide'),key('right','Курсор →','wide'),key('backspace','⌫','wide')]
+ const letters=padUI.symbols?['1234567890','.,:;!?«»“”','+-=×÷*/\\|','()[]{}<>_%&@#']:padUI.language==='ru'?['йцукенгшщзхъ','фывапролджэ','ячсмитьбюё']:['qwertyuiop','asdfghjkl','zxcvbnm']
+ const bottom=[key('space','Пробел','space'),key('newline','↵ Строка','wide'),key('done','Готово','wide prime'), ...(padUI.field?.id==='answer'?[key('submit','Проверить','wide')]:padUI.field?.id==='wordPairs'?[key('submit','Добавить в книгу','wide')]:[])]
+ rows.replaceChildren()
+ for(const row of [top,...letters.map(chars),bottom]){
+  const line=document.createElement('div');line.className='pad-kb-row'
+  for(const item of row){
+   const b=document.createElement('button');b.type='button';b.tabIndex=-1;b.dataset.key=item.value;b.className=item.style;b.textContent=item.label;line.appendChild(b)
+  }
+  rows.appendChild(line)
+ }
+ const buttons=Array.from(rows.querySelectorAll('button[data-key]'))
+ padUISelectKey(buttons.find(b=>b.dataset.key===old)||buttons.find(b=>b.dataset.key===(padUI.language==='ru'?'й':'q'))||buttons[0])
+}
+function padUISelectKey(el){
+ if(!el)return
+ padUI.keySelected?.classList.remove('pad-key-focus')
+ padUI.keySelected=el;padUI.keyId=el.dataset.key;el.classList.add('pad-key-focus')
+}
+function padUIKeyboardPreview(){
+ const el=padUI.field,layer=padUI.keyboard
+ if(!el||!layer)return
+ const start=el.selectionStart??el.value.length,end=el.selectionEnd??start
+ const key=el.value+'\u0000'+start+'\u0000'+end
+ if(padUI.previewKey===key)return
+ padUI.previewKey=key
+ const prev=layer.querySelector('.pad-kb-preview');prev.replaceChildren()
+ // Do not mirror passwords into the overlay.
+ const val=el.type==='password'?'•'.repeat(el.value.length):el.value
+ const selected=document.createElement('mark');selected.textContent=val.slice(start,end)
+ const caret=document.createElement('i');caret.className='pad-kb-caret'
+ prev.append(document.createTextNode(val.slice(0,start)),selected,caret,document.createTextNode(val.slice(end)))
+ try{caret.scrollIntoView({block:'nearest',inline:'nearest'})}catch{}
+}
+function padUIEditText(text,backspace=false){
+ const el=padUI.field;if(!el||el.readOnly||!el.isConnected)return
+ let a=el.selectionStart??el.value.length,b=el.selectionEnd??a
+ if(backspace&&a===b&&a>0){const prev=Array.from(el.value.slice(0,a)).pop();a-=prev?.length||1}
+ if(backspace)text=''
+ if(el.maxLength>=0&&el.value.length-(b-a)+text.length>el.maxLength)return
+ const next=el.value.slice(0,a)+text+el.value.slice(b)
+ if(next===el.value){padUIKeyboardPreview();return}
+ try{el.setRangeText(text,a,b,'end')}catch{el.value=next;try{el.setSelectionRange(a+text.length,a+text.length)}catch{}}
+ try{el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:backspace?'deleteContentBackward':'insertText',data:backspace?null:text}))}catch{padUIEmit(el,'input')}
+ padUIKeyboardPreview()
+}
+function padUICaret(dir){
+ const el=padUI.field;if(!el)return
+ let a=el.selectionStart??el.value.length,b=el.selectionEnd??a,next=dir<0?a:b
+ if(a===b){
+  if(dir<0){let char=Array.from(el.value.slice(0,a)).pop();next=Math.max(0,a-(char?.length||0))}
+  else{let char=Array.from(el.value.slice(b))[0];next=Math.min(el.value.length,b+(char?.length||0))}
+ }
+ try{el.setSelectionRange(next,next)}catch{};padUIKeyboardPreview()
+}
+function padUIKeyPress(key){
+ if(!padUI.field)return
+ const el=padUI.field
+ if(key==='lang'){padUI.language=padUI.language==='ru'?'en':'ru';padUI.symbols=false;padUIKeyboardRender();return}
+ if(key==='symbols'){padUI.symbols=!padUI.symbols;padUIKeyboardRender();return}
+ if(key==='shift'){padUI.shift=!padUI.shift;padUIKeyboardRender();return}
+ if(key==='left'||key==='right'){padUICaret(key==='left'?-1:1);return}
+ if(key==='backspace'){padUIEditText('',true);return}
+ if(key==='space'){padUIEditText(' ');return}
+ if(key==='newline'){
+  if(el.tagName==='TEXTAREA'){padUIEditText('\n');return}
+  padUICloseKeyboard(true);return
+ }
+ if(key==='done'){padUICloseKeyboard(true);return}
+ if(key==='submit'){
+  const target=el.id==='answer'?document.querySelector('#controls button.prime'):el.id==='wordPairs'?document.querySelector('#wordBtns button.prime'):null
+  padUICloseKeyboard(true)
+  if(target&&!target.disabled&&!target.closest('[hidden]'))target.click()
+  else if(el.id==='answer')padUIStatus('Проверка сейчас недоступна. Дождись завершения записи.')
+  return
+ }
+ const value=padUI.shift&&!padUI.symbols?key.toUpperCase():key
+ padUIEditText(value)
+ if(padUI.shift&&!padUI.symbols){padUI.shift=false;padUIKeyboardRender()}
+}
+
+/* Standard browser Gamepad API, single player. No device-specific drivers or
+   synthetic keyboard events; existing gameplay methods are invoked directly. */
+const padState={index:null,id:'',mapping:'',family:'xbox',connected:false,active:false,armed:false,context:'',contextToken:null,prev:[],axes:[0,0,0,0],move:{x:0,y:0},nav:'',repeatAt:0,lastPoll:0,notice:'',noticeUntil:0,available:false,unsupported:false,blocked:false,consent:null}
+// A short, discrete tactile confirmation for real combat impacts. This is
+// independent of keyboard/mouse input, voices, music and sound settings.
+const padRumble={actuator:null,lastAt:-Infinity,token:0,duration:65,cooldown:110}
+function padRumbleSafe(effect){
+ try{Promise.resolve(effect()).catch(()=>{})}catch{}
+}
+function padStopRumble(){
+ const actuator=padRumble.actuator;padRumble.actuator=null;padRumble.lastAt=-Infinity;++padRumble.token
+ if(!actuator)return
+ // Standard dual-rumble reset is preferred; a zero-strength effect is a
+ // best-effort fallback for implementations that expose playEffect only.
+ if(typeof actuator.reset==='function'){padRumbleSafe(()=>actuator.reset());return}
+ if(typeof actuator.playEffect==='function')padRumbleSafe(()=>actuator.playEffect('dual-rumble',{startDelay:0,duration:0,weakMagnitude:0,strongMagnitude:0}))
+}
+function padImpactRumble(){
+ if(state.padRumble===false||!padState.connected||!padState.active||!padState.armed||padState.context!=='action'||!act.active||act.mode!=='play'||document.hidden||!document.hasFocus())return false
+ const now=performance.now()
+ // Merge overlapping/multi-target impacts rather than extending a rumble
+ // indefinitely or issuing multiple device commands within a frame.
+ if(now-padRumble.lastAt<padRumble.cooldown)return false
+ let g,a
+ try{
+  g=Array.from(navigator.getGamepads()||[]).find(p=>p&&p.connected!==false&&p.index===padState.index&&p.id===padState.id&&p.mapping==='standard')
+  a=g?.vibrationActuator
+  if(!a||typeof a.playEffect!=='function'||(a.effects?.length&&!Array.from(a.effects).includes('dual-rumble')))return false
+  if(padRumble.actuator&&padRumble.actuator!==a)padStopRumble()
+  padRumble.actuator=a;padRumble.lastAt=now;const token=++padRumble.token
+  Promise.resolve(a.playEffect('dual-rumble',{startDelay:0,duration:padRumble.duration,weakMagnitude:.72,strongMagnitude:.5})).catch(()=>{
+   if(token===padRumble.token)padRumble.actuator=null
+  })
+ }catch{padRumble.actuator=null;return false}
+ return true
+}
+function padRenderRumbleSettings(){
+ if($('#padRumbleSetting'))return
+ const row=$('#settingsActions'),group=row?.previousElementSibling
+ if(!row||!group)return
+ const label=document.createElement('label'),input=document.createElement('input')
+ input.id='padRumbleSetting';input.type='checkbox';input.checked=state.padRumble!==false
+ label.append(input,document.createTextNode(' Тактильный отклик при попадании (если поддерживается)'))
+ input.onchange=()=>{state.padRumble=input.checked;if(!input.checked)padStopRumble();save()}
+ group.append(label)
+}
+function padRadial(x,y,dead=.22){
+ x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0
+ const m=Math.hypot(x,y);if(m<=dead)return {x:0,y:0}
+ const mag=clamp((m-dead)/(1-dead),0,1)/m;return {x:x*mag,y:y*mag}
+}
+function padFamily(id){return /nintendo|switch|057e/i.test(id)?'nintendo':/playstation|dualshock|dualsense|054c|wireless controller/i.test(id)&&!/xbox|xinput/i.test(id)?'ps':'xbox'}
+function padLabels(){
+ if(padState.family==='ps')return {a:'×',b:'○',x:'□',y:'△',rt:'R2',lt:'L2',lb:'L1',rb:'R1',start:'Options'}
+ if(padState.family==='nintendo')return {a:'B',b:'A',x:'Y',y:'X',rt:'ZR',lt:'ZL',lb:'L',rb:'R',start:'+'}
+ return {a:'A',b:'B',x:'X',y:'Y',rt:'RT',lt:'LT',lb:'LB',rb:'RB',start:'Menu'}
+}
+function padNotice(message,duration=5500){
+ padState.notice=String(message);padState.noticeUntil=performance.now()+duration;padRefresh()
+}
+function padClearMotion(){padState.move={x:0,y:0};padState.nav='';padState.repeatAt=0}
+function padUseNative(e){
+ if(e&&e.isTrusted===false)return
+ if(e&&padUIActive()&&(e.target?.closest?.('#padKeyboard')||e.target===padUI.field))return
+ // A real keyboard or pointer action takes priority. A held stick must move
+ // again before it can reclaim ownership and cannot leave held movement.
+ if(padState.active){
+  padStopRumble();padState.active=false;padClearMotion();act.padAim=false;padUIReset();padRefresh()
+ }
+}
+function padMovement(context){
+ return padState.active&&padState.armed&&padState.context===context?padState.move:{x:0,y:0}
+}
+function padContext(){
+ if(padState.consent&&!$('#padConsent')?.hidden)return {key:'consent',root:$('#padConsent')}
+ if(padUIActive())return {key:'keyboard',root:act.active?$('#actionOverlay'):(!veil.hidden?veil:menu)}
+ if(act.active){
+  if(act.mode==='play')return {key:'action',root:null}
+  if(act.mode==='transition')return {key:'transition',root:null}
+  return {key:'action-'+act.mode,root:$('#actionOverlay')}
+ }
+ if(!$('#end').hidden)return {key:'end',root:$('#end')}
+ if(!veil.hidden)return {key:'panel',root:veil,token:main.firstElementChild}
+ if(!menu.hidden)return {key:'menu',root:menu}
+ return {key:'hub',root:null}
+}
+function padRefresh(){
+ const status=$('#padStatus'),hints=$('#padHints');if(!status||!hints)return
+ const l=padLabels(),key=padContext().key
+ let message=''
+ if(padState.unsupported&&!padState.connected)message='Геймпад обнаружен, но нет стандартной раскладки. Проверь подключение через ОС/Chrome; клавиатура работает.'
+ else if(padState.notice&&performance.now()<padState.noticeUntil)message=padState.notice
+ else if(!padState.available)message='Геймпад: браузер не предоставляет Gamepad API. Используй Chrome или другой совместимый браузер.'
+ else if(!padState.connected)message='Геймпад: подключи Xbox / PlayStation / Switch и нажми кнопку на активной странице.'
+ else if(!padState.armed)message='Геймпад подключён · отпусти кнопки и стики.'
+ else if(!navigator.userActivation?.hasBeenActive)message='Геймпад подключён · для звука/микрофона браузер может потребовать один реальный клик или клавишу.'
+ else message='Геймпад подключён'+(padState.active?' · используется':' · клавиатура/мышь активны')
+ if(status.textContent!==message)status.textContent=message
+ if(status.hidden!==(!padState.connected&&menu.hidden&&(!padState.notice||performance.now()>=padState.noticeUntil)&&!padState.unsupported))status.hidden=!padState.connected&&menu.hidden&&(!padState.notice||performance.now()>=padState.noticeUntil)&&!padState.unsupported
+ let guide=''
+ if(padState.active){
+  if(key==='hub')guide='Левый стик / крестовина: движение · '+l.a+': действие · '+l.x+': изученное · '+l.y+': карта · '+l.start+': пауза'
+  else if(key==='action')guide='Левый стик: движение · правый: прицел · '+l.x+'/'+l.rt+': катана · '+l.b+'/'+l.lt+': рывок · '+l.y+': повтор · '+l.start+': пауза'
+  else if(key==='keyboard')guide='Крестовина / левый стик: клавиши · '+l.a+': ввод · '+l.b+': закрыть'
+  else if(key==='transition')guide='Переход между этажами…'
+  else guide='Крестовина / левый стик: выбор · '+l.a+': подтвердить · '+l.b+': назад · '+l.start+': пауза / назад'
+ }
+ if(hints.textContent!==guide)hints.textContent=guide
+ hints.hidden=!guide
+ document.body.classList.toggle('pad-mode',padState.active)
+ const help=$('#actionHelp');if(help)help.hidden=padState.active
+}
+function padBack(context){
+ if(padUIBack())return
+ if(context.key==='consent'){padCloseMicConsent(false);return}
+ if(act.active){
+  if(act.mode==='play'||act.mode==='pause')actionPause()
+  else if(['intro','dead','victory'].includes(act.mode))actionLeave()
+  return
+ }
+ if(!$('#end').hidden){$('#end').hidden=true;return}
+ if(!veil.hidden){closePanel();return}
+}
+function padAskMicConsent(key,text,retry){
+ if(padState.consent||!padState.active)return false
+ padState.consent={key,retry}
+ let root=$('#padConsent')
+ root.querySelector('p').textContent=text
+ root.hidden=false
+ padClearMotion()
+ return true
+}
+function padCloseMicConsent(accept){
+ const pending=padState.consent
+ if(!pending)return
+ padState.consent=null;$('#padConsent').hidden=true;padClearMotion();padUIReset()
+ if(accept){
+  state[pending.key]=true;save()
+  if(!navigator.userActivation?.hasBeenActive)padNotice('Если браузер запросит доступ к микрофону, подтверди системное окно мышью/клавиатурой.')
+  pending.retry?.()
+ }else if($('#status'))$('#status').textContent='Микрофон не включён. Можно напечатать ответ.'
+}
+function padDisconnect(){
+ padStopRumble()
+ const wasActive=padState.active,wasCombat=padState.context==='action'
+ padState.index=null;padState.id='';padState.connected=false;padState.active=false;padState.mapping='';padState.armed=false;padState.prev=[];padState.axes=[0,0,0,0];padState.context='';padState.contextToken=null;padClearMotion();act.padAim=false;padUIReset()
+ if(padState.consent)padCloseMicConsent(false)
+ if(wasActive&&wasCombat&&act.active&&act.mode==='play')actionPause()
+ if(wasActive)padNotice('Геймпад отключён. Движение остановлено; клавиатура и мышь доступны.')
+ padRefresh()
+}
+function padBoot(){
+ padState.available=typeof navigator.getGamepads==='function'&&window.isSecureContext!==false
+ const status=document.createElement('div');status.id='padStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');document.body.append(status)
+ const hints=document.createElement('div');hints.id='padHints';hints.hidden=true;document.body.append(hints)
+ const consent=document.createElement('section');consent.id='padConsent';consent.hidden=true;consent.setAttribute('role','dialog');consent.setAttribute('aria-modal','true');consent.setAttribute('aria-label','Разрешение микрофона');consent.innerHTML='<div class="action-card"><span class="act-eyebrow">E C H O / МИКРОФОН</span><h2>Разрешить микрофон?</h2><p></p><div class="row"><button id="padMicAllow" class="prime">Разрешить</button><button id="padMicDeny">Не разрешать</button></div><small>Системный запрос браузера может потребовать мышь или клавиатуру.</small></div>';document.body.append(consent)
+ $('#padMicAllow').onclick=()=>padCloseMicConsent(true);$('#padMicDeny').onclick=()=>padCloseMicConsent(false)
+ addEventListener('gamepaddisconnected',e=>{if(e.gamepad?.index===padState.index)padDisconnect()})
+ addEventListener('gamepadconnected',()=>{padState.lastPoll=0})
+ addEventListener('blur',()=>{padStopRumble();padClearMotion();padState.armed=false;act.padAim=false})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){padStopRumble();padClearMotion();padState.armed=false;act.padAim=false}})
+ document.addEventListener('pointerdown',padUseNative,true)
+ document.addEventListener('keydown',e=>{
+  if(!e.isTrusted)return
+  padUseNative(e)
+  // Keyboard activation is real browser activation, unlike a polled gamepad
+  // button. Let the existing audio code retry from this trusted gesture.
+  if(!menu.hidden)return
+  if(act.active){actionMusicSync();effectsUnlock()}else{musicSync(true);effectsUnlock();effectsSync()}
+ },true)
+ padRefresh()
+}
+function padButton(g,i,previous){
+ const b=g.buttons?.[i];return !!(b&&(b.pressed||b.value>(previous?.[i] ? .40 : .55)))
+}
+function padPoll(ms){
+ if(!padState.available||document.hidden){padStopRumble();padClearMotion();return}
+ if(!document.hasFocus()){padStopRumble();padState.armed=false;padClearMotion();return}
+ let list
+ try{list=Array.from(navigator.getGamepads()||[]).filter(g=>g&&g.connected!==false)}catch{padStopRumble();padState.available=false;padClearMotion();padRefresh();return}
+ const good=list.filter(g=>g.mapping==='standard'&&g.buttons?.length>=16&&g.axes?.length>=4)
+ padState.unsupported=list.length>0&&good.length===0
+ let g=good.find(g=>g.index===padState.index)||good[0]
+ if(!g){if(padState.connected)padDisconnect();else if(ms-padState.lastPoll>500){padState.lastPoll=ms;padRefresh()}return}
+ const changed=!padState.connected||g.index!==padState.index||g.id!==padState.id
+ const axes=Array.from({length:4},(_,i)=>Number.isFinite(g.axes[i])?clamp(g.axes[i],-1,1):0)
+ const buttons=Array.from({length:17},(_,i)=>padButton(g,i,padState.prev))
+ const l=padRadial(axes[0],axes[1]),r=padRadial(axes[2],axes[3],.24)
+ const digital={x:+buttons[15]-+buttons[14],y:+buttons[13]-+buttons[12]}
+ const neutral=!buttons.some(Boolean)&&Math.hypot(l.x,l.y)<.05&&Math.hypot(r.x,r.y)<.05
+ const context=padContext()
+ if(changed){
+  if(padState.connected)padDisconnect()
+  padState.index=g.index;padState.id=g.id||'';padState.family=padFamily(padState.id);padState.mapping=g.mapping;padState.connected=true;padState.active=true;padState.armed=neutral;padState.context=context.key;padState.contextToken=context.token||null;padState.prev=buttons;padState.axes=axes;padClearMotion()
+  if(context.root)padUIUpdate(context.root,context.key);padRefresh();return
+ }
+ const edges=buttons.map((b,i)=>b&&!padState.prev[i]),axisChanged=axes.some((a,i)=>Math.abs(a-padState.axes[i])>.08)
+ const meaningful=edges.some(Boolean)||(axisChanged&&(Math.hypot(l.x,l.y)>.07||Math.hypot(r.x,r.y)>.07))
+ padState.prev=buttons;padState.axes=axes
+ if(context.key!==padState.context||(context.token||null)!==padState.contextToken){
+  if(context.key!=='action')padStopRumble()
+  padState.context=context.key;padState.contextToken=context.token||null;padState.armed=neutral;padClearMotion()
+  if(padState.active){if(context.root)padUIUpdate(context.root,context.key);else padUIReset()}
+  padRefresh();return
+ }
+ if(!padState.armed){if(neutral)padState.armed=true;padClearMotion();padRefresh();return}
+ if(meaningful&&!padState.active){padState.active=true;padRefresh()}
+ if(!padState.active){padClearMotion();return}
+ if(context.root){
+  padState.move={x:0,y:0};padUIUpdate(context.root,context.key)
+  // Digital and analog navigation are single-direction with deliberate menu repeat.
+  let x=digital.x||l.x,y=digital.y||l.y,nav=''
+  if(Math.max(Math.abs(x),Math.abs(y))>.48)nav=Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up')
+  if(nav&&(nav!==padState.nav||ms>=padState.repeatAt)){
+   const first=nav!==padState.nav;padState.nav=nav;padState.repeatAt=ms+(first?320:115)
+   padUIMove(nav==='right'?1:nav==='left'?-1:0,nav==='down'?1:nav==='up'?-1:0)
+  }else if(!nav){padState.nav='';padState.repeatAt=0}
+  if(edges[1])padBack(context)
+  else if(edges[0])padUIConfirm()
+  else if(edges[9]){if(context.key==='action-pause')actionPause();else padBack(context)}
+  else if(context.key==='action-dead'&&edges[3])$('#actionPrimary').click()
+  else if(context.key==='panel'&&((edges[2]&&panelKey==='KeyI')||(edges[3]&&panelKey==='KeyB')))closePanel()
+  else if(edges[4]||edges[5]){const article=context.root.querySelector('article')||context.root;article.scrollBy?.({top:edges[4]?-Math.min(460,innerHeight*.65):Math.min(460,innerHeight*.65),behavior:'smooth'})}
+ }else if(context.key==='hub'||context.key==='action'){
+  const x=digital.x||l.x,y=digital.y||l.y,m=Math.max(1,Math.hypot(x,y));padState.move={x:x/m,y:y/m}
+  if(context.key==='hub'){
+   if(edges[9])action({code:'Escape'})
+   else if(edges[0])action({code:'KeyE',preventDefault(){}})
+   else if(edges[2])action({code:'KeyI',preventDefault(){}})
+   else if(edges[3])action({code:'KeyB',preventDefault(){}})
+  }else{
+   if(Math.hypot(r.x,r.y)>.08){act.screenAim=null;act.aim=null;act.padAim=true;act.padAngle=Math.atan2(r.y,r.x);act.angle=act.padAngle}
+   if(edges[9])actionPause()
+   else if(edges[3]){act.deaths++;actionRoom(act.room)}
+   else if(edges[1]||edges[6]||edges[4])actionDash()
+   else if(edges[2]||edges[7]||edges[5])actionSlash()
+  }
+ }else padClearMotion()
+ // One context-changing press cannot activate the next panel until released.
+ const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){if(next.key!=='action')padStopRumble();padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
+ padRefresh()
 }
 
 start()
