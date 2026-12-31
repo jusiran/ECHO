@@ -26,3 +26,6 @@ test-results/
 
 # Original ECHO action-level soundtrack
 !echo/audio/black-relay.mp3
+
+# Original ECHO second-floor soundtrack
+!echo/audio/second-floor.mp3

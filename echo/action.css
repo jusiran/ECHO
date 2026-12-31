@@ -26,3 +26,13 @@
 #actionRadar{position:absolute;inset:auto;top:110px;right:15px;pointer-events:none}
 
 @media (max-width:639px){#actionRadar{top:128px;right:9px}}
+
+#actionOverlay .action-card{max-height:calc(100vh - 44px);overflow-y:auto}
+#actionRumbleDiagnostics{margin-top:10px;font-size:13px}
+#actionRumbleDiagnostics .music-settings{padding:9px 10px;margin:6px 0}
+
+[data-pad-rumble-diagnostic]{display:grid;gap:7px;min-width:0;margin-top:8px}
+[data-pad-rumble-diagnostic] label{display:grid;gap:4px;min-width:0}
+[data-pad-rumble-diagnostic] select{width:100%;min-width:0;text-overflow:ellipsis}
+[data-pad-rumble-diagnostic] p{margin:0;overflow-wrap:anywhere;letter-spacing:0;font-size:13px;line-height:1.35}
+[data-pad-rumble-diagnostic] small{letter-spacing:0;font-size:12px;line-height:1.35;overflow-wrap:anywhere}

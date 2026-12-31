@@ -1,48 +1,199 @@
 /* Standard browser Gamepad API, single player. No device-specific drivers or
    synthetic keyboard events; existing gameplay methods are invoked directly. */
 const padState={index:null,id:'',mapping:'',family:'xbox',connected:false,active:false,armed:false,context:'',contextToken:null,prev:[],axes:[0,0,0,0],move:{x:0,y:0},nav:'',repeatAt:0,lastPoll:0,notice:'',noticeUntil:0,available:false,unsupported:false,blocked:false,consent:null}
-// A short, discrete tactile confirmation for real combat impacts. This is
-// independent of keyboard/mouse input, voices, music and sound settings.
-const padRumble={actuator:null,lastAt:-Infinity,token:0,duration:65,cooldown:110}
-function padRumbleSafe(effect){
- try{Promise.resolve(effect()).catch(()=>{})}catch{}
+// A tactile confirmation for real combat impacts. Browser and OS support
+// varies even between controllers with physically identical motors.
+// See MDN GamepadHapticActuator.playEffect(), pulse(), and W3C Gamepad API.
+const padRumble={actuator:null,method:null,lastAt:-Infinity,token:0,duration:125,cooldown:175,kind:'',settled:false,until:0,padIndex:null,padId:'',result:'',resultKey:'',diagAt:-Infinity}
+function padRumbleSafe(effect){try{Promise.resolve(effect()).catch(()=>{})}catch{}}
+function padRumblePads(){
+ try{return Array.from(navigator.getGamepads()||[]).filter(p=>p&&p.connected!==false)}catch{return []}
+}
+function padRumbleController(test=false){
+ const list=padRumblePads(),current=list.find(p=>p.index===padState.index&&(p.id||'')===padState.id)
+ const choice=state.padRumbleDevice
+ if(choice&&typeof choice.id==='string'){
+  const exact=list.find(p=>p.index===choice.index&&(p.id||'')===choice.id)
+  if(exact)return exact
+  // USB/Bluetooth reconnect may shift the slot. Keep an explicit device
+  // only if its ID uniquely identifies a currently visible controller.
+  const same=list.filter(p=>(p.id||'')===choice.id)
+  return same.length===1?same[0]:null
+ }
+ // No automatic rumbling of another logical/physical controller. The
+ // source pad can be inactive in the settings test, unlike during play.
+ if(test)return current||(list.length===1?list[0]:null)
+ return current?.mapping==='standard'?current:null
+}
+function padRumbleMethods(g){
+ const out=[]
+ if(!g)return out
+ // Known effects take precedence. Older Chromium exposes playEffect without
+ // the effects list; optimistically try dual-rumble there.
+ let a,legacy=[]
+ try{a=g.vibrationActuator;legacy=Array.from(g.hapticActuators||[]).filter(Boolean)}catch{}
+ const actuators=[...new Set([a,...legacy].filter(Boolean))]
+ for(const actuator of actuators){
+  let effects=[]
+  try{effects=Array.from(actuator.effects||[])}catch{}
+  if(typeof actuator.playEffect==='function'&&(!effects.length||effects.includes('dual-rumble')))out.push({actuator,type:'dual-rumble',label:'playEffect: dual-rumble'})
+ }
+ for(const actuator of actuators){
+  let effects=[]
+  try{effects=Array.from(actuator.effects||[])}catch{}
+  if(typeof actuator.playEffect==='function'&&effects.includes('trigger-rumble'))out.push({actuator,type:'trigger-rumble',label:'playEffect: trigger-rumble'})
+ }
+ for(const actuator of actuators)if(typeof actuator.pulse==='function')out.push({actuator,type:'pulse',label:'pulse: legacy hapticActuator'})
+ return out
+}
+function padRumbleKey(g){return g?String(g.index)+'|'+String(g.id||''):''}
+function padRumbleResult(message,g){
+ padRumble.result=String(message);padRumble.resultKey=padRumbleKey(g);padRefreshRumbleDiagnostics(true)
+}
+function padRumbleReset(a,method,token){
+ if(!a)return
+ const zero=()=>{
+  // Never send a delayed zero command over a newly started pulse.
+  if(token!==padRumble.token)return
+  if(method==='pulse'&&typeof a.pulse==='function'){padRumbleSafe(()=>a.pulse(0,0));return}
+  if(typeof a.playEffect==='function'){
+   const params={startDelay:0,duration:0,weakMagnitude:0,strongMagnitude:0}
+   if(method==='trigger-rumble'){params.leftTrigger=0;params.rightTrigger=0}
+   padRumbleSafe(()=>a.playEffect(method||'dual-rumble',params))
+  }
+ }
+ if(typeof a.reset==='function'){try{Promise.resolve(a.reset()).then(result=>{if(result===false)zero()},zero)}catch{zero()}return}
+ zero()
+}
+function padRumbleExpire(){
+ if(padRumble.kind&&padRumble.settled&&performance.now()>=padRumble.until){
+  padRumble.actuator=null;padRumble.method=null;padRumble.kind='';padRumble.padIndex=null;padRumble.padId='';padRumble.settled=false;padRumble.until=0
+ }
 }
 function padStopRumble(){
- const actuator=padRumble.actuator;padRumble.actuator=null;padRumble.lastAt=-Infinity;++padRumble.token
- if(!actuator)return
- // Standard dual-rumble reset is preferred; a zero-strength effect is a
- // best-effort fallback for implementations that expose playEffect only.
- if(typeof actuator.reset==='function'){padRumbleSafe(()=>actuator.reset());return}
- if(typeof actuator.playEffect==='function')padRumbleSafe(()=>actuator.playEffect('dual-rumble',{startDelay:0,duration:0,weakMagnitude:0,strongMagnitude:0}))
+ padRumbleExpire()
+ const a=padRumble.actuator,method=padRumble.method,hadTest=padRumble.kind==='test',key=padRumble.resultKey
+ padRumble.actuator=null;padRumble.method=null;padRumble.kind='';padRumble.padIndex=null;padRumble.padId='';padRumble.lastAt=-Infinity;padRumble.settled=false;padRumble.until=0;++padRumble.token
+ padRumbleReset(a,method,padRumble.token)
+ if(hadTest&&key){padRumble.result='Проверка прервана.';padRefreshRumbleDiagnostics(true)}
+}
+function padRumbleAllowed(g,kind,token){
+ if(token!==padRumble.token||document.hidden||!document.hasFocus()||state.padRumble===false)return false
+ if(kind==='hit'&&(!padState.active||!act.active||act.mode!=='play'))return false
+ return padRumblePads().some(p=>padRumbleKey(p)===padRumbleKey(g))
+}
+function padRumbleStart(g,kind,forcedType="auto"){
+ if(!g){padRumbleResult(padRumblePads().length?'Выбери подключённое устройство в списке.':'Геймпад не обнаружен. Нажми на нём кнопку на активной странице.',null);return false}
+ if(document.hidden||!document.hasFocus()){padRumbleResult('Активируй окно браузера.',g);return false}
+ if(state.padRumble===false){padRumbleResult('Включи тактильный отклик перед проверкой.',g);return false}
+ const methods=padRumbleMethods(g).filter(m=>forcedType==='auto'||m.type===forcedType)
+ if(!methods.length){padRumbleResult('Браузер не предоставляет вибромоторы для этого геймпада. Попробуй Chrome и другое подключение (USB/Bluetooth).',g);return false}
+ const now=performance.now();padRumbleExpire()
+ if(kind==='hit'&&now-padRumble.lastAt<padRumble.cooldown)return false
+ // Avoid cancelling/restarting a pulse on each simultaneous impact.
+ if(padRumble.kind)padStopRumble()
+ padRumble.kind=kind;padRumble.settled=false;padRumble.until=0;padRumble.padIndex=g.index;padRumble.padId=g.id||'';padRumble.lastAt=now;const token=++padRumble.token
+ const duration=kind==='test'?300:padRumble.duration,weak=kind==='test'?1:.92,strong=kind==='test'?1:.85
+ const failures=[]
+ const finish=(message)=>{
+  if(token!==padRumble.token)return
+  // Legacy drivers may resolve before their motor actually stops. Retain the
+  // actuator for best-effort cancellation until the requested duration ends.
+  padRumble.settled=true;padRumbleExpire();padRumbleResult(message,g)
+ }
+ const attempt=i=>{
+  if(!padRumbleAllowed(g,kind,token))return
+  const m=methods[i]
+  if(!m){finish('Не удалось запустить вибрацию: '+failures.join('; '));return}
+  padRumble.actuator=m.actuator;padRumble.method=m.type;padRumble.until=performance.now()+duration
+  padRumbleResult('Запуск '+m.label+' ('+duration+' мс)…',g)
+  let result
+  try{
+   if(m.type==='pulse')result=m.actuator.pulse(weak,duration)
+   else{
+    const params={startDelay:0,duration,weakMagnitude:weak,strongMagnitude:strong}
+    if(m.type==='trigger-rumble'){params.leftTrigger=weak;params.rightTrigger=weak}
+    result=m.actuator.playEffect(m.type,params)
+   }
+  }catch(error){failures.push(m.label+': '+(error?.name||'ошибка'));attempt(i+1);return}
+  Promise.resolve(result).then(value=>{
+   if(!padRumbleAllowed(g,kind,token))return
+   if(value==='complete'||value===true){finish(m.label+' → '+String(value)+'. Браузер завершил команду; проверь, ощущалась ли вибрация.');return}
+   if(value==='preempted'){finish(m.label+' → preempted (команда прервана).');return}
+   // Some old drivers return no outcome. Report uncertainty, don't extend
+   // a possibly running pulse by blindly falling through to another API.
+   if(value===undefined||value===null){finish(m.label+' → результат не сообщён браузером. Проверь ощущение вибрации.');return}
+   failures.push(m.label+': '+String(value));attempt(i+1)
+  },error=>{
+   if(!padRumbleAllowed(g,kind,token))return
+   failures.push(m.label+': '+(error?.name||'ошибка'));attempt(i+1)
+  })
+ }
+ attempt(0);return true
 }
 function padImpactRumble(){
- if(state.padRumble===false||!padState.connected||!padState.active||!padState.armed||padState.context!=='action'||!act.active||act.mode!=='play'||document.hidden||!document.hasFocus())return false
- const now=performance.now()
- // Merge overlapping/multi-target impacts rather than extending a rumble
- // indefinitely or issuing multiple device commands within a frame.
- if(now-padRumble.lastAt<padRumble.cooldown)return false
- let g,a
- try{
-  g=Array.from(navigator.getGamepads()||[]).find(p=>p&&p.connected!==false&&p.index===padState.index&&p.id===padState.id&&p.mapping==='standard')
-  a=g?.vibrationActuator
-  if(!a||typeof a.playEffect!=='function'||(a.effects?.length&&!Array.from(a.effects).includes('dual-rumble')))return false
-  if(padRumble.actuator&&padRumble.actuator!==a)padStopRumble()
-  padRumble.actuator=a;padRumble.lastAt=now;const token=++padRumble.token
-  Promise.resolve(a.playEffect('dual-rumble',{startDelay:0,duration:padRumble.duration,weakMagnitude:.72,strongMagnitude:.5})).catch(()=>{
-   if(token===padRumble.token)padRumble.actuator=null
-  })
- }catch{padRumble.actuator=null;return false}
- return true
+ // A hit is committed several frames after controller input. The poller's
+ // armed/context fields can lag behind; the live scene and input ownership
+ // are authoritative here. Never pulse on keyboard/mouse-only play.
+ if(state.padRumble===false||!padState.active||!act.active||act.mode!=='play'||document.hidden||!document.hasFocus())return false
+ return padRumbleStart(padRumbleController(), 'hit')
 }
-function padRenderRumbleSettings(){
- if($('#padRumbleSetting'))return
- const row=$('#settingsActions'),group=row?.previousElementSibling
- if(!row||!group)return
- const label=document.createElement('label'),input=document.createElement('input')
- input.id='padRumbleSetting';input.type='checkbox';input.checked=state.padRumble!==false
- label.append(input,document.createTextNode(' Тактильный отклик при попадании (если поддерживается)'))
- input.onchange=()=>{state.padRumble=input.checked;if(!input.checked)padStopRumble();save()}
- group.append(label)
+function padTestRumble(type='auto'){return padRumbleStart(padRumbleController(true),'test',type)}
+function padRefreshRumbleDiagnostics(force=false){
+ if(typeof document.querySelectorAll!=='function')return
+ const now=performance.now()
+ if(!force&&now-padRumble.diagAt<350)return
+ padRumble.diagAt=now
+ const panels=Array.from(document.querySelectorAll('[data-pad-rumble-diagnostic]')).filter(el=>!el.closest('[hidden]'))
+ if(!panels.length)return
+ const pads=padRumblePads(),g=padRumbleController(true),methods=padRumbleMethods(g),choice=state.padRumbleDevice
+ const info=(g?'Выход: '+(g.id||'Без названия')+' (#'+g.index+'). API: '+(methods.length?methods.map(m=>m.label).join(', '):'вибромоторы не доступны браузеру')+'.':pads.length?'Выбери устройство для проверки.':'Контроллер не обнаружен. Подключи его и нажми кнопку на активной странице.')
+ const all=pads.length?'Обнаружено браузером: '+pads.map(p=>'#'+p.index+' '+(p.id||'Без названия')+' ['+(p.mapping||'нестандартная раскладка')+']; '+(padRumbleMethods(p).map(m=>m.type).join('/')||'нет API вибрации')).join(' · '):''
+ const result=padRumble.result&&(padRumble.resultKey===padRumbleKey(g))?padRumble.result:'Нажми «Проверить вибрацию» и проверь, ощущалась ли она.'
+ const options=[['auto','Авто: управляющий геймпад'],...pads.map(p=>[padRumbleKey(p),'#'+p.index+' '+(p.id||'Без названия')+' · '+(padRumbleMethods(p).map(m=>m.type).join('/')||'нет вибромоторов')])]
+ let selected='auto'
+ if(choice&&typeof choice.id==='string'){
+  selected=g?padRumbleKey(g):String(choice.index)+'|'+choice.id
+  if(!options.some(o=>o[0]===selected))options.push([selected,'Отключён: '+choice.id])
+ }
+ const sig=JSON.stringify(options)
+ for(const panel of panels){
+  const a=panel.querySelector('[data-pad-rumble-info]'),b=panel.querySelector('[data-pad-rumble-result]'),c=panel.querySelector('[data-pad-rumble-all]'),picker=panel.querySelector('[data-pad-rumble-device]'),effect=panel.querySelector('[data-pad-rumble-effect]')
+  if(a.textContent!==info)a.textContent=info;if(b.textContent!==result)b.textContent=result;if(c.textContent!==all)c.textContent=all
+  if(picker.dataset.signature!==sig){picker.replaceChildren();for(const [value,text] of options){const o=document.createElement('option');o.value=value;o.textContent=text;picker.append(o)}picker.dataset.signature=sig}
+  if(picker.value!==selected)picker.value=selected
+  for(const opt of effect.options)if(opt.value!=='auto')opt.disabled=!methods.some(m=>m.type===opt.value)
+  if(effect.selectedOptions[0]?.disabled)effect.value='auto'
+ }
+}
+function padRenderRumbleSettings(host=null,withToggle=true){
+ const row=$('#settingsActions'),group=host||row?.previousElementSibling
+ if(!group||group.querySelector('[data-pad-rumble-diagnostic]'))return
+ if(withToggle){
+  const label=document.createElement('label'),input=document.createElement('input')
+  input.id=host?'padRumbleSettingExtra':'padRumbleSetting';input.type='checkbox';input.checked=state.padRumble!==false
+  label.append(input,document.createTextNode(' Тактильный отклик при попадании (если поддерживается)'))
+  input.onchange=()=>{state.padRumble=input.checked;if(!input.checked)padStopRumble();save();padRefreshRumbleDiagnostics(true)}
+  group.append(label)
+ }
+ const panel=document.createElement('div');panel.setAttribute('data-pad-rumble-diagnostic','')
+ const device=document.createElement('select');device.setAttribute('data-pad-rumble-device','');device.setAttribute('aria-label','Устройство вибрации');device.style.maxWidth='100%'
+ const deviceLabel=document.createElement('label');deviceLabel.append(document.createTextNode(' Устройство вибрации: '),device);panel.append(deviceLabel)
+ device.onchange=()=>{
+  padStopRumble();const selected=padRumblePads().find(p=>padRumbleKey(p)===device.value)
+  if(device.value==='auto')delete state.padRumbleDevice
+  else if(selected)state.padRumbleDevice={id:selected.id||'',index:selected.index}
+  padRumble.result='';padRumble.resultKey='';save();padRefreshRumbleDiagnostics(true)
+ }
+ const effect=document.createElement('select');effect.setAttribute('data-pad-rumble-effect','');effect.setAttribute('aria-label','Режим проверки вибрации')
+ for(const [value,text] of [['auto','Авто: доступные эффекты'],['dual-rumble','Моторы рукояток'],['trigger-rumble','Моторы курков'],['pulse','Legacy pulse']]){const opt=document.createElement('option');opt.value=value;opt.textContent=text;effect.append(opt)}
+ const modeLabel=document.createElement('label');modeLabel.append(document.createTextNode(' Режим теста: '),effect);panel.append(modeLabel)
+ const button=document.createElement('button');button.type='button';button.textContent='Проверить вибрацию (300 мс)';button.onclick=()=>padTestRumble(effect.value);panel.append(button)
+ const info=document.createElement('p');info.className='sub';info.setAttribute('data-pad-rumble-info','');panel.append(info)
+ const all=document.createElement('p');all.className='sub';all.setAttribute('data-pad-rumble-all','');panel.append(all)
+ const result=document.createElement('p');result.className='sub';result.setAttribute('data-pad-rumble-result','');result.setAttribute('role','status');result.setAttribute('aria-live','polite');panel.append(result)
+ const help=document.createElement('small');help.className='sub';help.textContent='Если на macOS Xbox управляет игрой по USB, но вибрации нет, попробуй Bluetooth (поддержка зависит от Chrome, macOS и контроллера). Если команда complete, а вибрации нет, браузер не может подтвердить физический отклик.';panel.append(help)
+ group.append(panel);padRefreshRumbleDiagnostics(true)
 }
 function padRadial(x,y,dead=.22){
  x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0
@@ -64,6 +215,7 @@ function padUseNative(e){
  if(e&&padUIActive()&&(e.target?.closest?.('#padKeyboard')||e.target===padUI.field))return
  // A real keyboard or pointer action takes priority. A held stick must move
  // again before it can reclaim ownership and cannot leave held movement.
+ if(padRumble.kind==='test')padStopRumble()
  if(padState.active){
   padStopRumble();padState.active=false;padClearMotion();act.padAim=false;padUIReset();padRefresh()
  }
@@ -85,6 +237,7 @@ function padContext(){
  return {key:'hub',root:null}
 }
 function padRefresh(){
+ padRefreshRumbleDiagnostics()
  const status=$('#padStatus'),hints=$('#padHints');if(!status||!hints)return
  const l=padLabels(),key=padContext().key
  let message=''
@@ -155,8 +308,8 @@ function padBoot(){
  const hints=document.createElement('div');hints.id='padHints';hints.hidden=true;document.body.append(hints)
  const consent=document.createElement('section');consent.id='padConsent';consent.hidden=true;consent.setAttribute('role','dialog');consent.setAttribute('aria-modal','true');consent.setAttribute('aria-label','Разрешение микрофона');consent.innerHTML='<div class="action-card"><span class="act-eyebrow">E C H O / МИКРОФОН</span><h2>Разрешить микрофон?</h2><p></p><div class="row"><button id="padMicAllow" class="prime">Разрешить</button><button id="padMicDeny">Не разрешать</button></div><small>Системный запрос браузера может потребовать мышь или клавиатуру.</small></div>';document.body.append(consent)
  $('#padMicAllow').onclick=()=>padCloseMicConsent(true);$('#padMicDeny').onclick=()=>padCloseMicConsent(false)
- addEventListener('gamepaddisconnected',e=>{if(e.gamepad?.index===padState.index)padDisconnect()})
- addEventListener('gamepadconnected',()=>{padState.lastPoll=0})
+ addEventListener('gamepaddisconnected',e=>{if(e.gamepad?.index===padRumble.padIndex)padStopRumble();if(e.gamepad?.index===padState.index)padDisconnect();else padRefreshRumbleDiagnostics(true)})
+ addEventListener('gamepadconnected',()=>{padState.lastPoll=0;padRefreshRumbleDiagnostics(true)})
  addEventListener('blur',()=>{padStopRumble();padClearMotion();padState.armed=false;act.padAim=false})
  document.addEventListener('visibilitychange',()=>{if(document.hidden){padStopRumble();padClearMotion();padState.armed=false;act.padAim=false}})
  document.addEventListener('pointerdown',padUseNative,true)
@@ -174,10 +327,12 @@ function padButton(g,i,previous){
  const b=g.buttons?.[i];return !!(b&&(b.pressed||b.value>(previous?.[i] ? .40 : .55)))
 }
 function padPoll(ms){
+ padRumbleExpire()
  if(!padState.available||document.hidden){padStopRumble();padClearMotion();return}
  if(!document.hasFocus()){padStopRumble();padState.armed=false;padClearMotion();return}
  let list
  try{list=Array.from(navigator.getGamepads()||[]).filter(g=>g&&g.connected!==false)}catch{padStopRumble();padState.available=false;padClearMotion();padRefresh();return}
+ if(padRumble.kind&&!list.some(p=>p.index===padRumble.padIndex&&(p.id||'')===padRumble.padId))padStopRumble()
  const good=list.filter(g=>g.mapping==='standard'&&g.buttons?.length>=16&&g.axes?.length>=4)
  padState.unsupported=list.length>0&&good.length===0
  let g=good.find(g=>g.index===padState.index)||good[0]
@@ -198,7 +353,7 @@ function padPoll(ms){
  const meaningful=edges.some(Boolean)||(axisChanged&&(Math.hypot(l.x,l.y)>.07||Math.hypot(r.x,r.y)>.07))
  padState.prev=buttons;padState.axes=axes
  if(context.key!==padState.context||(context.token||null)!==padState.contextToken){
-  if(context.key!=='action')padStopRumble()
+  if(context.key!=='action'||padRumble.kind==='test')padStopRumble()
   padState.context=context.key;padState.contextToken=context.token||null;padState.armed=neutral;padClearMotion()
   if(padState.active){if(context.root)padUIUpdate(context.root,context.key);else padUIReset()}
   padRefresh();return
@@ -237,6 +392,6 @@ function padPoll(ms){
   }
  }else padClearMotion()
  // One context-changing press cannot activate the next panel until released.
- const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){if(next.key!=='action')padStopRumble();padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
+ const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){if(next.key!=='action'||padRumble.kind==='test')padStopRumble();padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
  padRefresh()
 }

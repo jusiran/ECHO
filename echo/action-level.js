@@ -1,13 +1,13 @@
 /* ECHO — Пепельный архив. Original top-down action scene. */
-const act={active:false,hp:1,blood:[],facing:1,lastVX:0,lastVY:0,grazeFlash:0,grazeCount:0,slow:0,transition:0,visionWalls:[],wind:0,attackPhase:"ready",attackCount:0,misses:0,projectiles:[],cameraX:0,cameraY:0,screenAim:null,redFlash:0,hitStop:0,noise:null,exitReady:false,room:0,mode:'',x:115,y:400,angle:0,aim:null,keys:new Set(),playerR:16,slash:0,slashAngle:0,cool:0,dash:0,dashCool:0,inv:0,particles:[],impacts:[],lastImpactSound:-Infinity,impactVariant:0,impactX:0,impactY:0,enemies:[],solids:[],score:0,combo:0,comboTime:0,elapsed:0,deaths:0,shake:0,last:0,cam:{x:0,y:0,s:1},touch:{x:0,y:0},audio:null,paint:null,step:0}
+const act={active:false,hp:1,blood:[],facing:1,lastVX:0,lastVY:0,grazeFlash:0,grazeCount:0,slow:0,transition:0,visionWalls:[],wind:0,attackPhase:"ready",attackCount:0,misses:0,projectiles:[],cameraX:0,cameraY:0,screenAim:null,redFlash:0,hitStop:0,noise:null,exitReady:false,room:0,mode:'',x:115,y:400,angle:0,aim:null,keys:new Set(),playerR:16,slash:0,slashAngle:0,cool:0,dash:0,dashCool:0,inv:0,particles:[],impacts:[],lastImpactSound:-Infinity,impactVariant:0,impactX:0,impactY:0,enemies:[],solids:[],score:0,combo:0,comboTime:0,elapsed:0,deaths:0,shake:0,last:0,cam:{x:0,y:0,s:1},touch:{x:0,y:0},audio:null,audioTracks:[],paint:null,step:0}
 const A_CELL=20, ACTION_CD=.60, ACTION_WIND=.085, ACTION_SWING=.16, ACTION_REACH=90, ACTION_SWEEP_HALF=1.48, ACTION_BLADE_LENGTH=60, ACTION_BLADE_PAD=8, ACTION_DASH_CD=1.35
 function actionBoot(){
  const root=document.createElement('section');root.id='actionScene';root.hidden=true
- root.innerHTML='<canvas id="actionBackground" aria-hidden="true"></canvas><canvas id="actionCanvas" aria-label="Пепельный архив"></canvas><canvas id="actionRadar" aria-label="Мини-карта этажа: красные точки — противники, светлая — игрок"></canvas><div id="actionHud"><div><span class="act-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ</span><strong id="actionRoom"></strong><small id="actionObjective"></small></div><div class="act-right"><strong id="actionScore"></strong><small id="actionCombo"></small><span id="actionHealth"></span></div></div><div id="actionMeters"><div><span id="bladeLabel">КАТАНА</span><i><b id="bladeMeter"></b></i></div><div><span id="dashLabel">РЫВОК</span><i><b id="dashMeter"></b></i></div></div><div id="actionHelp">WASD · курсор · ЛКМ / пробел — катана · Shift — рывок · Esc — пауза</div><div id="actionTouch"><div id="actionJoystick"><i></i></div><button id="actionDash">Рывок</button><button id="actionStrike">Удар</button><button id="actionPause">Ⅱ</button></div><div id="actionFade" hidden></div><div id="actionOverlay" hidden><div class="action-card"><span class="act-eyebrow">E C H O  /  ПЕПЕЛЬНЫЙ АРХИВ</span><h1 id="actionTitle"></h1><p id="actionText"></p><div class="row"><button id="actionPrimary" class="prime"></button><button id="actionLeave">В хаб</button></div><label class="action-motion"><input type="checkbox" id="actionLowMotion"> Меньше тряски камеры</label><label class="action-motion"><input type="checkbox" id="actionLessBlood"> Убрать следы крови</label><label class="action-motion"><input type="checkbox" id="actionRumble"> Вибрация геймпада при попадании</label></div></div>'
+ root.innerHTML='<canvas id="actionBackground" aria-hidden="true"></canvas><canvas id="actionCanvas" aria-label="Пепельный архив"></canvas><canvas id="actionRadar" aria-label="Мини-карта этажа: красные точки — противники, светлая — игрок"></canvas><div id="actionHud"><div><span class="act-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ</span><strong id="actionRoom"></strong><small id="actionObjective"></small></div><div class="act-right"><strong id="actionScore"></strong><small id="actionCombo"></small><span id="actionHealth"></span></div></div><div id="actionMeters"><div><span id="bladeLabel">КАТАНА</span><i><b id="bladeMeter"></b></i></div><div><span id="dashLabel">РЫВОК</span><i><b id="dashMeter"></b></i></div></div><div id="actionHelp">WASD · курсор · ЛКМ / пробел — катана · Shift — рывок · Esc — пауза</div><div id="actionTouch"><div id="actionJoystick"><i></i></div><button id="actionDash">Рывок</button><button id="actionStrike">Удар</button><button id="actionPause">Ⅱ</button></div><div id="actionFade" hidden></div><div id="actionOverlay" hidden><div class="action-card"><span class="act-eyebrow">E C H O  /  ПЕПЕЛЬНЫЙ АРХИВ</span><h1 id="actionTitle"></h1><p id="actionText"></p><div class="row"><button id="actionPrimary" class="prime"></button><button id="actionLeave">В хаб</button></div><label class="action-motion"><input type="checkbox" id="actionLowMotion"> Меньше тряски камеры</label><label class="action-motion"><input type="checkbox" id="actionLessBlood"> Убрать следы крови</label><label class="action-motion"><input type="checkbox" id="actionRumble"> Вибрация геймпада при попадании</label><div id="actionRumbleDiagnostics" hidden></div></div></div>'
  document.body.append(root)
  const cv=$('#actionCanvas')
  cv.addEventListener('pointermove',e=>{if(act.active&&e.pointerType!=='touch'){padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}})
- cv.addEventListener('pointerdown',e=>{if(!act.active||act.mode!=='play'||e.button!==0)return;padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x);actionSlash();e.preventDefault()})
+ cv.addEventListener('pointerdown',e=>{if(!act.active||act.mode!=='play'||e.button!==0)return;actionMusicSync();effectsUnlock();padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x);actionSlash();e.preventDefault()})
  $('#actionPrimary').onclick=()=>{if(act.mode==='dead')actionRoom(act.room);else if(act.mode==='pause'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}else if(act.mode==='victory')actionLeave();else if(act.mode==='intro'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}}
  $('#actionLeave').onclick=actionLeave
  const motion=$('#actionLowMotion');motion.checked=state.archiveLowMotion??matchMedia('(prefers-reduced-motion: reduce)').matches;motion.onchange=()=>{state.archiveLowMotion=motion.checked;save()}
@@ -33,7 +33,7 @@ function actionMap(){
 function actionEnter(startRoom=0){
  if(act.active)return
  save();closePanel();act.active=true;paused=true;keys.clear();quick.hidden=true;act.keys.clear();act.score=0;act.deaths=0;act.elapsed=0;act.combo=0;act.lastScore=startRoom===1?Number(state.archiveV13CheckpointScore)||0:0
- $('#actionScene').hidden=false;$('#actionFade').hidden=true;musicSync();effectsSync();effectsUnlock();actionResize();actionRoom(startRoom)
+ $('#actionScene').hidden=false;$('#actionFade').hidden=true;musicSync();effectsSync();effectsUnlock();actionResize();actionRoom(startRoom,'intro')
  act.mode='intro';actionMessage('Пепельный архив','Катана: прицелься и нажми ЛКМ / пробел. Следующий удар после восстановления. Shift — рывок. Тени убивают одним прямым попаданием; уходи с линии атаки. Красные точки на мини-карте — все живые тени этажа. Найди лестницу после зачистки. R — мгновенный повтор этажа. Геймпад: левый стик — движение, правый — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор, Menu / Options — пауза.','Войти')
  act.last=performance.now();let token=act.frameToken=(act.frameToken||0)+1;requestAnimationFrame(ms=>actionFrame(ms,token))
 }
@@ -42,16 +42,41 @@ function actionLeave(){
  padStopRumble();act.active=false;act.mode='';act.keys.clear();act.touch={x:0,y:0};$('#actionScene').hidden=true;$('#actionOverlay').hidden=true;$('#actionFade').hidden=true
  actionMusicSync();paused=false;quick.hidden=false;keys.clear();snap();musicSync(true);effectsSync();save()
 }
-function actionMusicSync(){
- if(!act.audio&&bundledActionMusic){const a=act.audio=new Audio(bundledActionMusic);a.loop=true;a.preload='metadata'}
+function actionMusicTrack(room){
+ const url=bundledActionMusic?.[room]
+ if(!url)return null
+ if(!act.audioTracks[room]){const a=act.audioTracks[room]=new Audio();a.loop=true;a.preload='auto';a.src=url}
+ return act.audioTracks[room]
+}
+function actionMusicVolume(){
  const a=act.audio;if(!a)return
- a.volume=musicVolume();a.muted=!!state.musicMuted
- if(act.active&&(act.mode==='play'||act.mode==='transition')&&!document.hidden&&!state.musicMuted&&musicVolume()>0){a.play().catch(()=>{})}
- else{a.pause();if(!act.active||act.mode==='dead'||act.mode==='victory')try{a.currentTime=0}catch{}}
+ // Fade the current floor into black, switch only at full blackout, then
+ // fade in the new floor. The two tracks never play at the same time.
+ let gain=1
+ if(act.mode==='transition')gain=act.room===0?clamp(1-act.transition/.28,0,1):clamp((act.transition-.46)/.34,0,1)
+ a.volume=musicVolume()*gain;a.muted=!!state.musicMuted
+}
+function actionMusicSync(){
+ if(act.active){
+  act.audio=actionMusicTrack(act.room)
+  // Prebuffer the next floor without starting the other track.
+  if(act.room===0)actionMusicTrack(1)
+ }
+ const a=act.audio,desired=!!(act.active&&a&&(act.mode==='play'||act.mode==='transition')&&!document.hidden&&!state.musicMuted&&musicVolume()>0)
+ for(const track of act.audioTracks){
+  if(!track)continue
+  if(track!==a||!desired){track.pause();if(!act.active||(track===a&&['dead','victory'].includes(act.mode)))try{track.currentTime=0}catch{}}
+ }
+ if(!a)return
+ actionMusicVolume()
+ if(desired&&a.paused)a.play().catch(()=>{})
 }
 function actionMessage(title,body,button){
  padStopRumble();$('#actionRumble').checked=state.padRumble!==false;
- $('#actionTitle').textContent=title;$('#actionText').textContent=body;$('#actionPrimary').textContent=button;$('#actionOverlay').hidden=false;act.keys.clear();act.touch={x:0,y:0};actionMusicSync()
+ const diagnostics=$('#actionRumbleDiagnostics');diagnostics.hidden=act.mode!=='pause'
+ $('#actionTitle').textContent=title;$('#actionText').textContent=body;$('#actionPrimary').textContent=button;$('#actionOverlay').hidden=false
+ if(!diagnostics.hidden){padRenderRumbleSettings(diagnostics,false);padRefreshRumbleDiagnostics(true)}
+ act.keys.clear();act.touch={x:0,y:0};actionMusicSync()
 }
 function actionPause(){
  if(!act.active)return
@@ -67,10 +92,10 @@ function actionKey(e){
  if(!e.repeat){if(e.code==='Escape')actionPause();if(e.code==='KeyR'&&(act.mode==='dead'||act.mode==='play')){if(act.mode==='play')act.deaths++;actionRoom(act.room)};if(e.code==='Space'){if(act.mode==='dead'||act.mode==='intro')$('#actionPrimary').click();else actionSlash()}if(e.code.startsWith('Shift'))actionDash();if(e.code==='KeyE'&&act.mode==='play')actionGate()}
  return true
 }
-function actionRoom(i){
+function actionRoom(i,mode='play'){
  padStopRumble();
  const room=actionRooms[i]
- act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.padAim=false;act.padAngle=0;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
+ act.room=i;act.mode=mode;[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.padAim=false;act.padAngle=0;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
  act.keys.clear();act.touch={x:0,y:0};act.particles=[];act.impacts=[];act.lastImpactSound=-Infinity;act.impactX=act.impactY=0;act.projectiles=[];act.transition=0
  act.solids=[...room.walls,...room.cover];act.enemies=room.enemies.map(([x,y,type],id)=>({id,x,y,homeX:x,homeY:y,type,hp:1,phase:'patrol',timer:0,facing:id%2?1:-1,angle:(id*2.39)%6.28,alert:false,path:[],pathTime:0,stagger:0,hit:false,patrolTime:0,patrolTarget:null,lastX:x,lastY:y,flash:0,walk:0}))
  actionBuildGrid();actionBuildScene();actionVisionInit();act.bgKey='';actionCamera(1,true);$('#actionOverlay').hidden=true;actionHUD();actionMusicSync()
@@ -223,7 +248,7 @@ function actionKillFromSweep(e,b,cx=e.x,cy=e.y){
  if(act.elapsed-act.lastImpactSound>=.045){
   const n=1+Math.floor(Math.random()*(act.impactVariant?2:3)),next=n>=act.impactVariant&&act.impactVariant?n+1:n
   act.impactVariant=next;act.lastImpactSound=act.elapsed
-  effectsPlay('archive-contact-'+next,.78,.96+Math.random()*.08)
+  effectsPlay('archive-contact-'+next,.96,.97+Math.random()*.06)
  }
  padImpactRumble()
  for(let j=0;j<4;j++)actionMove(e,dx/dist*7,dy/dist*7,actionEnemyStats[e.type]?.r||16)
@@ -281,10 +306,10 @@ function actionGate(){
  actionMessage('Архив очищен','Счёт: '+act.score+' · падений: '+act.deaths+' · время: '+Math.round(act.elapsed)+' сек. Рукописи снова в безопасности.','Вернуться к Навигатору')
 }
 function actionTransition(dt){
- act.transition+=dt
+ act.transition+=dt;actionMusicVolume()
  const fade=$('#actionFade')
  if(act.transition<.32){fade.style.opacity=String(Math.min(1,act.transition/.28));return}
- if(act.room===0){const carry=act.transition;actionRoom(1);act.mode='transition';act.transition=carry;fade.style.opacity='1';effectsPlay('wood-1',.38,.8)}
+ if(act.room===0){const carry=act.transition;actionRoom(1,'transition');act.transition=carry;actionMusicVolume();fade.style.opacity='1';effectsPlay('wood-1',.38,.8)}
  if(act.transition<.46){fade.style.opacity='1';return}
  fade.style.opacity=String(Math.max(0,1-(act.transition-.46)/.34))
  if(act.transition>=.80){act.mode='play';act.transition=0;fade.hidden=true;act.keys.clear();actionMusicSync()}

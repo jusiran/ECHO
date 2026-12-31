@@ -32,7 +32,7 @@ const setup=async mode=>{await p.evaluate(mode=>{
 const strike=async()=>{await p.evaluate(()=>{mockPad.buttons[7].pressed=true;mockPad.buttons[7].value=1});await p.waitForTimeout(70);await p.evaluate(()=>{mockPad.buttons[7].pressed=false;mockPad.buttons[7].value=0})}
 const result=()=>p.evaluate(()=>({hp:act.enemies[0].hp,hits:act.sweepHits,contacts:sfxLog.filter(e=>e.name.startsWith('archive-contact-')),whiffs:sfxLog.filter(e=>e.name==='archive-slash'),pulses:rumbleLog.filter(e=>e.duration>0),impact:act.impacts.length,stop:act.hitStop}))
 await setup('hit');await strike();await p.waitForFunction(()=>act.sweepHits===1)
-let r=await result();assert.equal(r.hp,0);assert.equal(r.contacts.length,1);assert.ok(r.contacts[0].played&&r.whiffs[0].played);assert.equal(r.pulses.length,1);assert.equal(r.pulses[0].duration,65);assert.ok(r.impact>0)
+let r=await result();assert.equal(r.hp,0);assert.equal(r.contacts.length,1);assert.ok(r.contacts[0].played&&r.whiffs[0].played);assert.equal(r.pulses.length,1);assert.equal(r.pulses[0].duration,125);assert.ok(r.impact>0)
 await p.screenshot({path:'/tmp/v19-contact.png'})
 await p.waitForFunction(()=>act.wind===0&&act.slash===0);console.log('PASS real trigger hit with decoded contact sound, localized impact, one haptic pulse',r)
 await setup('whiff');await strike();await p.waitForFunction(()=>act.misses>0);r=await result();assert.equal(r.hp,1);assert.equal(r.contacts.length,0);assert.equal(r.pulses.length,0);assert.equal(r.whiffs.length,1)

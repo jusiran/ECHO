@@ -69,6 +69,16 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 
 @media (max-width:639px){#actionRadar{top:128px;right:9px}}
 
+#actionOverlay .action-card{max-height:calc(100vh - 44px);overflow-y:auto}
+#actionRumbleDiagnostics{margin-top:10px;font-size:13px}
+#actionRumbleDiagnostics .music-settings{padding:9px 10px;margin:6px 0}
+
+[data-pad-rumble-diagnostic]{display:grid;gap:7px;min-width:0;margin-top:8px}
+[data-pad-rumble-diagnostic] label{display:grid;gap:4px;min-width:0}
+[data-pad-rumble-diagnostic] select{width:100%;min-width:0;text-overflow:ellipsis}
+[data-pad-rumble-diagnostic] p{margin:0;overflow-wrap:anywhere;letter-spacing:0;font-size:13px;line-height:1.35}
+[data-pad-rumble-diagnostic] small{letter-spacing:0;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+
 /* Controller-only focus is explicit and visible, without changing pointer styles. */
 .pad-focus{outline:2px solid #ffd58a!important;outline-offset:3px!important;box-shadow:0 0 0 3px #3a241c,0 0 16px #f4bc6d80!important}
 #padUIToast{position:fixed;z-index:101;bottom:5vh;left:50%;transform:translateX(-50%);width:max-content;max-width:min(650px,92vw);padding:11px 18px;background:#241421fa;color:#ffe1b3;border:1px solid #cb986a;box-shadow:0 8px 26px #0e0716b0;font-size:15px;line-height:1.35;text-align:center;pointer-events:none}
@@ -114,7 +124,7 @@ body.pad-mode #actionHelp{display:none}
 <script>
 'use strict'
 const webVoiceWorkerSource="/* ECHO browser-local neural speech. Runs inside dedicated workers.\n * Only model/runtime files are fetched. Neither PCM nor definitions enter fetch.\n */\nconst WHISPER_MODELS={tiny:['onnx-community/whisper-tiny','ff4177021cc41f7db950912b73ea4fdf7d01d8e7'],small:['onnx-community/whisper-small','36050c46d777d46dc4b5f43f6d90574fc38f8732'],base:['onnx-community/whisper-base','27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c']}\nlet modelSize='base',preferredDevice='wasm'\nconst TRANSFORMERS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js'\nconst PIPER_BASE='https://huggingface.co/diffusionstudio/piper-voices/resolve/840e38a7e26d813bd6221b78cfbaefa3585b3f71/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx'\nconst PHONEMIZER='https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-o91UDS6e.js'\nconst PHONEMIZER_WASM='https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/'\nconst ORT_ROOT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'\nlet whisper=null,piper=null,current=0\nconst progress=(message,phase)=>postMessage({id:current,progress:message,phase})\nconst mb=n=>(n/1048576).toFixed(1)+' МБ'\nfunction modelProgress(x){\n  if(x.status==='progress')progress('Whisper · '+String(x.file||'модель').split('/').pop()+' · '+mb(x.loaded)+(x.total>x.loaded?' / '+mb(x.total):''))\n  else if(x.status==='initiate')progress('Whisper · загружаю '+String(x.file||'модель').split('/').pop())\n}\nasync function loadWhisper(){\n  if(whisper)return whisper\n  const [WHISPER,WHISPER_REV]=WHISPER_MODELS[modelSize]\n  progress('Whisper · загружаю библиотеку')\n  const {pipeline,env}=await import(TRANSFORMERS)\n  env.allowLocalModels=false\n  env.useBrowserCache=true\n  // Pages has no COOP/COEP headers. One WASM thread avoids need for SharedArrayBuffer.\n  env.backends.onnx.wasm.numThreads=1\n  // Only test the GPU path if a usable GPU advertises fp16; WASM is portable.\n  let gpu=false\n  try{const a=preferredDevice==='webgpu'?await navigator.gpu?.requestAdapter():null;gpu=!!a&&!a.isFallbackAdapter&&a.features.has('shader-f16')}catch{}\n  const opts={revision:WHISPER_REV,progress_callback:modelProgress}\n  if(gpu){\n    try{\n      progress('Whisper · инициализирую WebGPU')\n      whisper=await pipeline('automatic-speech-recognition',WHISPER,{...opts,device:'webgpu',dtype:'q8'})\n      whisper.echoDevice='WebGPU'\n      return whisper\n    }catch{progress('WebGPU недоступен · переключаюсь на WASM')}\n  }\n  whisper=await pipeline('automatic-speech-recognition',WHISPER,{...opts,device:'wasm',dtype:'q8'})\n  whisper.echoDevice='WASM'\n  return whisper\n}\nasync function modelFile(url,label){\n  let cache=null\n  try{cache=await caches.open('echo-neural-piper-v1');const hit=await cache.match(url);if(hit)return await hit.arrayBuffer()}catch{}\n  const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'})\n  if(!r.ok||r.type==='opaque')throw Error('Не удалось загрузить '+label+' (HTTP '+r.status+')')\n  const total=Number(r.headers.get('content-length'))||0\n  if(!r.body)return await r.arrayBuffer()\n  const chunks=[];let loaded=0;const reader=r.body.getReader()\n  while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);loaded+=value.length\n    progress(label+' · '+mb(loaded)+(total?' / '+mb(total)+' ('+Math.round(100*loaded/total)+'%)':''))}\n  const blob=new Blob(chunks,{type:r.headers.get('content-type')||'application/octet-stream'})\n  // Cache only model artifacts, not player audio or text.\n  if(cache){try{await cache.put(url,new Response(blob))}catch{}}\n  return await blob.arrayBuffer()\n}\nasync function loadPiper(){\n  if(piper)return piper\n  progress('Piper · загружаю библиотеку')\n  const [{createPiperPhonemize},ortModule,configRaw,model]=await Promise.all([\n    import(PHONEMIZER),import(ORT_ROOT+'ort.wasm.min.mjs'),\n    modelFile(PIPER_BASE+'.json','Piper · настройки'),modelFile(PIPER_BASE,'Piper · русский голос')\n  ])\n  const config=JSON.parse(new TextDecoder().decode(configRaw)),ort=ortModule.default||ortModule\n  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=ORT_ROOT\n  progress('Piper · запускаю модель')\n  const runtime=await ort.InferenceSession.create(model,{executionProviders:['wasm']})\n  piper={createPiperPhonemize,config,ort,runtime};return piper\n}\nfunction wav(pcm,rate){\n  const buf=new ArrayBuffer(44+pcm.length*2),v=new DataView(buf)\n  function s(at,x){for(let i=0;i<x.length;i++)v.setUint8(at+i,x.charCodeAt(i))}\n  s(0,'RIFF');v.setUint32(4,buf.byteLength-8,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true)\n  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true)\n  v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,pcm.length*2,true)\n  for(let i=0;i<pcm.length;i++)v.setInt16(44+2*i,Math.round(Math.max(-1,Math.min(1,pcm[i]))*32767),true)\n  return buf\n}\nasync function phonemes(p,text){\n  let ids=[],errors=[]\n  const module=await p.createPiperPhonemize({\n    print:data=>{try{const x=JSON.parse(data);if(Array.isArray(x.phoneme_ids))ids.push(...x.phoneme_ids)}catch{}},\n    printErr:message=>errors.push(String(message)),locateFile:url=>PHONEMIZER_WASM+url\n  })\n  module.callMain(['-l',p.config.espeak.voice,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data'])\n  if(!ids.length)throw Error('Piper не смог разобрать текст'+(errors.length?': '+errors[0]:''))\n  return ids\n}\nfunction chunks(text){\n  const words=text.trim().split(/\\s+/),out=[];let part=''\n  for(const word of words){\n    if(part&&part.length+word.length>280){out.push(part);part=''}\n    part+=(part?' ':'')+word\n  }\n  if(part)out.push(part);return out\n}\nasync function speak(text,rate){\n  const p=await loadPiper(),{config,ort,runtime}=p,pcm=[]\n  const pieces=chunks(text)\n  for(let i=0;i<pieces.length;i++){\n    progress('Piper · озвучиваю '+(i+1)+' / '+pieces.length)\n    const ids=await phonemes(p,pieces[i])\n    const feeds={input:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),input_lengths:new ort.Tensor('int64',BigInt64Array.of(BigInt(ids.length)),[1]),\n      scales:new ort.Tensor('float32',Float32Array.of(config.inference.noise_scale,config.inference.length_scale/rate,config.inference.noise_w),[3])}\n    if(runtime.inputNames.includes('sid'))feeds.sid=new ort.Tensor('int64',BigInt64Array.of(0n),[1])\n    const result=await runtime.run(feeds),data=result.output?.data||result[runtime.outputNames[0]].data\n    pcm.push(data,new Float32Array(Math.round(config.audio.sample_rate*.12)))\n  }\n  let out=new Float32Array(pcm.reduce((s,x)=>s+x.length,0)),at=0\n  for(const x of pcm){out.set(x,at);at+=x.length}\n  if(!out.length)throw Error('Piper вернул пустое аудио.')\n  return wav(out,config.audio.sample_rate)\n}\nasync function transcribe(audio){\n  let asr=await loadWhisper()\n  const [WHISPER,WHISPER_REV]=WHISPER_MODELS[modelSize]\n  const opts={language:'russian',task:'transcribe',chunk_length_s:25,stride_length_s:4,return_timestamps:false,num_beams:modelSize==='small'?2:1,do_sample:false}\n  progress('Whisper · распознаю запись','inference')\n  let result\n  try{result=await asr(audio,opts)}catch(e){\n    if(asr.echoDevice!=='WebGPU')throw e\n    // A compatible adapter can still fail an ONNX kernel at inference.\n    // The main thread owns the hard deadline and can terminate a stuck worker,\n    // then retry the original recording on the CPU without uploading it.\n    throw Error('WebGPU не справился: '+String(e?.message||e))\n  }\n  if(typeof result?.text!=='string')throw Error('Whisper не вернул текст')\n  return result.text.trim()\n}\nself.onmessage=async({data})=>{\n  current=data.id\n  try{\n    if(data.op==='loadWhisper'||data.op==='transcribe'){const wanted=['tiny','base','small'].includes(data.model)?data.model:'base',device=data.device==='webgpu'?'webgpu':'wasm';if((wanted!==modelSize||device!==preferredDevice)&&whisper){await whisper.dispose?.();whisper=null}modelSize=wanted;preferredDevice=device}\n    if(data.op==='loadWhisper'){const a=await loadWhisper();postMessage({id:current,result:a.echoDevice});return}\n    if(data.op==='loadPiper'){await loadPiper();postMessage({id:current,result:'WASM'});return}\n    if(data.op==='transcribe'){const text=await transcribe(new Float32Array(data.audio));postMessage({id:current,result:text});return}\n    if(data.op==='speak'){const audio=await speak(data.text,Math.max(.6,Math.min(1.5,Number(data.rate)||1)));postMessage({id:current,result:audio},[audio]);return}\n    throw Error('Неизвестная команда')\n  }catch(e){postMessage({id:current,error:String(e?.message||e).slice(0,350)})}\n}\n"
-const sources={"action_altar":"echo/art/action_altar.webp","action_books":"echo/art/action_books.webp","action_broken_shelf":"echo/art/action_broken_shelf.webp","action_brute":"echo/art/action_brute.webp","action_chair":"echo/art/action_chair.webp","action_coffin":"echo/art/action_coffin.webp","action_crate":"echo/art/action_crate.webp","action_desk":"echo/art/action_desk.webp","action_hero":"echo/art/action_hero.webp","action_hero_down":"echo/art/action_hero_down.webp","action_hero_up":"echo/art/action_hero_up.webp","action_hound":"echo/art/action_hound.webp","action_lantern":"echo/art/action_lantern.webp","action_ranged":"echo/art/action_ranged.webp","action_rubble":"echo/art/action_rubble.webp","action_shade":"echo/art/action_shade.webp","action_shelf":"echo/art/action_shelf.webp","action_statue":"echo/art/action_statue.webp","action_wrecked_chair":"echo/art/action_wrecked_chair.webp","archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, bundledEffects={"archive-contact-1":"echo/audio/sfx/archive-contact-1.ogg","archive-contact-2":"echo/audio/sfx/archive-contact-2.ogg","archive-contact-3":"echo/audio/sfx/archive-contact-3.ogg","archive-dash":"echo/audio/sfx/archive-dash.ogg","archive-hit":"echo/audio/sfx/archive-hit.ogg","archive-slash":"echo/audio/sfx/archive-slash.ogg","campfire":"echo/audio/sfx/campfire.ogg","click":"echo/audio/sfx/click.ogg","menu-close":"echo/audio/sfx/menu-close.ogg","menu-open":"echo/audio/sfx/menu-open.ogg","page-turn":"echo/audio/sfx/page-turn.ogg","stone-1":"echo/audio/sfx/stone-1.ogg","stone-2":"echo/audio/sfx/stone-2.ogg","stone-3":"echo/audio/sfx/stone-3.ogg","stone-4":"echo/audio/sfx/stone-4.ogg","stone-5":"echo/audio/sfx/stone-5.ogg","stone-6":"echo/audio/sfx/stone-6.ogg","wood-1":"echo/audio/sfx/wood-1.ogg","wood-2":"echo/audio/sfx/wood-2.ogg","wood-3":"echo/audio/sfx/wood-3.ogg","wood-4":"echo/audio/sfx/wood-4.ogg"}, bundledActionMusic="echo/audio/black-relay.mp3", art={}, $=s=>document.querySelector(s)
+const sources={"action_altar":"echo/art/action_altar.webp","action_books":"echo/art/action_books.webp","action_broken_shelf":"echo/art/action_broken_shelf.webp","action_brute":"echo/art/action_brute.webp","action_chair":"echo/art/action_chair.webp","action_coffin":"echo/art/action_coffin.webp","action_crate":"echo/art/action_crate.webp","action_desk":"echo/art/action_desk.webp","action_hero":"echo/art/action_hero.webp","action_hero_down":"echo/art/action_hero_down.webp","action_hero_up":"echo/art/action_hero_up.webp","action_hound":"echo/art/action_hound.webp","action_lantern":"echo/art/action_lantern.webp","action_ranged":"echo/art/action_ranged.webp","action_rubble":"echo/art/action_rubble.webp","action_shade":"echo/art/action_shade.webp","action_shelf":"echo/art/action_shelf.webp","action_statue":"echo/art/action_statue.webp","action_wrecked_chair":"echo/art/action_wrecked_chair.webp","archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, bundledEffects={"archive-contact-1":"echo/audio/sfx/archive-contact-1.ogg","archive-contact-2":"echo/audio/sfx/archive-contact-2.ogg","archive-contact-3":"echo/audio/sfx/archive-contact-3.ogg","archive-dash":"echo/audio/sfx/archive-dash.ogg","archive-hit":"echo/audio/sfx/archive-hit.ogg","archive-slash":"echo/audio/sfx/archive-slash.ogg","campfire":"echo/audio/sfx/campfire.ogg","click":"echo/audio/sfx/click.ogg","menu-close":"echo/audio/sfx/menu-close.ogg","menu-open":"echo/audio/sfx/menu-open.ogg","page-turn":"echo/audio/sfx/page-turn.ogg","stone-1":"echo/audio/sfx/stone-1.ogg","stone-2":"echo/audio/sfx/stone-2.ogg","stone-3":"echo/audio/sfx/stone-3.ogg","stone-4":"echo/audio/sfx/stone-4.ogg","stone-5":"echo/audio/sfx/stone-5.ogg","stone-6":"echo/audio/sfx/stone-6.ogg","wood-1":"echo/audio/sfx/wood-1.ogg","wood-2":"echo/audio/sfx/wood-2.ogg","wood-3":"echo/audio/sfx/wood-3.ogg","wood-4":"echo/audio/sfx/wood-4.ogg"}, bundledActionMusic=["echo/audio/black-relay.mp3","echo/audio/second-floor.mp3"], art={}, $=s=>document.querySelector(s)
 async function start(){
  await Promise.all(Object.entries(sources).map(async([key,url])=>{let img=art[key]=new Image;img.src=url;await img.decode()}))
  init();boot();requestAnimationFrame(frame)
@@ -994,15 +1004,15 @@ function actionBuildScene(){
 }
 
 /* ECHO — Пепельный архив. Original top-down action scene. */
-const act={active:false,hp:1,blood:[],facing:1,lastVX:0,lastVY:0,grazeFlash:0,grazeCount:0,slow:0,transition:0,visionWalls:[],wind:0,attackPhase:"ready",attackCount:0,misses:0,projectiles:[],cameraX:0,cameraY:0,screenAim:null,redFlash:0,hitStop:0,noise:null,exitReady:false,room:0,mode:'',x:115,y:400,angle:0,aim:null,keys:new Set(),playerR:16,slash:0,slashAngle:0,cool:0,dash:0,dashCool:0,inv:0,particles:[],impacts:[],lastImpactSound:-Infinity,impactVariant:0,impactX:0,impactY:0,enemies:[],solids:[],score:0,combo:0,comboTime:0,elapsed:0,deaths:0,shake:0,last:0,cam:{x:0,y:0,s:1},touch:{x:0,y:0},audio:null,paint:null,step:0}
+const act={active:false,hp:1,blood:[],facing:1,lastVX:0,lastVY:0,grazeFlash:0,grazeCount:0,slow:0,transition:0,visionWalls:[],wind:0,attackPhase:"ready",attackCount:0,misses:0,projectiles:[],cameraX:0,cameraY:0,screenAim:null,redFlash:0,hitStop:0,noise:null,exitReady:false,room:0,mode:'',x:115,y:400,angle:0,aim:null,keys:new Set(),playerR:16,slash:0,slashAngle:0,cool:0,dash:0,dashCool:0,inv:0,particles:[],impacts:[],lastImpactSound:-Infinity,impactVariant:0,impactX:0,impactY:0,enemies:[],solids:[],score:0,combo:0,comboTime:0,elapsed:0,deaths:0,shake:0,last:0,cam:{x:0,y:0,s:1},touch:{x:0,y:0},audio:null,audioTracks:[],paint:null,step:0}
 const A_CELL=20, ACTION_CD=.60, ACTION_WIND=.085, ACTION_SWING=.16, ACTION_REACH=90, ACTION_SWEEP_HALF=1.48, ACTION_BLADE_LENGTH=60, ACTION_BLADE_PAD=8, ACTION_DASH_CD=1.35
 function actionBoot(){
  const root=document.createElement('section');root.id='actionScene';root.hidden=true
- root.innerHTML='<canvas id="actionBackground" aria-hidden="true"></canvas><canvas id="actionCanvas" aria-label="Пепельный архив"></canvas><canvas id="actionRadar" aria-label="Мини-карта этажа: красные точки — противники, светлая — игрок"></canvas><div id="actionHud"><div><span class="act-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ</span><strong id="actionRoom"></strong><small id="actionObjective"></small></div><div class="act-right"><strong id="actionScore"></strong><small id="actionCombo"></small><span id="actionHealth"></span></div></div><div id="actionMeters"><div><span id="bladeLabel">КАТАНА</span><i><b id="bladeMeter"></b></i></div><div><span id="dashLabel">РЫВОК</span><i><b id="dashMeter"></b></i></div></div><div id="actionHelp">WASD · курсор · ЛКМ / пробел — катана · Shift — рывок · Esc — пауза</div><div id="actionTouch"><div id="actionJoystick"><i></i></div><button id="actionDash">Рывок</button><button id="actionStrike">Удар</button><button id="actionPause">Ⅱ</button></div><div id="actionFade" hidden></div><div id="actionOverlay" hidden><div class="action-card"><span class="act-eyebrow">E C H O  /  ПЕПЕЛЬНЫЙ АРХИВ</span><h1 id="actionTitle"></h1><p id="actionText"></p><div class="row"><button id="actionPrimary" class="prime"></button><button id="actionLeave">В хаб</button></div><label class="action-motion"><input type="checkbox" id="actionLowMotion"> Меньше тряски камеры</label><label class="action-motion"><input type="checkbox" id="actionLessBlood"> Убрать следы крови</label><label class="action-motion"><input type="checkbox" id="actionRumble"> Вибрация геймпада при попадании</label></div></div>'
+ root.innerHTML='<canvas id="actionBackground" aria-hidden="true"></canvas><canvas id="actionCanvas" aria-label="Пепельный архив"></canvas><canvas id="actionRadar" aria-label="Мини-карта этажа: красные точки — противники, светлая — игрок"></canvas><div id="actionHud"><div><span class="act-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ</span><strong id="actionRoom"></strong><small id="actionObjective"></small></div><div class="act-right"><strong id="actionScore"></strong><small id="actionCombo"></small><span id="actionHealth"></span></div></div><div id="actionMeters"><div><span id="bladeLabel">КАТАНА</span><i><b id="bladeMeter"></b></i></div><div><span id="dashLabel">РЫВОК</span><i><b id="dashMeter"></b></i></div></div><div id="actionHelp">WASD · курсор · ЛКМ / пробел — катана · Shift — рывок · Esc — пауза</div><div id="actionTouch"><div id="actionJoystick"><i></i></div><button id="actionDash">Рывок</button><button id="actionStrike">Удар</button><button id="actionPause">Ⅱ</button></div><div id="actionFade" hidden></div><div id="actionOverlay" hidden><div class="action-card"><span class="act-eyebrow">E C H O  /  ПЕПЕЛЬНЫЙ АРХИВ</span><h1 id="actionTitle"></h1><p id="actionText"></p><div class="row"><button id="actionPrimary" class="prime"></button><button id="actionLeave">В хаб</button></div><label class="action-motion"><input type="checkbox" id="actionLowMotion"> Меньше тряски камеры</label><label class="action-motion"><input type="checkbox" id="actionLessBlood"> Убрать следы крови</label><label class="action-motion"><input type="checkbox" id="actionRumble"> Вибрация геймпада при попадании</label><div id="actionRumbleDiagnostics" hidden></div></div></div>'
  document.body.append(root)
  const cv=$('#actionCanvas')
  cv.addEventListener('pointermove',e=>{if(act.active&&e.pointerType!=='touch'){padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}})
- cv.addEventListener('pointerdown',e=>{if(!act.active||act.mode!=='play'||e.button!==0)return;padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x);actionSlash();e.preventDefault()})
+ cv.addEventListener('pointerdown',e=>{if(!act.active||act.mode!=='play'||e.button!==0)return;actionMusicSync();effectsUnlock();padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x);actionSlash();e.preventDefault()})
  $('#actionPrimary').onclick=()=>{if(act.mode==='dead')actionRoom(act.room);else if(act.mode==='pause'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}else if(act.mode==='victory')actionLeave();else if(act.mode==='intro'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}}
  $('#actionLeave').onclick=actionLeave
  const motion=$('#actionLowMotion');motion.checked=state.archiveLowMotion??matchMedia('(prefers-reduced-motion: reduce)').matches;motion.onchange=()=>{state.archiveLowMotion=motion.checked;save()}
@@ -1028,7 +1038,7 @@ function actionMap(){
 function actionEnter(startRoom=0){
  if(act.active)return
  save();closePanel();act.active=true;paused=true;keys.clear();quick.hidden=true;act.keys.clear();act.score=0;act.deaths=0;act.elapsed=0;act.combo=0;act.lastScore=startRoom===1?Number(state.archiveV13CheckpointScore)||0:0
- $('#actionScene').hidden=false;$('#actionFade').hidden=true;musicSync();effectsSync();effectsUnlock();actionResize();actionRoom(startRoom)
+ $('#actionScene').hidden=false;$('#actionFade').hidden=true;musicSync();effectsSync();effectsUnlock();actionResize();actionRoom(startRoom,'intro')
  act.mode='intro';actionMessage('Пепельный архив','Катана: прицелься и нажми ЛКМ / пробел. Следующий удар после восстановления. Shift — рывок. Тени убивают одним прямым попаданием; уходи с линии атаки. Красные точки на мини-карте — все живые тени этажа. Найди лестницу после зачистки. R — мгновенный повтор этажа. Геймпад: левый стик — движение, правый — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор, Menu / Options — пауза.','Войти')
  act.last=performance.now();let token=act.frameToken=(act.frameToken||0)+1;requestAnimationFrame(ms=>actionFrame(ms,token))
 }
@@ -1037,16 +1047,41 @@ function actionLeave(){
  padStopRumble();act.active=false;act.mode='';act.keys.clear();act.touch={x:0,y:0};$('#actionScene').hidden=true;$('#actionOverlay').hidden=true;$('#actionFade').hidden=true
  actionMusicSync();paused=false;quick.hidden=false;keys.clear();snap();musicSync(true);effectsSync();save()
 }
-function actionMusicSync(){
- if(!act.audio&&bundledActionMusic){const a=act.audio=new Audio(bundledActionMusic);a.loop=true;a.preload='metadata'}
+function actionMusicTrack(room){
+ const url=bundledActionMusic?.[room]
+ if(!url)return null
+ if(!act.audioTracks[room]){const a=act.audioTracks[room]=new Audio();a.loop=true;a.preload='auto';a.src=url}
+ return act.audioTracks[room]
+}
+function actionMusicVolume(){
  const a=act.audio;if(!a)return
- a.volume=musicVolume();a.muted=!!state.musicMuted
- if(act.active&&(act.mode==='play'||act.mode==='transition')&&!document.hidden&&!state.musicMuted&&musicVolume()>0){a.play().catch(()=>{})}
- else{a.pause();if(!act.active||act.mode==='dead'||act.mode==='victory')try{a.currentTime=0}catch{}}
+ // Fade the current floor into black, switch only at full blackout, then
+ // fade in the new floor. The two tracks never play at the same time.
+ let gain=1
+ if(act.mode==='transition')gain=act.room===0?clamp(1-act.transition/.28,0,1):clamp((act.transition-.46)/.34,0,1)
+ a.volume=musicVolume()*gain;a.muted=!!state.musicMuted
+}
+function actionMusicSync(){
+ if(act.active){
+  act.audio=actionMusicTrack(act.room)
+  // Prebuffer the next floor without starting the other track.
+  if(act.room===0)actionMusicTrack(1)
+ }
+ const a=act.audio,desired=!!(act.active&&a&&(act.mode==='play'||act.mode==='transition')&&!document.hidden&&!state.musicMuted&&musicVolume()>0)
+ for(const track of act.audioTracks){
+  if(!track)continue
+  if(track!==a||!desired){track.pause();if(!act.active||(track===a&&['dead','victory'].includes(act.mode)))try{track.currentTime=0}catch{}}
+ }
+ if(!a)return
+ actionMusicVolume()
+ if(desired&&a.paused)a.play().catch(()=>{})
 }
 function actionMessage(title,body,button){
  padStopRumble();$('#actionRumble').checked=state.padRumble!==false;
- $('#actionTitle').textContent=title;$('#actionText').textContent=body;$('#actionPrimary').textContent=button;$('#actionOverlay').hidden=false;act.keys.clear();act.touch={x:0,y:0};actionMusicSync()
+ const diagnostics=$('#actionRumbleDiagnostics');diagnostics.hidden=act.mode!=='pause'
+ $('#actionTitle').textContent=title;$('#actionText').textContent=body;$('#actionPrimary').textContent=button;$('#actionOverlay').hidden=false
+ if(!diagnostics.hidden){padRenderRumbleSettings(diagnostics,false);padRefreshRumbleDiagnostics(true)}
+ act.keys.clear();act.touch={x:0,y:0};actionMusicSync()
 }
 function actionPause(){
  if(!act.active)return
@@ -1062,10 +1097,10 @@ function actionKey(e){
  if(!e.repeat){if(e.code==='Escape')actionPause();if(e.code==='KeyR'&&(act.mode==='dead'||act.mode==='play')){if(act.mode==='play')act.deaths++;actionRoom(act.room)};if(e.code==='Space'){if(act.mode==='dead'||act.mode==='intro')$('#actionPrimary').click();else actionSlash()}if(e.code.startsWith('Shift'))actionDash();if(e.code==='KeyE'&&act.mode==='play')actionGate()}
  return true
 }
-function actionRoom(i){
+function actionRoom(i,mode='play'){
  padStopRumble();
  const room=actionRooms[i]
- act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.padAim=false;act.padAngle=0;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
+ act.room=i;act.mode=mode;[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.padAim=false;act.padAngle=0;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
  act.keys.clear();act.touch={x:0,y:0};act.particles=[];act.impacts=[];act.lastImpactSound=-Infinity;act.impactX=act.impactY=0;act.projectiles=[];act.transition=0
  act.solids=[...room.walls,...room.cover];act.enemies=room.enemies.map(([x,y,type],id)=>({id,x,y,homeX:x,homeY:y,type,hp:1,phase:'patrol',timer:0,facing:id%2?1:-1,angle:(id*2.39)%6.28,alert:false,path:[],pathTime:0,stagger:0,hit:false,patrolTime:0,patrolTarget:null,lastX:x,lastY:y,flash:0,walk:0}))
  actionBuildGrid();actionBuildScene();actionVisionInit();act.bgKey='';actionCamera(1,true);$('#actionOverlay').hidden=true;actionHUD();actionMusicSync()
@@ -1218,7 +1253,7 @@ function actionKillFromSweep(e,b,cx=e.x,cy=e.y){
  if(act.elapsed-act.lastImpactSound>=.045){
   const n=1+Math.floor(Math.random()*(act.impactVariant?2:3)),next=n>=act.impactVariant&&act.impactVariant?n+1:n
   act.impactVariant=next;act.lastImpactSound=act.elapsed
-  effectsPlay('archive-contact-'+next,.78,.96+Math.random()*.08)
+  effectsPlay('archive-contact-'+next,.96,.97+Math.random()*.06)
  }
  padImpactRumble()
  for(let j=0;j<4;j++)actionMove(e,dx/dist*7,dy/dist*7,actionEnemyStats[e.type]?.r||16)
@@ -1276,10 +1311,10 @@ function actionGate(){
  actionMessage('Архив очищен','Счёт: '+act.score+' · падений: '+act.deaths+' · время: '+Math.round(act.elapsed)+' сек. Рукописи снова в безопасности.','Вернуться к Навигатору')
 }
 function actionTransition(dt){
- act.transition+=dt
+ act.transition+=dt;actionMusicVolume()
  const fade=$('#actionFade')
  if(act.transition<.32){fade.style.opacity=String(Math.min(1,act.transition/.28));return}
- if(act.room===0){const carry=act.transition;actionRoom(1);act.mode='transition';act.transition=carry;fade.style.opacity='1';effectsPlay('wood-1',.38,.8)}
+ if(act.room===0){const carry=act.transition;actionRoom(1,'transition');act.transition=carry;actionMusicVolume();fade.style.opacity='1';effectsPlay('wood-1',.38,.8)}
  if(act.transition<.46){fade.style.opacity='1';return}
  fade.style.opacity=String(Math.max(0,1-(act.transition-.46)/.34))
  if(act.transition>=.80){act.mode='play';act.transition=0;fade.hidden=true;act.keys.clear();actionMusicSync()}
@@ -3130,48 +3165,199 @@ function padUIKeyPress(key){
 /* Standard browser Gamepad API, single player. No device-specific drivers or
    synthetic keyboard events; existing gameplay methods are invoked directly. */
 const padState={index:null,id:'',mapping:'',family:'xbox',connected:false,active:false,armed:false,context:'',contextToken:null,prev:[],axes:[0,0,0,0],move:{x:0,y:0},nav:'',repeatAt:0,lastPoll:0,notice:'',noticeUntil:0,available:false,unsupported:false,blocked:false,consent:null}
-// A short, discrete tactile confirmation for real combat impacts. This is
-// independent of keyboard/mouse input, voices, music and sound settings.
-const padRumble={actuator:null,lastAt:-Infinity,token:0,duration:65,cooldown:110}
-function padRumbleSafe(effect){
- try{Promise.resolve(effect()).catch(()=>{})}catch{}
+// A tactile confirmation for real combat impacts. Browser and OS support
+// varies even between controllers with physically identical motors.
+// See MDN GamepadHapticActuator.playEffect(), pulse(), and W3C Gamepad API.
+const padRumble={actuator:null,method:null,lastAt:-Infinity,token:0,duration:125,cooldown:175,kind:'',settled:false,until:0,padIndex:null,padId:'',result:'',resultKey:'',diagAt:-Infinity}
+function padRumbleSafe(effect){try{Promise.resolve(effect()).catch(()=>{})}catch{}}
+function padRumblePads(){
+ try{return Array.from(navigator.getGamepads()||[]).filter(p=>p&&p.connected!==false)}catch{return []}
+}
+function padRumbleController(test=false){
+ const list=padRumblePads(),current=list.find(p=>p.index===padState.index&&(p.id||'')===padState.id)
+ const choice=state.padRumbleDevice
+ if(choice&&typeof choice.id==='string'){
+  const exact=list.find(p=>p.index===choice.index&&(p.id||'')===choice.id)
+  if(exact)return exact
+  // USB/Bluetooth reconnect may shift the slot. Keep an explicit device
+  // only if its ID uniquely identifies a currently visible controller.
+  const same=list.filter(p=>(p.id||'')===choice.id)
+  return same.length===1?same[0]:null
+ }
+ // No automatic rumbling of another logical/physical controller. The
+ // source pad can be inactive in the settings test, unlike during play.
+ if(test)return current||(list.length===1?list[0]:null)
+ return current?.mapping==='standard'?current:null
+}
+function padRumbleMethods(g){
+ const out=[]
+ if(!g)return out
+ // Known effects take precedence. Older Chromium exposes playEffect without
+ // the effects list; optimistically try dual-rumble there.
+ let a,legacy=[]
+ try{a=g.vibrationActuator;legacy=Array.from(g.hapticActuators||[]).filter(Boolean)}catch{}
+ const actuators=[...new Set([a,...legacy].filter(Boolean))]
+ for(const actuator of actuators){
+  let effects=[]
+  try{effects=Array.from(actuator.effects||[])}catch{}
+  if(typeof actuator.playEffect==='function'&&(!effects.length||effects.includes('dual-rumble')))out.push({actuator,type:'dual-rumble',label:'playEffect: dual-rumble'})
+ }
+ for(const actuator of actuators){
+  let effects=[]
+  try{effects=Array.from(actuator.effects||[])}catch{}
+  if(typeof actuator.playEffect==='function'&&effects.includes('trigger-rumble'))out.push({actuator,type:'trigger-rumble',label:'playEffect: trigger-rumble'})
+ }
+ for(const actuator of actuators)if(typeof actuator.pulse==='function')out.push({actuator,type:'pulse',label:'pulse: legacy hapticActuator'})
+ return out
+}
+function padRumbleKey(g){return g?String(g.index)+'|'+String(g.id||''):''}
+function padRumbleResult(message,g){
+ padRumble.result=String(message);padRumble.resultKey=padRumbleKey(g);padRefreshRumbleDiagnostics(true)
+}
+function padRumbleReset(a,method,token){
+ if(!a)return
+ const zero=()=>{
+  // Never send a delayed zero command over a newly started pulse.
+  if(token!==padRumble.token)return
+  if(method==='pulse'&&typeof a.pulse==='function'){padRumbleSafe(()=>a.pulse(0,0));return}
+  if(typeof a.playEffect==='function'){
+   const params={startDelay:0,duration:0,weakMagnitude:0,strongMagnitude:0}
+   if(method==='trigger-rumble'){params.leftTrigger=0;params.rightTrigger=0}
+   padRumbleSafe(()=>a.playEffect(method||'dual-rumble',params))
+  }
+ }
+ if(typeof a.reset==='function'){try{Promise.resolve(a.reset()).then(result=>{if(result===false)zero()},zero)}catch{zero()}return}
+ zero()
+}
+function padRumbleExpire(){
+ if(padRumble.kind&&padRumble.settled&&performance.now()>=padRumble.until){
+  padRumble.actuator=null;padRumble.method=null;padRumble.kind='';padRumble.padIndex=null;padRumble.padId='';padRumble.settled=false;padRumble.until=0
+ }
 }
 function padStopRumble(){
- const actuator=padRumble.actuator;padRumble.actuator=null;padRumble.lastAt=-Infinity;++padRumble.token
- if(!actuator)return
- // Standard dual-rumble reset is preferred; a zero-strength effect is a
- // best-effort fallback for implementations that expose playEffect only.
- if(typeof actuator.reset==='function'){padRumbleSafe(()=>actuator.reset());return}
- if(typeof actuator.playEffect==='function')padRumbleSafe(()=>actuator.playEffect('dual-rumble',{startDelay:0,duration:0,weakMagnitude:0,strongMagnitude:0}))
+ padRumbleExpire()
+ const a=padRumble.actuator,method=padRumble.method,hadTest=padRumble.kind==='test',key=padRumble.resultKey
+ padRumble.actuator=null;padRumble.method=null;padRumble.kind='';padRumble.padIndex=null;padRumble.padId='';padRumble.lastAt=-Infinity;padRumble.settled=false;padRumble.until=0;++padRumble.token
+ padRumbleReset(a,method,padRumble.token)
+ if(hadTest&&key){padRumble.result='Проверка прервана.';padRefreshRumbleDiagnostics(true)}
+}
+function padRumbleAllowed(g,kind,token){
+ if(token!==padRumble.token||document.hidden||!document.hasFocus()||state.padRumble===false)return false
+ if(kind==='hit'&&(!padState.active||!act.active||act.mode!=='play'))return false
+ return padRumblePads().some(p=>padRumbleKey(p)===padRumbleKey(g))
+}
+function padRumbleStart(g,kind,forcedType="auto"){
+ if(!g){padRumbleResult(padRumblePads().length?'Выбери подключённое устройство в списке.':'Геймпад не обнаружен. Нажми на нём кнопку на активной странице.',null);return false}
+ if(document.hidden||!document.hasFocus()){padRumbleResult('Активируй окно браузера.',g);return false}
+ if(state.padRumble===false){padRumbleResult('Включи тактильный отклик перед проверкой.',g);return false}
+ const methods=padRumbleMethods(g).filter(m=>forcedType==='auto'||m.type===forcedType)
+ if(!methods.length){padRumbleResult('Браузер не предоставляет вибромоторы для этого геймпада. Попробуй Chrome и другое подключение (USB/Bluetooth).',g);return false}
+ const now=performance.now();padRumbleExpire()
+ if(kind==='hit'&&now-padRumble.lastAt<padRumble.cooldown)return false
+ // Avoid cancelling/restarting a pulse on each simultaneous impact.
+ if(padRumble.kind)padStopRumble()
+ padRumble.kind=kind;padRumble.settled=false;padRumble.until=0;padRumble.padIndex=g.index;padRumble.padId=g.id||'';padRumble.lastAt=now;const token=++padRumble.token
+ const duration=kind==='test'?300:padRumble.duration,weak=kind==='test'?1:.92,strong=kind==='test'?1:.85
+ const failures=[]
+ const finish=(message)=>{
+  if(token!==padRumble.token)return
+  // Legacy drivers may resolve before their motor actually stops. Retain the
+  // actuator for best-effort cancellation until the requested duration ends.
+  padRumble.settled=true;padRumbleExpire();padRumbleResult(message,g)
+ }
+ const attempt=i=>{
+  if(!padRumbleAllowed(g,kind,token))return
+  const m=methods[i]
+  if(!m){finish('Не удалось запустить вибрацию: '+failures.join('; '));return}
+  padRumble.actuator=m.actuator;padRumble.method=m.type;padRumble.until=performance.now()+duration
+  padRumbleResult('Запуск '+m.label+' ('+duration+' мс)…',g)
+  let result
+  try{
+   if(m.type==='pulse')result=m.actuator.pulse(weak,duration)
+   else{
+    const params={startDelay:0,duration,weakMagnitude:weak,strongMagnitude:strong}
+    if(m.type==='trigger-rumble'){params.leftTrigger=weak;params.rightTrigger=weak}
+    result=m.actuator.playEffect(m.type,params)
+   }
+  }catch(error){failures.push(m.label+': '+(error?.name||'ошибка'));attempt(i+1);return}
+  Promise.resolve(result).then(value=>{
+   if(!padRumbleAllowed(g,kind,token))return
+   if(value==='complete'||value===true){finish(m.label+' → '+String(value)+'. Браузер завершил команду; проверь, ощущалась ли вибрация.');return}
+   if(value==='preempted'){finish(m.label+' → preempted (команда прервана).');return}
+   // Some old drivers return no outcome. Report uncertainty, don't extend
+   // a possibly running pulse by blindly falling through to another API.
+   if(value===undefined||value===null){finish(m.label+' → результат не сообщён браузером. Проверь ощущение вибрации.');return}
+   failures.push(m.label+': '+String(value));attempt(i+1)
+  },error=>{
+   if(!padRumbleAllowed(g,kind,token))return
+   failures.push(m.label+': '+(error?.name||'ошибка'));attempt(i+1)
+  })
+ }
+ attempt(0);return true
 }
 function padImpactRumble(){
- if(state.padRumble===false||!padState.connected||!padState.active||!padState.armed||padState.context!=='action'||!act.active||act.mode!=='play'||document.hidden||!document.hasFocus())return false
- const now=performance.now()
- // Merge overlapping/multi-target impacts rather than extending a rumble
- // indefinitely or issuing multiple device commands within a frame.
- if(now-padRumble.lastAt<padRumble.cooldown)return false
- let g,a
- try{
-  g=Array.from(navigator.getGamepads()||[]).find(p=>p&&p.connected!==false&&p.index===padState.index&&p.id===padState.id&&p.mapping==='standard')
-  a=g?.vibrationActuator
-  if(!a||typeof a.playEffect!=='function'||(a.effects?.length&&!Array.from(a.effects).includes('dual-rumble')))return false
-  if(padRumble.actuator&&padRumble.actuator!==a)padStopRumble()
-  padRumble.actuator=a;padRumble.lastAt=now;const token=++padRumble.token
-  Promise.resolve(a.playEffect('dual-rumble',{startDelay:0,duration:padRumble.duration,weakMagnitude:.72,strongMagnitude:.5})).catch(()=>{
-   if(token===padRumble.token)padRumble.actuator=null
-  })
- }catch{padRumble.actuator=null;return false}
- return true
+ // A hit is committed several frames after controller input. The poller's
+ // armed/context fields can lag behind; the live scene and input ownership
+ // are authoritative here. Never pulse on keyboard/mouse-only play.
+ if(state.padRumble===false||!padState.active||!act.active||act.mode!=='play'||document.hidden||!document.hasFocus())return false
+ return padRumbleStart(padRumbleController(), 'hit')
 }
-function padRenderRumbleSettings(){
- if($('#padRumbleSetting'))return
- const row=$('#settingsActions'),group=row?.previousElementSibling
- if(!row||!group)return
- const label=document.createElement('label'),input=document.createElement('input')
- input.id='padRumbleSetting';input.type='checkbox';input.checked=state.padRumble!==false
- label.append(input,document.createTextNode(' Тактильный отклик при попадании (если поддерживается)'))
- input.onchange=()=>{state.padRumble=input.checked;if(!input.checked)padStopRumble();save()}
- group.append(label)
+function padTestRumble(type='auto'){return padRumbleStart(padRumbleController(true),'test',type)}
+function padRefreshRumbleDiagnostics(force=false){
+ if(typeof document.querySelectorAll!=='function')return
+ const now=performance.now()
+ if(!force&&now-padRumble.diagAt<350)return
+ padRumble.diagAt=now
+ const panels=Array.from(document.querySelectorAll('[data-pad-rumble-diagnostic]')).filter(el=>!el.closest('[hidden]'))
+ if(!panels.length)return
+ const pads=padRumblePads(),g=padRumbleController(true),methods=padRumbleMethods(g),choice=state.padRumbleDevice
+ const info=(g?'Выход: '+(g.id||'Без названия')+' (#'+g.index+'). API: '+(methods.length?methods.map(m=>m.label).join(', '):'вибромоторы не доступны браузеру')+'.':pads.length?'Выбери устройство для проверки.':'Контроллер не обнаружен. Подключи его и нажми кнопку на активной странице.')
+ const all=pads.length?'Обнаружено браузером: '+pads.map(p=>'#'+p.index+' '+(p.id||'Без названия')+' ['+(p.mapping||'нестандартная раскладка')+']; '+(padRumbleMethods(p).map(m=>m.type).join('/')||'нет API вибрации')).join(' · '):''
+ const result=padRumble.result&&(padRumble.resultKey===padRumbleKey(g))?padRumble.result:'Нажми «Проверить вибрацию» и проверь, ощущалась ли она.'
+ const options=[['auto','Авто: управляющий геймпад'],...pads.map(p=>[padRumbleKey(p),'#'+p.index+' '+(p.id||'Без названия')+' · '+(padRumbleMethods(p).map(m=>m.type).join('/')||'нет вибромоторов')])]
+ let selected='auto'
+ if(choice&&typeof choice.id==='string'){
+  selected=g?padRumbleKey(g):String(choice.index)+'|'+choice.id
+  if(!options.some(o=>o[0]===selected))options.push([selected,'Отключён: '+choice.id])
+ }
+ const sig=JSON.stringify(options)
+ for(const panel of panels){
+  const a=panel.querySelector('[data-pad-rumble-info]'),b=panel.querySelector('[data-pad-rumble-result]'),c=panel.querySelector('[data-pad-rumble-all]'),picker=panel.querySelector('[data-pad-rumble-device]'),effect=panel.querySelector('[data-pad-rumble-effect]')
+  if(a.textContent!==info)a.textContent=info;if(b.textContent!==result)b.textContent=result;if(c.textContent!==all)c.textContent=all
+  if(picker.dataset.signature!==sig){picker.replaceChildren();for(const [value,text] of options){const o=document.createElement('option');o.value=value;o.textContent=text;picker.append(o)}picker.dataset.signature=sig}
+  if(picker.value!==selected)picker.value=selected
+  for(const opt of effect.options)if(opt.value!=='auto')opt.disabled=!methods.some(m=>m.type===opt.value)
+  if(effect.selectedOptions[0]?.disabled)effect.value='auto'
+ }
+}
+function padRenderRumbleSettings(host=null,withToggle=true){
+ const row=$('#settingsActions'),group=host||row?.previousElementSibling
+ if(!group||group.querySelector('[data-pad-rumble-diagnostic]'))return
+ if(withToggle){
+  const label=document.createElement('label'),input=document.createElement('input')
+  input.id=host?'padRumbleSettingExtra':'padRumbleSetting';input.type='checkbox';input.checked=state.padRumble!==false
+  label.append(input,document.createTextNode(' Тактильный отклик при попадании (если поддерживается)'))
+  input.onchange=()=>{state.padRumble=input.checked;if(!input.checked)padStopRumble();save();padRefreshRumbleDiagnostics(true)}
+  group.append(label)
+ }
+ const panel=document.createElement('div');panel.setAttribute('data-pad-rumble-diagnostic','')
+ const device=document.createElement('select');device.setAttribute('data-pad-rumble-device','');device.setAttribute('aria-label','Устройство вибрации');device.style.maxWidth='100%'
+ const deviceLabel=document.createElement('label');deviceLabel.append(document.createTextNode(' Устройство вибрации: '),device);panel.append(deviceLabel)
+ device.onchange=()=>{
+  padStopRumble();const selected=padRumblePads().find(p=>padRumbleKey(p)===device.value)
+  if(device.value==='auto')delete state.padRumbleDevice
+  else if(selected)state.padRumbleDevice={id:selected.id||'',index:selected.index}
+  padRumble.result='';padRumble.resultKey='';save();padRefreshRumbleDiagnostics(true)
+ }
+ const effect=document.createElement('select');effect.setAttribute('data-pad-rumble-effect','');effect.setAttribute('aria-label','Режим проверки вибрации')
+ for(const [value,text] of [['auto','Авто: доступные эффекты'],['dual-rumble','Моторы рукояток'],['trigger-rumble','Моторы курков'],['pulse','Legacy pulse']]){const opt=document.createElement('option');opt.value=value;opt.textContent=text;effect.append(opt)}
+ const modeLabel=document.createElement('label');modeLabel.append(document.createTextNode(' Режим теста: '),effect);panel.append(modeLabel)
+ const button=document.createElement('button');button.type='button';button.textContent='Проверить вибрацию (300 мс)';button.onclick=()=>padTestRumble(effect.value);panel.append(button)
+ const info=document.createElement('p');info.className='sub';info.setAttribute('data-pad-rumble-info','');panel.append(info)
+ const all=document.createElement('p');all.className='sub';all.setAttribute('data-pad-rumble-all','');panel.append(all)
+ const result=document.createElement('p');result.className='sub';result.setAttribute('data-pad-rumble-result','');result.setAttribute('role','status');result.setAttribute('aria-live','polite');panel.append(result)
+ const help=document.createElement('small');help.className='sub';help.textContent='Если на macOS Xbox управляет игрой по USB, но вибрации нет, попробуй Bluetooth (поддержка зависит от Chrome, macOS и контроллера). Если команда complete, а вибрации нет, браузер не может подтвердить физический отклик.';panel.append(help)
+ group.append(panel);padRefreshRumbleDiagnostics(true)
 }
 function padRadial(x,y,dead=.22){
  x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0
@@ -3193,6 +3379,7 @@ function padUseNative(e){
  if(e&&padUIActive()&&(e.target?.closest?.('#padKeyboard')||e.target===padUI.field))return
  // A real keyboard or pointer action takes priority. A held stick must move
  // again before it can reclaim ownership and cannot leave held movement.
+ if(padRumble.kind==='test')padStopRumble()
  if(padState.active){
   padStopRumble();padState.active=false;padClearMotion();act.padAim=false;padUIReset();padRefresh()
  }
@@ -3214,6 +3401,7 @@ function padContext(){
  return {key:'hub',root:null}
 }
 function padRefresh(){
+ padRefreshRumbleDiagnostics()
  const status=$('#padStatus'),hints=$('#padHints');if(!status||!hints)return
  const l=padLabels(),key=padContext().key
  let message=''
@@ -3284,8 +3472,8 @@ function padBoot(){
  const hints=document.createElement('div');hints.id='padHints';hints.hidden=true;document.body.append(hints)
  const consent=document.createElement('section');consent.id='padConsent';consent.hidden=true;consent.setAttribute('role','dialog');consent.setAttribute('aria-modal','true');consent.setAttribute('aria-label','Разрешение микрофона');consent.innerHTML='<div class="action-card"><span class="act-eyebrow">E C H O / МИКРОФОН</span><h2>Разрешить микрофон?</h2><p></p><div class="row"><button id="padMicAllow" class="prime">Разрешить</button><button id="padMicDeny">Не разрешать</button></div><small>Системный запрос браузера может потребовать мышь или клавиатуру.</small></div>';document.body.append(consent)
  $('#padMicAllow').onclick=()=>padCloseMicConsent(true);$('#padMicDeny').onclick=()=>padCloseMicConsent(false)
- addEventListener('gamepaddisconnected',e=>{if(e.gamepad?.index===padState.index)padDisconnect()})
- addEventListener('gamepadconnected',()=>{padState.lastPoll=0})
+ addEventListener('gamepaddisconnected',e=>{if(e.gamepad?.index===padRumble.padIndex)padStopRumble();if(e.gamepad?.index===padState.index)padDisconnect();else padRefreshRumbleDiagnostics(true)})
+ addEventListener('gamepadconnected',()=>{padState.lastPoll=0;padRefreshRumbleDiagnostics(true)})
  addEventListener('blur',()=>{padStopRumble();padClearMotion();padState.armed=false;act.padAim=false})
  document.addEventListener('visibilitychange',()=>{if(document.hidden){padStopRumble();padClearMotion();padState.armed=false;act.padAim=false}})
  document.addEventListener('pointerdown',padUseNative,true)
@@ -3303,10 +3491,12 @@ function padButton(g,i,previous){
  const b=g.buttons?.[i];return !!(b&&(b.pressed||b.value>(previous?.[i] ? .40 : .55)))
 }
 function padPoll(ms){
+ padRumbleExpire()
  if(!padState.available||document.hidden){padStopRumble();padClearMotion();return}
  if(!document.hasFocus()){padStopRumble();padState.armed=false;padClearMotion();return}
  let list
  try{list=Array.from(navigator.getGamepads()||[]).filter(g=>g&&g.connected!==false)}catch{padStopRumble();padState.available=false;padClearMotion();padRefresh();return}
+ if(padRumble.kind&&!list.some(p=>p.index===padRumble.padIndex&&(p.id||'')===padRumble.padId))padStopRumble()
  const good=list.filter(g=>g.mapping==='standard'&&g.buttons?.length>=16&&g.axes?.length>=4)
  padState.unsupported=list.length>0&&good.length===0
  let g=good.find(g=>g.index===padState.index)||good[0]
@@ -3327,7 +3517,7 @@ function padPoll(ms){
  const meaningful=edges.some(Boolean)||(axisChanged&&(Math.hypot(l.x,l.y)>.07||Math.hypot(r.x,r.y)>.07))
  padState.prev=buttons;padState.axes=axes
  if(context.key!==padState.context||(context.token||null)!==padState.contextToken){
-  if(context.key!=='action')padStopRumble()
+  if(context.key!=='action'||padRumble.kind==='test')padStopRumble()
   padState.context=context.key;padState.contextToken=context.token||null;padState.armed=neutral;padClearMotion()
   if(padState.active){if(context.root)padUIUpdate(context.root,context.key);else padUIReset()}
   padRefresh();return
@@ -3366,7 +3556,7 @@ function padPoll(ms){
   }
  }else padClearMotion()
  // One context-changing press cannot activate the next panel until released.
- const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){if(next.key!=='action')padStopRumble();padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
+ const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){if(next.key!=='action'||padRumble.kind==='test')padStopRumble();padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
  padRefresh()
 }
 

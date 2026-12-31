@@ -39,3 +39,8 @@ Original approved Strannitsa side and rear character art from ECHO's hub is reus
 
 ## v19 — original contact effects
 Three new short, dry blade-contact variations, `echo/audio/sfx/archive-contact-1.ogg`, `archive-contact-2.ogg` and `archive-contact-3.ogg`, are original nonmusical procedural ECHO audio. Low falling impact, filtered-noise transient, short inharmonic metallic resonances; no samples or recordings. Deterministic generator source: `tools/compose_archive_contacts.py`. The existing separate `archive-slash.ogg` remains the whiff/swing cue.
+
+## v20 — reworked original contact effects
+All three `archive-contact-*.ogg` contact variations have been replaced with newly synthesized, original nonmusical monster-impact foley: a heavy short body thump, dense damped filtered noise, irregular dry slice transient and quick decay. No metallic ringing, recorded material, samples or third-party audio. Reproduce with the updated deterministic `tools/compose_archive_contacts.py`; the separate original `archive-slash.ogg` whiff cue is unchanged.
+
+**Iron Vespers** — original ECHO second-floor instrumental, 154 BPM, 56 bars, approximately 87.27 seconds; synthesized industrial/electro percussion, bass and harmonic patterns without borrowed melodies, samples or recordings. First-floor Black Relay and the hub recording remain byte-identical. Original generator: `tools/compose_second_floor.py`; exact `echo/audio/second-floor.mp3` SHA-256 `4c24c65ddbc8f7906115d6ed09fea719a3f54001627223a65bbfb793f4736894`.
