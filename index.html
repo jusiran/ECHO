@@ -39,7 +39,7 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 <div id="toast" hidden></div>
 <script>
 'use strict'
-const sources={"archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, art={}, $=s=>document.querySelector(s)
+const sources={"archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, bundledEffects={"campfire":"echo/audio/sfx/campfire.ogg","click":"echo/audio/sfx/click.ogg","menu-close":"echo/audio/sfx/menu-close.ogg","menu-open":"echo/audio/sfx/menu-open.ogg","page-turn":"echo/audio/sfx/page-turn.ogg","stone-1":"echo/audio/sfx/stone-1.ogg","stone-2":"echo/audio/sfx/stone-2.ogg","stone-3":"echo/audio/sfx/stone-3.ogg","stone-4":"echo/audio/sfx/stone-4.ogg","stone-5":"echo/audio/sfx/stone-5.ogg","stone-6":"echo/audio/sfx/stone-6.ogg","wood-1":"echo/audio/sfx/wood-1.ogg","wood-2":"echo/audio/sfx/wood-2.ogg","wood-3":"echo/audio/sfx/wood-3.ogg","wood-4":"echo/audio/sfx/wood-4.ogg"}, art={}, $=s=>document.querySelector(s)
 async function start(){
  await Promise.all(Object.entries(sources).map(async([key,url])=>{let img=art[key]=new Image;img.src=url;await img.decode()}))
  init();boot();requestAnimationFrame(frame)
@@ -105,6 +105,7 @@ function update(dt) {
   let delta = Math.hypot(x - p.x, y - p.y)
   moving = delta > 0
   stride += delta / 30
+  effectsTravel(delta,dt)
   let k = 1 - Math.exp(-10 * dt)
   cam.x += (clamp(p.x - W / 2, 0, 1800 - W) - cam.x) * k
   cam.y += (roomCameraY() - cam.y) * k
@@ -543,8 +544,8 @@ function musicSync(gesture=false){
     try{Promise.resolve(a.play()).then(()=>{if(token!==musicState.request){if(!musicDesired())a.pause();return}musicState.playing=false;if(!musicDesired())musicSync();else musicShowStatus()}).catch(e=>{if(token!==musicState.request)return;musicState.playing=false;if(e?.name!=='AbortError'){musicState.error='Браузер не включил музыку. Нажми в игре или выбери файл заново.';musicShowStatus()}})}catch{musicState.playing=false;musicState.error='Музыка недоступна.';musicShowStatus()}
   }else musicShowStatus()
 }
-function musicSetLesson(blocked){musicState.lesson=!!blocked;musicSync()}
-function musicSetVoicePreview(blocked){musicState.preview=!!blocked;musicSync()}
+function musicSetLesson(blocked){musicState.lesson=!!blocked;musicSync();effectsSync()}
+function musicSetVoicePreview(blocked){musicState.preview=!!blocked;musicSync();effectsSync()}
 function musicUseSource(url,name,local=false,persisted=false){
   const a=musicAudio();musicState.request++;musicState.playing=false;a.pause();musicState.error='';
   const old=musicState.objectURL;musicState.objectURL=local?url:null;musicState.source=url;musicState.name=name;musicState.local=local;musicState.persisted=persisted
@@ -588,6 +589,105 @@ function renderMusicSettings(parent){
   $('#musicRemove').onclick=musicRemove;update()
 }
 
+/* Local, CC0 foley. No remote requests at runtime. */
+const sfx={ctx:null,bus:null,buffers:{},loading:null,live:new Set(),fire:null,fireGain:null,distance:0,walking:false,lastStep:{},lastCue:-Infinity,ambientElapsed:0}
+function effectsVolume(){const n=Number(state.effectsVolume);return Number.isFinite(n)?clamp(n,0,1):.32}
+function effectsBlocked(){return !!(document.hidden||state.effectsMuted||effectsVolume()===0||musicState.lesson||musicState.preview)}
+function effectsSync(){
+  if(!sfx.ctx)return
+  sfx.bus.gain.setTargetAtTime(effectsBlocked()?0:effectsVolume(),sfx.ctx.currentTime,.015)
+  if(effectsBlocked()){for(const source of sfx.live){try{source.stop()}catch{}}sfx.live.clear()}
+  if(menu.hidden&&!paused&&!effectsBlocked())effectsAmbient(true)
+  else effectsStopFire()
+}
+function effectsUnlock(){
+  if(!sfx.ctx){
+    try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return
+      sfx.ctx=new Audio();sfx.bus=sfx.ctx.createGain();sfx.bus.gain.value=effectsBlocked()?0:effectsVolume();sfx.bus.connect(sfx.ctx.destination)
+    }catch{return}
+  }
+  if(sfx.ctx.state==='suspended')sfx.ctx.resume().catch(()=>{})
+  if(!sfx.loading)sfx.loading=Promise.all(Object.entries(bundledEffects).map(async([name,url])=>{
+    try{let bytes
+      if(url.startsWith('data:')){const raw=atob(url.slice(url.indexOf(',')+1));bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer}
+      else{const response=await fetch(url);if(!response.ok)return;bytes=await response.arrayBuffer()}
+      sfx.buffers[name]=await sfx.ctx.decodeAudioData(bytes)
+    }catch{}
+  })).then(()=>effectsSync())
+}
+function effectsPlay(name,level=.25,rate=1){
+  if(effectsBlocked()||sfx.ctx?.state!=='running'||!sfx.buffers[name])return false
+  if(sfx.live.size>=8)return false
+  const source=sfx.ctx.createBufferSource(), gain=sfx.ctx.createGain()
+  source.buffer=sfx.buffers[name];source.playbackRate.value=rate;gain.gain.value=level;source.connect(gain);gain.connect(sfx.bus)
+  sfx.live.add(source);source.onended=()=>{sfx.live.delete(source);source.disconnect();gain.disconnect()};source.start()
+  return true
+}
+function effectsCue(name){
+  effectsUnlock()
+  const now=performance.now(),delta=now-sfx.lastCue
+  // A click that opens a panel must not be followed by two cues.
+  if(delta<90)return
+  if(effectsPlay(name,name==='page-turn'?.32:.22))sfx.lastCue=now
+}
+function effectsSurface(){
+  const local=((p.y%1100)+1100)%1100
+  return ((local<455||local>1015)&&Math.abs(p.x-stairs)<96)?'wood':'stone'
+}
+function effectsTravel(delta,dt){
+  if(!delta||paused||!menu.hidden||effectsBlocked()){sfx.walking=false;sfx.distance=0}
+  else{
+    // One footfall every 90 world units (300ms at full walking speed).
+    // First step is after real displacement, even at a collision boundary.
+    if(!sfx.walking){sfx.walking=true;sfx.distance=58}
+    sfx.distance+=delta
+    if(sfx.distance>=90){
+      sfx.distance%=90;const surface=effectsSurface(),n=surface==='stone'?6:4,prev=sfx.lastStep[surface]||0
+      let i=1+Math.floor(Math.random()*(prev?n-1:n));if(i>=prev&&prev)i++;sfx.lastStep[surface]=i
+      effectsPlay(surface+'-'+i,.47,.94+Math.random()*.12)
+    }
+  }
+  sfx.ambientElapsed+=dt
+  if(sfx.ambientElapsed>=.12){sfx.ambientElapsed=0;effectsAmbient()}
+}
+function effectsFireLevel(){
+  const f=floor(),local=p.y-f*1100
+  if(local<455||local>1015)return 0
+  let nearest=Infinity
+  for(const [x,y] of lights[f])nearest=Math.min(nearest,Math.hypot(p.x-x,(local-y)*1.1))
+  return .25*Math.pow(clamp(1-nearest/290,0,1),2)
+}
+function effectsStopFire(){
+  if(!sfx.fire)return
+  let source=sfx.fire,gain=sfx.fireGain;sfx.fire=null;sfx.fireGain=null
+  try{source.stop()}catch{}source.onended=()=>{source.disconnect();gain.disconnect()}
+}
+function effectsAmbient(force=false){
+  if(sfx.ctx?.state!=='running'||paused||!menu.hidden||effectsBlocked()||!sfx.buffers.campfire){effectsStopFire();return}
+  const level=effectsFireLevel()
+  if(!sfx.fire&&level>.001){
+    const source=sfx.ctx.createBufferSource(),gain=sfx.ctx.createGain();source.buffer=sfx.buffers.campfire;source.loop=true;gain.gain.value=0;source.connect(gain);gain.connect(sfx.bus);source.start(0,Math.random()*source.buffer.duration);sfx.fire=source;sfx.fireGain=gain
+  }
+  if(sfx.fireGain)sfx.fireGain.gain.setTargetAtTime(level,sfx.ctx.currentTime,.10)
+  if(level===0&&sfx.fireGain?.gain.value<.001)effectsStopFire()
+}
+function effectsBoot(){
+  document.addEventListener('pointerdown',effectsUnlock,{passive:true})
+  document.addEventListener('keydown',effectsUnlock)
+  document.addEventListener('click',e=>{
+    if(e.target.closest?.('button:not(:disabled)')&&!e.target.closest('#close'))effectsCue('click')
+  })
+  document.addEventListener('visibilitychange',effectsSync)
+  window.addEventListener('pagehide',()=>{effectsStopFire();try{sfx.ctx?.suspend()}catch{}})
+}
+function renderEffectsSettings(parent){
+  parent.innerHTML='<fieldset class="music-settings"><legend>Звуки игры</legend><p><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="1" aria-label="Громкость эффектов"><span id="effectsVolumeLabel"></span></label></p><label><input id="effectsMute" type="checkbox"> Отключить эффекты</label><p class="sub">Шаги, тихий огонь, страницы и меню. Во время занятия и проверки голоса эффекты отключаются. Независимо от музыки.</p></fieldset>'
+  const volume=$('#effectsVolume'),label=$('#effectsVolumeLabel'),mute=$('#effectsMute')
+  volume.value=Math.round(effectsVolume()*100);label.textContent=' '+volume.value+'%';mute.checked=!!state.effectsMuted
+  volume.oninput=()=>{state.effectsVolume=Number(volume.value)/100;label.textContent=' '+volume.value+'%';save();effectsUnlock();effectsSync()}
+  mute.onchange=()=>{state.effectsMuted=mute.checked;save();effectsUnlock();effectsSync()}
+}
+
 const menu = $('#menu'),
   veil = $('#veil'),
   main = $('main'),
@@ -607,6 +707,8 @@ let storage = 'echo.hub.v1',
     localMicConsent: false,
     musicVolume: .18,
     musicMuted: false,
+    effectsVolume: .32,
+    effectsMuted: false,
   },
   timer,
   panelKey = null
@@ -633,6 +735,7 @@ function boot() {
   if (state.speechMode === 'local' && !localServing()) state.speechMode = 'browser'
   paused = true
   musicBoot()
+  effectsBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
   $('#continue').disabled = !state.position
   $('#continue').onclick = () => play(state.position)
@@ -678,6 +781,7 @@ function play(pos) {
   snap()
   closePanel()
   musicSync(true)
+  effectsUnlock();effectsSync()
   save()
   if (p.y > 2800)
     notice('Библиотека · идите вправо к лестнице, затем вверх на III этаж')
@@ -696,8 +800,11 @@ function panel(title, html = '', toggleKey, isLesson=false) {
   main.innerHTML = '<h1></h1>' + html
   main.querySelector('h1').textContent = title
   main.parentElement.scrollTop = 0
+  effectsSync();sfx.distance=0;sfx.walking=false
+  if(!isLesson)effectsCue(title==='Книга определений'?'page-turn':'menu-open')
 }
 function closePanel() {
+  const wasOpen=!veil.hidden
   panelKey = null
   musicSetLesson(false)
   stopVoice()
@@ -706,6 +813,7 @@ function closePanel() {
   quick.hidden = paused
   keys.clear()
   musicSync()
+  effectsSync();if(wasOpen)effectsCue('menu-close')
 }
 function btn(title, fn, parent = main) {
   let b = document.createElement('button')
@@ -717,10 +825,11 @@ function btn(title, fn, parent = main) {
 function settings() {
   panel(
     menu.hidden ? 'Пауза' : 'Настройки',
-    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="voiceSettings"></div><div class="row" id="settingsActions"></div>',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><div class="row" id="settingsActions"></div>',
     'Escape',
   )
   renderMusicSettings($('#musicSettings'))
+  renderEffectsSettings($('#effectsSettings'))
   renderVoiceSettings($('#voiceSettings'))
   $('#sound').checked = state.voice
   $('#speed').value = state.rate

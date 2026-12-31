@@ -17,6 +17,8 @@ let storage = 'echo.hub.v1',
     localMicConsent: false,
     musicVolume: .18,
     musicMuted: false,
+    effectsVolume: .32,
+    effectsMuted: false,
   },
   timer,
   panelKey = null
@@ -43,6 +45,7 @@ function boot() {
   if (state.speechMode === 'local' && !localServing()) state.speechMode = 'browser'
   paused = true
   musicBoot()
+  effectsBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
   $('#continue').disabled = !state.position
   $('#continue').onclick = () => play(state.position)
@@ -88,6 +91,7 @@ function play(pos) {
   snap()
   closePanel()
   musicSync(true)
+  effectsUnlock();effectsSync()
   save()
   if (p.y > 2800)
     notice('Библиотека · идите вправо к лестнице, затем вверх на III этаж')
@@ -106,8 +110,11 @@ function panel(title, html = '', toggleKey, isLesson=false) {
   main.innerHTML = '<h1></h1>' + html
   main.querySelector('h1').textContent = title
   main.parentElement.scrollTop = 0
+  effectsSync();sfx.distance=0;sfx.walking=false
+  if(!isLesson)effectsCue(title==='Книга определений'?'page-turn':'menu-open')
 }
 function closePanel() {
+  const wasOpen=!veil.hidden
   panelKey = null
   musicSetLesson(false)
   stopVoice()
@@ -116,6 +123,7 @@ function closePanel() {
   quick.hidden = paused
   keys.clear()
   musicSync()
+  effectsSync();if(wasOpen)effectsCue('menu-close')
 }
 function btn(title, fn, parent = main) {
   let b = document.createElement('button')
@@ -127,10 +135,11 @@ function btn(title, fn, parent = main) {
 function settings() {
   panel(
     menu.hidden ? 'Пауза' : 'Настройки',
-    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="voiceSettings"></div><div class="row" id="settingsActions"></div>',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><div class="row" id="settingsActions"></div>',
     'Escape',
   )
   renderMusicSettings($('#musicSettings'))
+  renderEffectsSettings($('#effectsSettings'))
   renderVoiceSettings($('#voiceSettings'))
   $('#sound').checked = state.voice
   $('#speed').value = state.rate

@@ -33,8 +33,8 @@ function musicSync(gesture=false){
     try{Promise.resolve(a.play()).then(()=>{if(token!==musicState.request){if(!musicDesired())a.pause();return}musicState.playing=false;if(!musicDesired())musicSync();else musicShowStatus()}).catch(e=>{if(token!==musicState.request)return;musicState.playing=false;if(e?.name!=='AbortError'){musicState.error='Браузер не включил музыку. Нажми в игре или выбери файл заново.';musicShowStatus()}})}catch{musicState.playing=false;musicState.error='Музыка недоступна.';musicShowStatus()}
   }else musicShowStatus()
 }
-function musicSetLesson(blocked){musicState.lesson=!!blocked;musicSync()}
-function musicSetVoicePreview(blocked){musicState.preview=!!blocked;musicSync()}
+function musicSetLesson(blocked){musicState.lesson=!!blocked;musicSync();effectsSync()}
+function musicSetVoicePreview(blocked){musicState.preview=!!blocked;musicSync();effectsSync()}
 function musicUseSource(url,name,local=false,persisted=false){
   const a=musicAudio();musicState.request++;musicState.playing=false;a.pause();musicState.error='';
   const old=musicState.objectURL;musicState.objectURL=local?url:null;musicState.source=url;musicState.name=name;musicState.local=local;musicState.persisted=persisted

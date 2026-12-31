@@ -8,9 +8,13 @@ for(const file of fs.readdirSync('echo/art')){
 const soundtrack='echo/audio/quiet-village-1.mp3',hasTrack=fs.existsSync(soundtrack)
 const bundledInline=hasTrack?{url:'data:audio/mpeg;base64,'+fs.readFileSync(soundtrack).toString('base64')}:null
 const bundledExternal=hasTrack?{url:soundtrack}:null
-const code=['world','hub','render','music','ui','word','voice','study'].map(x=>read(x+'.js')).join('\n')
-function build(assets,music){return read('index.html').replace('/*ASSETS*/',JSON.stringify(assets)).replace('/*MUSIC*/',JSON.stringify(music)).replace('/*GAME*/',code)}
-fs.writeFileSync('ECHO.html',build(inline,bundledInline))
+const fxInline={},fxExternal={}
+for(const file of fs.readdirSync('echo/audio/sfx').filter(x=>x.endsWith('.ogg'))){
+ const name=file.slice(0,-4),filePath='echo/audio/sfx/'+file;fxInline[name]='data:audio/ogg;base64,'+fs.readFileSync(filePath).toString('base64');fxExternal[name]=filePath
+}
+const code=['world','hub','render','music','sfx','ui','word','voice','study'].map(x=>read(x+'.js')).join('\n')
+function build(assets,music,fx){return read('index.html').replace('/*ASSETS*/',JSON.stringify(assets)).replace('/*MUSIC*/',JSON.stringify(music)).replace('/*EFFECTS*/',JSON.stringify(fx)).replace('/*GAME*/',code)}
+fs.writeFileSync('ECHO.html',build(inline,bundledInline,fxInline))
 // Static web entry: the same game, but browser-cacheable same-origin images
 // and soundtrack rather than a 13+ MB single inline resource.
-fs.writeFileSync('index.html',build(external,bundledExternal))
+fs.writeFileSync('index.html',build(external,bundledExternal,fxExternal))

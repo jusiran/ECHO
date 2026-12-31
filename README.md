@@ -118,3 +118,11 @@ python3 -m http.server 8000 --bind 127.0.0.1
 В Chromium на настоящем HTMLAudioElement (не замоканная музыка) с двухсекундным **тестовым тишинным WAV**, созданным в процессе теста и не входящим в сборку, проверены: отсутствие автоматического звука в меню, цикл, независимая громкость 37%, mute, пауза на экране занятия, продолжение в хабе, сброс в меню, восстановление файла и громкости после перезагрузки через IndexedDB, ошибка повреждённого файла без уничтожения предыдущего, удаление выбранной записи. `node test.cjs music` (автономный HTML); для веб-входа запусти статический сервер и `ECHO_TEST_URL=http://127.0.0.1:8000/index.html node test.cjs music`. Отдельный тест `node test.cjs music-bundled` проверяет уже сам вложенный MP3 на настоящем аудиоэлементе: метаданные 213,96 секунды, запуск после входа, цикл с позиции непосредственно перед концом, паузу занятия/возвращение и сброс в меню. Тест использует реальную запись; не подменяет её тишинным тестовым файлом.
 
 Повторно прошли тесты `hub` (веб-вход, Retina), `flow`, `voice`, `revision`, `tests/document-node.cjs`, `tests/voice-server.py`. Прежняя графика и все игровые механики v4 сохранены.
+
+## v6 — sound effects
+
+- CC0 SpritePilot foley: six stone/four wooden footstep variants. Steps use actual accepted character displacement, not keydown, with wood in the stair corridor and stone on hall floors. Subtle randomized pitch, no immediate repeated variant.
+- Positional quiet fire from existing light locations, fades with movement; pauses in menus/panels and while speech preview or learning is active.
+- Page rustle for the study book, restrained menu/interaction cues; effects are silent during the actual lesson.
+- Independent saved effects slider (default 32%) and mute in the existing settings. Music remains unchanged at its own saved level; user-selected local override remains supported.
+- All clips bundled locally and decoded after user gesture, no remote runtime audio dependency. Rebuild `node build.cjs`; deploy `index.html`, `echo/art/`, `echo/audio/quiet-village-1.mp3`, and `echo/audio/sfx/*.ogg`. Preserve the exact approved asset paths in Git. Sources and CC0 license: `CREDITS.md` and `echo/audio/sfx/README.md`.

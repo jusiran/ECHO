@@ -59,6 +59,7 @@ function update(dt) {
   let delta = Math.hypot(x - p.x, y - p.y)
   moving = delta > 0
   stride += delta / 30
+  effectsTravel(delta,dt)
   let k = 1 - Math.exp(-10 * dt)
   cam.x += (clamp(p.x - W / 2, 0, 1800 - W) - cam.x) * k
   cam.y += (roomCameraY() - cam.y) * k
