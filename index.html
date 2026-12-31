@@ -9,9 +9,20 @@ button:hover,button:focus-visible,.prime{background:#ecc295;color:#2d101a;border
 .prime:hover{background:#ffe0ad}button:disabled{opacity:.52;cursor:default}
 #menu,#veil,#end{position:fixed;inset:0;display:grid;place-items:center;background:#140c15}
 #board{width:min(100vw,177.68vh);aspect-ratio:1672/941;background-size:100% 100%;position:relative}
-#board button{position:absolute;left:11%;width:33%;height:10%;color:transparent;border:none;background:transparent}
-#board button:hover,#board button:focus-visible{background:#ffbf6030;box-shadow:0 0 30px #fcac5833}
-#board #load{top:91%;color:#eabf98;height:6%;font-size:clamp(14px,1.66vw,28px)}
+/* Keep the original painted scene; split its menu plaques into movable artwork
+   layers. The transparent, untransformed buttons retain stable hit targets. */
+#board{--menu-image:none}
+#board::before{content:"";position:absolute;left:9.75%;top:35.5%;width:36.1%;height:50%;pointer-events:none;background:radial-gradient(ellipse at 42% 25%,#20141d 0%,transparent 72%),linear-gradient(112deg,#261624 0%,#21151e 42%,#321d2d 100%);mask-image:linear-gradient(to right,transparent,#000 2%,#000 98%,transparent),linear-gradient(to bottom,transparent,#000 2.5%,#000 97.5%,transparent);mask-composite:intersect}
+#board::after{content:"";position:absolute;left:7.35%;top:41.1%;width:3.1%;height:4.7%;pointer-events:none;background:linear-gradient(90deg,transparent 42%,#a47760 43%,#a47760 45%,transparent 46%),linear-gradient(90deg,#1d121a,#271722);mask-image:linear-gradient(to right,transparent 0%,#000 12%,#000 88%,transparent)}
+#board .menu-rail-mark{position:absolute;z-index:1;left:8.31%;top:42.55%;width:.86%;aspect-ratio:1;transform:rotate(45deg);border:1.5px solid #a47760;background:#231620;pointer-events:none}
+#board .menu-plaque{position:absolute;left:10.4%;width:33.9%;height:10.6%;color:transparent!important;padding:0;border:none!important;border-radius:0;background:transparent!important;outline:none!important;box-shadow:none!important;opacity:1;z-index:2}
+#board .menu-plaque::before{position:absolute;content:"";inset:5% 3.8%;pointer-events:none;background-image:var(--menu-image);background-repeat:no-repeat;background-size:var(--crop-size);background-position:var(--crop-pos);clip-path:polygon(8% 0,100% 1%,90% 98%,0 99%);transition:transform 150ms ease,filter 150ms ease;transform-origin:center;filter:var(--normal-filter,none)}
+#board .menu-plaque:disabled::before{filter:brightness(.68) saturate(.63)}
+body:not(.pad-mode) #board .menu-plaque:not(:disabled):hover::before,body:not(.pad-mode) #board:not(:has(button:not(:disabled):hover)) .menu-plaque:not(:disabled):focus-visible::before,body.pad-mode #board .menu-plaque:not(:disabled).pad-focus::before{transform:translateX(1.7%) scale(1.055);filter:var(--hover-filter,drop-shadow(0 5px 5px #0e080e))}
+#board #load{position:absolute;left:11%;width:33%;top:91%;height:6%;color:#eabf98!important;font-size:clamp(14px,1.66vw,28px);border:none!important;background:transparent!important;outline:none!important;box-shadow:none!important}
+#board #load span{display:inline-block;transition:transform 150ms ease}
+body:not(.pad-mode) #board #load:hover span,body:not(.pad-mode) #board:not(:has(button:not(:disabled):hover)) #load:focus-visible span,body.pad-mode #board #load.pad-focus span{transform:scale(1.06) translateY(-2px);filter:drop-shadow(0 3px 4px #0a050a)}
+@media(prefers-reduced-motion:reduce){#board .menu-plaque::before,#board #load span{transition:none}}
 #veil{background:#110913ac;backdrop-filter:blur(4px)}
 article{width:min(680px,94vw);max-height:91vh;overflow:auto;background:radial-gradient(ellipse at top,#492332,#22121f 74%);border:1px solid #dfaa76;outline:1px solid #8b5345;outline-offset:5px;padding:26px 34px;box-shadow:0 15px 80px #08030c;line-height:1.45}
 h1,h2{font-weight:normal;margin:8px 0 20px;color:#ffe1b3}h1{font-size:34px}
@@ -59,7 +70,6 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 
 /* Controller-only focus is explicit and visible, without changing pointer styles. */
 .pad-focus{outline:2px solid #ffd58a!important;outline-offset:3px!important;box-shadow:0 0 0 3px #3a241c,0 0 16px #f4bc6d80!important}
-#board button.pad-focus{background:#ffbf6030!important;outline:3px solid #ffd58a!important;outline-offset:2px!important;box-shadow:0 0 20px #f9b85caa!important}
 #padUIToast{position:fixed;z-index:101;bottom:5vh;left:50%;transform:translateX(-50%);width:max-content;max-width:min(650px,92vw);padding:11px 18px;background:#241421fa;color:#ffe1b3;border:1px solid #cb986a;box-shadow:0 8px 26px #0e0716b0;font-size:15px;line-height:1.35;text-align:center;pointer-events:none}
 #padKeyboard{position:fixed;inset:auto 0 0;z-index:100;display:flex;justify-content:center;padding:8px;pointer-events:none;color:#f8d7ac}
 .pad-kb-shell{pointer-events:auto;width:min(760px,98vw);max-height:62vh;overflow:auto;padding:12px;border:1px solid #d5a071;outline:1px solid #623a47;outline-offset:2px;background:linear-gradient(145deg,#32202dee,#1b101cee);box-shadow:0 12px 50px #100a16dd}
@@ -91,9 +101,12 @@ body.pad-mode #actionHelp{display:none}
 </style>
 <nav id="quick" hidden></nav>
 <section id="menu"><div id="board">
-<button style="top:37%" id="new">Новая игра</button><button style="top:50%" id="continue">Продолжить</button>
-<button style="top:62%" id="settings">Настройки</button><button style="top:74%" id="exit">Выход</button>
-<button id="load">✧　Загрузить определения</button></div></section>
+<i class="menu-rail-mark" aria-hidden="true"></i>
+<button class="menu-plaque" style="top:37.25%;--crop-size:302.89855% 1001.06383%;--crop-pos:16.69643% 41.91263%;--normal-filter:brightness(.73) saturate(1.05) hue-rotate(-14deg);--hover-filter:brightness(.73) saturate(1.05) hue-rotate(-14deg) drop-shadow(0 5px 5px #0e080e)" id="new">Новая игра</button>
+<button class="menu-plaque" style="top:50.05%;--crop-size:319.08397% 1057.30337%;--crop-pos:16.55052% 55.98592%" id="continue">Продолжить</button>
+<button class="menu-plaque" style="top:62.05%;--crop-size:319.08397% 1069.31818%;--crop-pos:16.55052% 69.16764%" id="settings">Настройки</button>
+<button class="menu-plaque" style="top:73.85%;--crop-size:321.53846% 1081.60920%;--crop-pos:16.49306% 82.08431%" id="exit">Выход</button>
+<button id="load"><span>✧　Загрузить определения</span></button></div></section>
 <section id="end" hidden><div><h1>E C H O</h1><p>Теперь можно закрыть вкладку.</p><button onclick="this.closest('section').hidden=true">В меню</button></div></section>
 <section id="veil" hidden><article><button id="close" aria-label="Закрыть">×</button><small>✦　E C H O　 /　 ДОМ СТРАННИКОВ</small><main></main></article></section>
 <div id="toast" hidden></div>
@@ -1622,6 +1635,7 @@ function boot() {
   actionBoot()
   padBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
+  $('#board').style.setProperty('--menu-image', 'url(' + sources.menu + ')')
   $('#continue').disabled = !state.position
   $('#continue').onclick = () => play(state.position)
   $('#new').onclick = () => {

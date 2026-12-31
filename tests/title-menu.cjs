@@ -1,0 +1,26 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pathToFileURL}=require('url')
+;(async()=>{const browser=await chromium.launch({executablePath:process.env.ECHO_CHROMIUM||undefined,args:['--no-sandbox']})
+const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[]
+page.on('pageerror',e=>errors.push(String(e)))
+await page.addInitScript(()=>{window.mockPads=[];window.mockPad={id:'Xbox Wireless Controller',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0,touched:false}))};Object.defineProperty(navigator,'getGamepads',{value:()=>mockPads})})
+await page.goto(process.env.ECHO_TEST_URL||pathToFileURL(process.cwd()+'/ECHO.html').href)
+await page.waitForFunction(()=>$('#new').onclick)
+const ids=['new','continue','settings','exit']
+const states=()=>page.evaluate(ids=>Object.fromEntries(ids.map(id=>{const el=document.getElementById(id),p=getComputedStyle(el,'::before'),c=getComputedStyle(el);return [id,{transform:p.transform,filter:p.filter,box:c.boxShadow,background:c.backgroundColor,rect:el.getBoundingClientRect().toJSON()}]})),ids)
+const settle=()=>page.waitForTimeout(200)
+const only=async id=>{await settle();const current=await states();for(const k of ids){assert.equal(current[k].transform==='none',k!==id,k);assert.equal(current[k].box,'none');assert.equal(current[k].background,'rgba(0, 0, 0, 0)');assert.deepEqual(current[k].rect,base[k].rect)}}
+const base=await states();assert(await page.locator('#continue').isDisabled());await only(null)
+await page.screenshot({path:'/tmp/v17-neutral.png'})
+for(const id of ['new','settings','exit']){await page.hover('#'+id);await only(id);await page.screenshot({path:'/tmp/v17-'+id+'.png'})}
+await page.hover('#continue',{force:true});await only(null)
+await page.mouse.move(1100,100);await only(null)
+await page.keyboard.press('Tab');await only('new');await page.keyboard.press('Tab');await only('settings')
+await page.evaluate(()=>{mockPads=[mockPad]});await page.waitForFunction(()=>padState.connected&&padState.armed)
+await page.evaluate(()=>{mockPad.buttons[13].pressed=true;mockPad.buttons[13].value=1});await page.waitForTimeout(85);await page.evaluate(()=>{mockPad.buttons[13].pressed=false;mockPad.buttons[13].value=0});await page.waitForFunction(()=>document.body.classList.contains('pad-mode'))
+const selected=await page.evaluate(()=>padUI.selected.id);assert(ids.includes(selected));await only(selected);await page.screenshot({path:'/tmp/v17-gamepad.png'})
+await page.mouse.move(1100,100);await page.keyboard.press('Tab');await page.locator('#settings').click();await page.waitForFunction(()=>!$('#veil').hidden);await page.locator('#close').click()
+await page.locator('#new').click();await page.waitForFunction(()=>$('#menu').hidden)
+await page.reload();await page.waitForFunction(()=>$('#new').onclick);assert(!(await page.locator('#continue').isDisabled()))
+await page.locator('#continue').click();await page.waitForFunction(()=>$('#menu').hidden)
+assert.deepEqual(errors,[]);await browser.close();console.log('PASS title neutral, hover and keyboard/gamepad focus, fixed targets, disabled continue, settings, new and continue')
+})().catch(e=>{console.error(e);process.exit(1)})

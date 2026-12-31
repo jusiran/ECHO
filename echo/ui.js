@@ -56,6 +56,7 @@ function boot() {
   actionBoot()
   padBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
+  $('#board').style.setProperty('--menu-image', 'url(' + sources.menu + ')')
   $('#continue').disabled = !state.position
   $('#continue').onclick = () => play(state.position)
   $('#new').onclick = () => {

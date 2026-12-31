@@ -1,6 +1,5 @@
 /* Controller-only focus is explicit and visible, without changing pointer styles. */
 .pad-focus{outline:2px solid #ffd58a!important;outline-offset:3px!important;box-shadow:0 0 0 3px #3a241c,0 0 16px #f4bc6d80!important}
-#board button.pad-focus{background:#ffbf6030!important;outline:3px solid #ffd58a!important;outline-offset:2px!important;box-shadow:0 0 20px #f9b85caa!important}
 #padUIToast{position:fixed;z-index:101;bottom:5vh;left:50%;transform:translateX(-50%);width:max-content;max-width:min(650px,92vw);padding:11px 18px;background:#241421fa;color:#ffe1b3;border:1px solid #cb986a;box-shadow:0 8px 26px #0e0716b0;font-size:15px;line-height:1.35;text-align:center;pointer-events:none}
 #padKeyboard{position:fixed;inset:auto 0 0;z-index:100;display:flex;justify-content:center;padding:8px;pointer-events:none;color:#f8d7ac}
 .pad-kb-shell{pointer-events:auto;width:min(760px,98vw);max-height:62vh;overflow:auto;padding:12px;border:1px solid #d5a071;outline:1px solid #623a47;outline-offset:2px;background:linear-gradient(145deg,#32202dee,#1b101cee);box-shadow:0 12px 50px #100a16dd}
