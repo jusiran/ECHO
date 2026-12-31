@@ -165,3 +165,17 @@ In **hidden recall**, no expected words or substitution hints are exposed. A mis
 The player's actual report («Бенарное отношение - это подмышится декортовое произведение двух множеств.») is now covered by the UI test. The four highlighted corrections are proposed only during visible practice, and no score changes until explicitly confirmed. The test also covers meaningful negation/omissions/changed key terms, word order, numbers and formula changes, empty transcripts, neutral retry, actual mistake penalties, exact typed answers, strict recall without hints, and once-only XP.
 
 Testing: node test.cjs voice-review with the running static web entry; the recognizer result is controlled to reproduce the reported transcript while the game UI and grading are real. Existing real-model tests remain available. No claimed automatic speech understanding or word-level ASR confidence: if a transcript is ambiguous the player, not the checker, verifies what was said.
+
+## v10 — one-click player-confirmed voice answer (supersedes v9 confirmation policy)
+
+After a completed, nonempty valid speech recognition result that differs from the definition, the review now has one **«Ошибка распознавания · мой ответ верный»** button instead of «Исправить распознанный текст вручную» and the narrower suggestion-confirmation button. Pressing it immediately marks that repetition correct on the player's explicit attestation, even if the recognizer's errors are too extensive for the conservative word-alignment suggestions. No words are invented, inserted or automatically approved. Original transcript, recording replay (neural modes), visible-practice alignment suggestions, retry without penalty and the explicit actual-mistake penalty are retained. The answer field remains editable and typed-only answers are still graded exactly.
+
+At hidden recall, the same self-attestation works without showing the definition or correction hints, including after self-confirmed completion. Feedback explicitly says that the answer was credited on the player's confirmation rather than the recognized text. A valid finished nonempty voice result is required; incomplete/interim, cancelled, failed, empty, punctuation-only, nonsense/no-speech and clearly corrupt recognition cannot be self-confirmed. Repeated clicks cannot count twice; the original once-only XP award remains enforced. Model behavior/inference, assets, soundtrack and sound effects are unchanged.
+
+Run node test.cjs voice-review with the running static entry for one-click review tests of the original near-miss and ambiguous rank-matrix speech, explicit attestation vs no auto acceptance, retry and actual mistakes, typed exact checking, hidden recall, no empty/failed/interim/no-speech override, and duplicate XP protection.
+
+## Рабочие ветки
+
+- `main` — стабильная версия; переносим сюда только после проверки.
+- `develop` — единственная рабочая ветка и источник GitHub Pages (корень), сайт автоматически обновляется после push: https://jusiran.github.io/ECHO/.
+- Теги `v1`, `v2`, … сохраняют каждую версию; новые feature-ветки не создаём.

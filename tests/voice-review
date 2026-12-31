@@ -5,11 +5,12 @@ const o={title:'Бинарное отношение',content:expected}
 await a.click('#new')
 await a.evaluate(([expected,heard])=>{
   state.speechMode='web';state.webMicConsent=true;state.voice=false
-  window.reviewTerm={title:'Бинарное отношение',content:expected};window.mockASRText=heard
+  window.reviewTerm={title:'Бинарное отношение',content:expected};window.mockASRText=heard;window.mockFailure=false
   window.realWebListen=webVoiceListen
   webVoiceListen=async callbacks=>{
     callbacks.onactive(()=>{})
     callbacks.onprocessing()
+    if(mockFailure){callbacks.onerror('Не удалось распознать речь.');return}
     const bytes=new ArrayBuffer(3244),v=new DataView(bytes)
     const str=(i,s)=>{for(let j=0;j<s.length;j++)v.setUint8(i+j,s.charCodeAt(j))}
     str(0,'RIFF');v.setUint32(4,bytes.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,3200,true)
@@ -19,8 +20,8 @@ await a.evaluate(([expected,heard])=>{
   state.counts[idOf(reviewTerm)]=2;lesson(reviewTerm,false)
 },[expected,screenshot])
 const getCount=()=>a.evaluate(()=>state.counts[idOf(reviewTerm)])
-const ask=async text=>{await a.evaluate(x=>{mockASRText=x},text);await a.getByRole('button',{name:'Микрофон',exact:true}).click();if(text.trim())await a.click('.prime')}
-const confirmButton=a.getByRole('button',{name:'Да, я произнёс(ла) именно эти слова',exact:true})
+const ask=async text=>{await a.evaluate(x=>{mockASRText=x},text);await a.getByRole('button',{name:'Микрофон',exact:true}).click();await a.getByRole('button',{name:'Проверить',exact:true}).click()}
+const confirmButton=a.getByRole('button',{name:'Ошибка распознавания · мой ответ верный',exact:true})
 await ask(screenshot)
 assert.equal(await getCount(),2,'ASR mismatch not penalized or accepted')
 assert.equal(await a.locator('#voiceReview .voice-raw').innerText(),screenshot,'original unaltered')
@@ -28,8 +29,10 @@ assert.deepEqual(await a.locator('#voiceReview li').allTextContents(),['бена
 assert(await confirmButton.isVisible())
 assert(await a.getByRole('button',{name:'Прослушать мою запись',exact:true}).isVisible())
 await a.getByRole('button',{name:'Прослушать мою запись',exact:true}).click()
-await confirmButton.click()
-assert.equal(await getCount(),3,'only after explicit confirmation')
+await confirmButton.evaluate(el=>{el.click();el.click()})
+assert.equal(await getCount(),3,'one explicit confirmation only, duplicate click ignored')
+assert((await a.locator('#toast').innerText()).includes('по твоему подтверждению'))
+assert(await a.getByRole('button',{name:'Исправить распознанный текст вручную',exact:true}).isHidden())
 await ask(screenshot)
 await a.getByRole('button',{name:'Ошибка распознавания · повторить без штрафа',exact:true}).click()
 assert.equal(await getCount(),3,'neutral retry preserves progress')
@@ -48,12 +51,28 @@ for(const bad of [
 ]){
  await ask(bad)
  assert.equal(await getCount(),2,'bad voice answer gets no XP or progress and no automatic penalty')
- assert(await confirmButton.isHidden(),'unsafe correction not shown: '+bad)
+ assert(await confirmButton.isVisible(),'human attestation is available, not an automatic correction');assert.equal(await a.locator('#voiceReview li').count(),0,'unsafe correction not shown')
  assert(await a.getByRole('button',{name:'Ошибка распознавания · повторить без штрафа'}).isVisible())
  await a.getByRole('button',{name:'Ошибка распознавания · повторить без штрафа'}).click()
 }
-await ask('')
-assert.equal(await getCount(),2);assert(await confirmButton.isHidden())
+for(const invalid of ['', '...', '[музыка]', 'неразборчиво','hello � 日本']){
+ await ask(invalid);assert.equal(await getCount(),2);assert(await confirmButton.isHidden(),'no self-confirmation for empty/corrupted/no-speech')
+ await a.getByRole('button',{name:'Ошибка распознавания · повторить без штрафа',exact:true}).click()
+}
+await a.evaluate(()=>{mockFailure=true;lesson(reviewTerm,false)})
+await a.getByRole('button',{name:'Микрофон',exact:true}).click()
+assert(await confirmButton.isHidden())
+assert.equal(await getCount(),2)
+await a.evaluate(()=>{mockFailure=false;lesson(reviewTerm,false)})
+// Actual ambiguous rank-matrix review: no fuzzy hint, one explicit self-attestation.
+await a.evaluate(()=>{window.rankTerm={title:'Ранг матрицы',content:'Ранг матрицы — это максимальное число линейно независимых строк матрицы.'};lesson(rankTerm,false)})
+await ask('Ранг матрицы это максимальное число линейно зависимых строк матрицы.')
+assert.equal(await a.locator('#voiceReview li').count(),0)
+assert(await confirmButton.isVisible())
+assert.equal(await a.evaluate(()=>state.counts[idOf(rankTerm)]||0),0)
+await confirmButton.click()
+assert.equal(await a.evaluate(()=>state.counts[idOf(rankTerm)]),1)
+
 await a.evaluate(()=>lesson(reviewTerm,false))
 await ask(screenshot)
 await a.getByRole('button',{name:'Это моя ошибка',exact:true}).click()
@@ -62,15 +81,35 @@ await ask(expected)
 assert.equal(await getCount(),2,'exact voice accepted normally')
 await a.evaluate(()=>{state.counts[idOf(reviewTerm)]=5;lesson(reviewTerm,false)})
 await ask(screenshot)
-assert.equal(await getCount(),5);assert(await confirmButton.isHidden(),'hidden recall has no solution suggestions')
+assert.equal(await getCount(),5);assert(await confirmButton.isVisible(),'hidden recall allows explicit attestation but no solution suggestions')
 assert.equal(await a.evaluate(()=>state.xp),0)
 assert.equal(await a.locator('#voiceReview li').count(),0)
 assert(!((await a.locator('main').innerText()).includes('подмножество декартова произведения')),'expected definition not revealed')
-await a.locator('#answer').fill(expected);await a.click('.prime')
-assert.equal(await a.evaluate(()=>state.xp),25,'correct independently edited recall earns XP')
+await confirmButton.evaluate(el=>{el.click();el.click()})
+assert.equal(await a.evaluate(()=>state.xp),25,'self-confirmed recall earns XP once')
+assert((await a.locator('main').innerText()).includes('по твоему подтверждению'))
+assert(!((await a.locator('main').innerText()).includes(expected)),'self-confirmed completion does not expose solution')
 assert.equal(await a.evaluate(()=>state.learned.includes(idOf(reviewTerm))),true)
+await a.evaluate(()=>lesson(reviewTerm,false));await ask(screenshot);await confirmButton.click()
+assert.equal(await a.evaluate(()=>state.xp),25,'no duplicate reward on later self-confirmed recall')
 await a.evaluate(()=>lesson(reviewTerm,false));await ask(expected)
-assert.equal(await a.evaluate(()=>state.xp),25,'no duplicate reward')
+assert.equal(await a.evaluate(()=>state.xp),25,'no duplicate reward on exact repeat')
+await a.evaluate(()=>lesson(reviewTerm,false));await ask(screenshot)
+await a.locator('#answer').fill(expected);await a.getByRole('button',{name:'Проверить',exact:true}).click()
+assert.equal(await a.evaluate(()=>state.xp),25,'manual exact editing remains available')
+// Browser partial/error transcripts cannot offer self-confirmation.
+await a.evaluate(()=>{state.speechMode='browser';state.browserMicConsent=true;window.SpeechRecognition=class{start(){window.rec=this}abort(){}stop(){this.onend()}};state.counts[idOf(reviewTerm)]=1;lesson(reviewTerm,false)})
+await a.getByRole('button',{name:'Микрофон',exact:true}).click()
+await a.evaluate(x=>{const partial=[{transcript:x}];partial.isFinal=false;rec.onresult({results:[partial]});rec.stop()},screenshot)
+await a.getByRole('button',{name:'Проверить',exact:true}).click()
+assert(await confirmButton.isHidden(),'interim-only speech is not eligible')
+await a.getByRole('button',{name:'Ошибка распознавания · повторить без штрафа',exact:true}).click()
+await a.getByRole('button',{name:'Микрофон',exact:true}).click()
+await a.evaluate(x=>{const f=[{transcript:x}];f.isFinal=true;rec.onresult({results:[f]});rec.onerror({error:'network'});rec.onend()},screenshot)
+await a.getByRole('button',{name:'Проверить',exact:true}).click()
+assert(await confirmButton.isHidden(),'failed browser recognition is not eligible')
+assert.equal(await getCount(),1)
+
 const unitCases=[
  ['Вектор имеет координату 2.5 и длину 3.','Вектор имеет координату 25 и длину 3.'],
  ['Формула имеет вид x - y и это разность.','Формула имеет вид x y и это разность.'],
@@ -86,4 +125,4 @@ const unitCases=[
 for(const pair of unitCases)assert.deepEqual(await a.evaluate(([a,b])=>[voiceExact(a,b),voiceReview(a,b).kind],pair),[false,'ambiguous'])
 assert.deepEqual(await a.evaluate(([a,b])=>voiceReview(a,b).kind,[expected,screenshot]),'review')
 assert(await a.evaluate(()=>voiceExact('ЁЖ спит.','еж спит')))
-console.log('PASS: user screenshot four aligned ASR corrections require player confirmation, no penalty on retry, typed exact check, explicit mistake, omissions/negations/substitutions/reordering/numbers/formulas rejected, hidden recall no hints, exact edited recall +25 XP once')
+console.log('PASS: one-click player attestation (near and ambiguous speech), original transcript/replay, no manual correction button, no auto approval, retry/actual error, typed exact, empty/failed/interim/corrupted rejection, hidden recall self-confirmed without hints, duplicate clicks/XP prevented')
