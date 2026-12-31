@@ -12,3 +12,13 @@ The project owner provided the selected MP3; it is included byte-for-byte as `ec
 ## Game sound effects (v6)
 
 **SpritePilot**, CC0 1.0: [Movement](https://spritepilot.com/free-game-assets/sound-effects/movement) (stone and wood footsteps), [Ambient](https://spritepilot.com/free-game-assets/sound-effects/ambient) (campfire), [Interface](https://spritepilot.com/free-game-assets/sound-effects/interface) (page turn, click, menu open/close). Official downloads are freely available. Individual stone and wood footfalls were trimmed from the WAV runs, short fades were applied and the clips encoded to Ogg Vorbis. The five other Ogg files are original downloads. See `echo/audio/sfx/README.md` for direct asset links and checksums. No additional music.
+
+## Browser-local neural voice (v7)
+
+No audio recordings, voice model weights or third-party JS/WASM binaries are bundled for the neural feature. When explicitly selected, the browser fetches pinned, openly available inference runtimes and model artifacts:
+
+- **OpenAI Whisper**, multilingual Small (default, larger download) and Base (lighter): [upstream Small](https://huggingface.co/openai/whisper-small), [upstream Base](https://huggingface.co/openai/whisper-base), both Apache-2.0 on Hugging Face; [ONNX Small](https://huggingface.co/onnx-community/whisper-small/tree/36050c46d777d46dc4b5f43f6d90574fc38f8732) and [ONNX Base](https://huggingface.co/onnx-community/whisper-base/tree/27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c).
+- [Hugging Face Transformers.js 3.8.1](https://github.com/huggingface/transformers.js), Apache-2.0; the published package is loaded from jsDelivr.
+- **Piper Denis Russian voice**, [pinned model card](https://huggingface.co/diffusionstudio/piper-voices/blob/840e38a7e26d813bd6221b78cfbaefa3585b3f71/ru/ru_RU/denis/medium/MODEL_CARD): dataset CC0 from Nabu Casa/OHF Voice. [Piper voice repository](https://huggingface.co/diffusionstudio/piper-voices) declares MIT. No audio sample from the voice repository is bundled.
+- [Mintplex Labs Piper TTS Web 1.0.5](https://github.com/Mintplex-Labs/piper-tts-web) (MIT), [Diffusion Studio Piper WASM 1.0.0](https://github.com/diffusion-studio/piper-wasm) (package MIT; phonemization by eSpeak NG), [ONNX Runtime Web 1.22.0](https://github.com/microsoft/onnxruntime) (MIT). Their public CDN distributions remain subject to upstream notices and licenses; no third-party binaries are redistributed by ECHO.
+- Temporary integration test speech: [Google FLEURS Russian validation corpus](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0); not included in the repository or deployed site.
