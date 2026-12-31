@@ -1,4 +1,16 @@
-const fs=require('fs'),read=p=>fs.readFileSync('echo/'+p,'utf8')
-let data={}
-for(let file of fs.readdirSync('echo/art'))data[file.split('.')[0]]='data:image/'+file.split('.')[1]+';base64,'+fs.readFileSync('echo/art/'+file).toString('base64')
-fs.writeFileSync('ECHO.html',read('index.html').replace('/*ASSETS*/',JSON.stringify(data)).replace('/*GAME*/',['world','hub','render','ui','word','voice','study'].map(x=>fs.existsSync('echo/'+x+'.js')?read(x+'.js'):'').join('\n')))
+const fs=require('fs'),path=require('path'),read=p=>fs.readFileSync('echo/'+p,'utf8')
+const inline={},external={}
+for(const file of fs.readdirSync('echo/art')){
+ const key=file.split('.')[0],ext=file.split('.')[1];inline[key]='data:image/'+ext+';base64,'+fs.readFileSync('echo/art/'+file).toString('base64');external[key]='echo/art/'+encodeURIComponent(file)
+}
+// Do not ship an invented or unauthorised recording. Only place an actual
+// verified CC0 artist-distributed Quiet Village 1 MP3 at this explicit path.
+const soundtrack='echo/audio/quiet-village-1.mp3',hasTrack=fs.existsSync(soundtrack)
+const bundledInline=hasTrack?{url:'data:audio/mpeg;base64,'+fs.readFileSync(soundtrack).toString('base64')}:null
+const bundledExternal=hasTrack?{url:soundtrack}:null
+const code=['world','hub','render','music','ui','word','voice','study'].map(x=>read(x+'.js')).join('\n')
+function build(assets,music){return read('index.html').replace('/*ASSETS*/',JSON.stringify(assets)).replace('/*MUSIC*/',JSON.stringify(music)).replace('/*GAME*/',code)}
+fs.writeFileSync('ECHO.html',build(inline,bundledInline))
+// Static web entry: the same game, but browser-cacheable same-origin images
+// and soundtrack rather than a 13+ MB single inline resource.
+fs.writeFileSync('index.html',build(external,bundledExternal))

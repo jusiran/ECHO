@@ -1,0 +1,1437 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>ECHO • Дом странников</title>
+<style>body{margin:0;background:#110913;color:#ffe0b0;overflow:hidden}canvas{display:block;width:100vw;height:100vh} [hidden]{display:none!important}</style>
+<canvas id="world"></canvas>
+<!--UI-->
+<style>
+*{box-sizing:border-box}body,button,input,textarea{font:18px Georgia,"Times New Roman",serif}
+button,select{cursor:pointer;color:#f8d7ac;border:1px solid #995947;background:#411d2b;padding:10px 18px;border-radius:4px}
+button:hover,button:focus-visible,.prime{background:#ecc295;color:#2d101a;border-color:#ffc984}
+.prime:hover{background:#ffe0ad}button:disabled{opacity:.52;cursor:default}
+#menu,#veil,#end{position:fixed;inset:0;display:grid;place-items:center;background:#140c15}
+#board{width:min(100vw,177.68vh);aspect-ratio:1672/941;background-size:100% 100%;position:relative}
+#board button{position:absolute;left:11%;width:33%;height:10%;color:transparent;border:none;background:transparent}
+#board button:hover,#board button:focus-visible{background:#ffbf6030;box-shadow:0 0 30px #fcac5833}
+#board #load{top:91%;color:#eabf98;height:6%;font-size:clamp(14px,1.66vw,28px)}
+#veil{background:#110913ac;backdrop-filter:blur(4px)}
+article{width:min(680px,94vw);max-height:91vh;overflow:auto;background:radial-gradient(ellipse at top,#492332,#22121f 74%);border:1px solid #dfaa76;outline:1px solid #8b5345;outline-offset:5px;padding:26px 34px;box-shadow:0 15px 80px #08030c;line-height:1.45}
+h1,h2{font-weight:normal;margin:8px 0 20px;color:#ffe1b3}h1{font-size:34px}
+small,.sub{color:#d39d80;letter-spacing:1px;font-size:15px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:15px 0}
+#close{float:right;padding:0 9px;font-size:25px}
+.entry{display:block;width:100%;margin:12px 0;text-align:left;overflow-wrap:anywhere;line-height:1.4;padding:14px;border:1px solid #885445}
+.entry span{display:block;font-size:16px;margin-top:5px;opacity:.86}
+textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat;border:1px solid #ac785d}
+#quick{position:fixed;bottom:2.5%;right:2%;display:flex;gap:6px}
+#quick button{padding:0;background-size:cover;width:clamp(52px,5.6vw,89px);aspect-ratio:.8;border:none;clip-path:polygon(15% 0,85% 0,100% 14%,100% 66%,80% 82%,75% 100%,25% 100%,20% 82%,0 66%,0 14%)}
+#quick button:hover{filter:brightness(1.45)}
+#toast{position:fixed;bottom:13%;left:50%;transform:translateX(-50%);background:#230f1bf5;border:1px solid #eabb85;padding:12px 22px;z-index:5}
+#quote{background:#f2cc9c;color:#331621;padding:22px;font-size:23px;border-radius:2px;overflow-wrap:anywhere}
+#status{color:#ffd590;overflow-wrap:anywhere}
+.music-settings{border:1px solid #885445;padding:12px 16px;margin:12px 0}.music-settings legend{color:#ffe1b3;padding:0 7px}.music-settings a{color:#f6cb90}.music-settings .sub{overflow-wrap:anywhere}.music-settings input[type=range]{max-width:45%;vertical-align:middle}.music-settings .row{margin:8px 0}
+</style>
+<nav id="quick" hidden></nav>
+<section id="menu"><div id="board">
+<button style="top:37%" id="new">Новая игра</button><button style="top:50%" id="continue">Продолжить</button>
+<button style="top:62%" id="settings">Настройки</button><button style="top:74%" id="exit">Выход</button>
+<button id="load">✧　Загрузить определения</button></div></section>
+<section id="end" hidden><div><h1>E C H O</h1><p>Теперь можно закрыть вкладку.</p><button onclick="this.closest('section').hidden=true">В меню</button></div></section>
+<section id="veil" hidden><article><button id="close" aria-label="Закрыть">×</button><small>✦　E C H O　 /　 ДОМ СТРАННИКОВ</small><main></main></article></section>
+<div id="toast" hidden></div>
+<script>
+'use strict'
+const sources={"archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, art={}, $=s=>document.querySelector(s)
+async function start(){
+ await Promise.all(Object.entries(sources).map(async([key,url])=>{let img=art[key]=new Image;img.src=url;await img.decode()}))
+ init();boot();requestAnimationFrame(frame)
+}
+const canvas = $('#world'), keys = new Set(), hudCanvas=document.createElement('canvas'), worldShade=document.createElement('div'), sceneCanvas=document.createElement('canvas')
+sceneCanvas.id='sceneCanvas';sceneCanvas.setAttribute('aria-hidden','true');sceneCanvas.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;display:block';canvas.style.position='fixed';canvas.style.inset='0';canvas.before(sceneCanvas);hudCanvas.id='hudCanvas';hudCanvas.setAttribute('aria-hidden','true');hudCanvas.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;display:block';worldShade.id='worldShade';worldShade.setAttribute('aria-hidden','true');worldShade.style.cssText='position:fixed;inset:0;pointer-events:none';canvas.after(worldShade,hudCanvas)
+const hudContext=hudCanvas.getContext('2d'), sceneContext=sceneCanvas.getContext('2d',{alpha:false})
+let c = canvas.getContext('2d'), renderScale=1, lastHudAt=-Infinity, lastHudState='', lastSceneKey=''
+const spawn = () => ({ x: 610, y: 2970, face: 1 }),
+  cam = { x: 0, y: 0 }
+let p = spawn(),
+  objects = [],
+  paused = false,
+  W,
+  H,
+  last = 0,
+  t = 0,
+  stride = 0,
+  moving = false
+function resize() {
+  let scale = Math.max(
+    innerWidth / 1800,
+    innerHeight / 1040,
+    Math.min(innerWidth / 1600, innerHeight / 880),
+  )
+  W = innerWidth / scale
+  H = innerHeight / scale
+  let d = Math.min(2, devicePixelRatio) * scale
+  renderScale=d
+  canvas.width = W * d
+  canvas.height = H * d
+  hudCanvas.width=canvas.width;hudCanvas.height=canvas.height;sceneCanvas.width=canvas.width;sceneCanvas.height=canvas.height;lastSceneKey='';lastHudAt=-Infinity;lastHudState=''
+  sceneContext.setTransform(d,0,0,d,0,0);sceneContext.imageSmoothingEnabled=true;sceneContext.imageSmoothingQuality='low'
+  worldShade.style.background=`radial-gradient(circle at 50% 55%,rgba(16,5,24,0) ${innerHeight*.34}px,rgba(14,6,19,.49) ${innerWidth*.74}px)`
+  hudContext.setTransform(d,0,0,d,0,0);hudContext.imageSmoothingEnabled=true;hudContext.imageSmoothingQuality='low'
+  c.setTransform(d, 0, 0, d, 0, 0)
+  c.imageSmoothingEnabled = true
+  // World images are pre-rasterized at display density. Bilinear sampling
+  // here is just for fractional-pixel camera translations.
+  c.imageSmoothingQuality = 'low'
+}
+resize()
+onresize = resize
+onblur = () => keys.clear()
+onkeyup = (e) => keys.delete(e.code)
+onkeydown = (e) => {
+  const editing = e.target instanceof Element && (e.target.matches('input,textarea,select') || e.target.isContentEditable)
+  if (editing && e.code !== 'Escape') return
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+  if (!paused) keys.add(e.code)
+  if (!e.repeat) action(e)
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+function update(dt) {
+  let dx = +keys.has('KeyD') - keys.has('KeyA'),
+    dy = +keys.has('KeyS') - keys.has('KeyW')
+  let dist = (dt * 300) / (Math.hypot(dx, dy) || 1),
+    x = p.x,
+    y = p.y
+  if (dx) p.face = dx
+  if (valid(x + dx * dist, y)) p.x += dx * dist
+  if (valid(p.x, y + dy * dist)) p.y += dy * dist
+  let delta = Math.hypot(x - p.x, y - p.y)
+  moving = delta > 0
+  stride += delta / 30
+  let k = 1 - Math.exp(-10 * dt)
+  cam.x += (clamp(p.x - W / 2, 0, 1800 - W) - cam.x) * k
+  cam.y += (roomCameraY() - cam.y) * k
+}
+function frame(ms) {
+  let dt = Math.min(.12, Math.max(0, (ms - last) / 1000))
+  last = ms
+  if (!paused) {
+    t += dt
+    // Movement advances in bounded collision-safe substeps instead of
+    // slowing to half speed whenever a frame exceeds 34 ms.
+    const n=Math.max(1,Math.ceil(dt/.025));for(let i=0;i<n;i++)update(dt/n)
+    draw()
+  }
+  requestAnimationFrame(frame)
+}
+function glow(x,y,r,a=.25){cachedGlow(x,y,r,a)}
+function actor(o){paintInfo(spriteInfo(o))}
+function draw(){
+  paintSceneLayer();c.clearRect(0,0,W,H);c.save();c.translate(-cam.x,-cam.y)
+  paintPlayer();paintAtmosphere();c.restore();paintHUD()
+}
+
+function paintHUD(){
+  // HUD has an independent compositor layer. Canvas text/measureText can
+  // otherwise force the large Retina world to finish rasterizing after
+  // every frame. Static HUD stays untouched; only changes update it.
+  const now=performance.now(), o=near(), key=[floor(),state.xp,Math.round(p.x/9),Math.round(p.y/9),Math.round(cam.x/10),Math.round(cam.y/10),o?.id||''].join('|')
+  if(key===lastHudState || now-lastHudAt<1000/30)return
+  lastHudState=key;lastHudAt=now
+  const previous=c;c=hudContext
+  try{c.setTransform(renderScale,0,0,renderScale,0,0);c.clearRect(0,0,W,H);hud()}finally{c=previous}
+}
+
+function paintSceneLayer(){
+  // When the camera is settled, the 4-megapixel room texture is identical.
+  // Keep that layer on the compositor and update only the much smaller
+  // moving actor and dust layer. Subpixel lerp jitter is bounded to <1px.
+  const key=[Math.round(cam.x*renderScale),Math.round(cam.y*renderScale),sceneCanvas.width,sceneCanvas.height].join('|')
+  if(key===lastSceneKey&&sceneCache)return
+  ensureSceneCache();lastSceneKey=key
+  const previous=c;c=sceneContext;c.save();c.translate(-cam.x,-cam.y)
+  try{paintCachedWorld()}finally{c.restore();c=previous}
+}
+
+const names = ['Библиотека', 'Залы развития', 'Центральный зал'], stairs = 1190
+const floor = () => clamp(Math.floor((p.y - 195) / 1100), 0, 2)
+const labels = {
+  map:'Карта хаба', bar:'Последний привал', sofa:'Отдохнуть', book:'Книга определений',
+  board:'Учебный зал', bench:'Мастерская', globe:'Зал развития', shelf:'Книжный шкаф',
+  reading:'Читальный стол', tea:'Стол путников', cabinet:'Архив чертежей', crate:'Ящик находок',
+}
+const story = {
+  reading:'На столе лежат записи путников, которые поднимались сюда учиться. В каждом новом мире их страницы пополняются.',
+  tea:'Тёплая кружка, свеча и несколько записок с рассказами о странствиях. Здесь можно сделать передышку.',
+  cabinet:'Ящики подписаны названиями далёких миров. Внутри — карты, заметки и схемы механизмов.',
+  crate:'Свёртки с картами и старые книги ждут новых экспедиций. Похоже, Навигатор планирует следующий маршрут.',
+}
+const lights = [
+  [[260,460,155],[640,535,140],[878,586,190],[1550,490,155],[1600,790,165],[165,850,120]],
+  [[250,540,160],[365,665,130],[854,590,175],[1430,470,180],[1580,820,135]],
+  [[225,515,190],[500,810,130],[875,590,210],[1500,535,180],[1620,785,150],[285,825,130]],
+]
+function init() {
+  function place(level,id,x,y,w,d,h=0,extra={}){
+    const o={id,x,y:y+level*1100,w,d,h,npc:!!h,...extra};objects.push(o);return o
+  }
+  const propAt=(l,id,x,y,w,d,extra={})=>place(l,id,x,y,w,d,0,extra)
+  // I — central hall: map, inn and resting alcoves. The centre-to-stairs
+  // aisle is kept genuinely walkable. All coordinates represent contact.
+  place(2,'map',875,690,342,80)
+  place(2,'navigator',702,603,54,23,214)
+  propAt(2,'bar',315,559,438,80)
+  propAt(2,'sofa',1510,623,348,63)
+  propAt(2,'tea',255,882,155,44)
+  propAt(2,'chair',105,917,155,49)
+  propAt(2,'stool',360,930,83,32)
+  propAt(2,'tea',515,930,140,44)
+  propAt(2,'stool',605,982,78,27)
+  propAt(2,'stool',735,900,77,29)
+  propAt(2,'crate',960,966,127,39)
+  propAt(2,'tea',1640,808,135,39)
+  propAt(2,'chair',1450,922,170,54)
+  propAt(2,'stool',1605,936,76,27)
+  propAt(2,'lantern',1005,555,65,21)
+  propAt(2,'plant',1700,545,135,33)
+  // II — training, quiet reading, workshop. More small silhouettes give
+  // material scale to the tall architecture, not a row of giant cardboard.
+  propAt(1,'board',360,518,370,44)
+  propAt(1,'globe',854,666,183,50)
+  propAt(1,'bench',1500,575,395,70)
+  propAt(1,'reading',270,724,204,49)
+  propAt(1,'stool',400,840,78,30)
+  propAt(1,'crate',510,922,150,42)
+  propAt(1,'chair',110,932,152,52)
+  propAt(1,'tea',765,900,130,39)
+  propAt(1,'lantern',1010,530,70,23)
+  propAt(1,'cabinet',1575,837,210,55)
+  propAt(1,'crate',1450,976,140,37)
+  propAt(1,'stool',1370,710,72,25)
+  propAt(1,'crate',1060,940,104,34)
+  propAt(1,'plant',1680,970,135,35)
+  // III — library: readable seating and shelves at the actual wall base.
+  propAt(0,'book',878,686,342,75)
+  place(0,'archivist',635,593,52,22,242)
+  for(const [x,w] of [[225,290],[530,275],[1510,300]]) propAt(0,'shelf',x,475,w,36)
+  propAt(0,'reading',270,748,200,53)
+  propAt(0,'chair',102,910,145,48)
+  propAt(0,'stool',360,920,78,29)
+  propAt(0,'crate',520,969,138,39)
+  propAt(0,'crate',554,858,108,32)
+  propAt(0,'chair',1005,936,125,44)
+  propAt(0,'stool',430,819,78,26)
+  propAt(0,'lantern',1015,532,70,23)
+  propAt(0,'cabinet',1550,795,230,54)
+  propAt(0,'tea',1450,951,140,42)
+  propAt(0,'plant',1700,969,132,34)
+  // Former 'foreground' pots were drawn beyond their physical footprint.
+  // These grounded plants are ordinary collidable, depth-sorted objects.
+  for(let j=0;j<3;j++) {
+    propAt(j,'plant',84,690,138,35)
+    if(j!==0)propAt(j,'plant',1710,698,130,35)
+    propAt(j,'plant',36,1005,166,43,{edge:true})
+    propAt(j,'plant',1770,1005,166,43,{edge:true})
+  }
+  objects.sort((a,b)=>a.y-b.y)
+  snap()
+}
+function roomCameraY(){
+  const f=floor(),local=p.y-f*1100
+  if(local<455||local>1015) return clamp(p.y-H*.63,0,Math.max(0,3300-H))
+  // Show the tall architecture from the floor into the gallery, rather
+  // than cropping the entire arch above the avatar's head.
+  return clamp(f*1100+clamp(local-H*.81,0,Math.max(0,1100-H)),0,Math.max(0,3300-H))
+}
+function snap(){cam.x=clamp(p.x-W/2,0,Math.max(0,1800-W));cam.y=roomCameraY()}
+function valid(x,y){
+  if(x<85||x>1715||y<455||y>3215)return false
+  let v=y%1100
+  if(v<455||v>1015)return Math.abs(x-stairs)<96
+  return !objects.some(o=>((x-o.x)/(o.w*.46+18))**2+((y-o.y+o.d*.62)/o.d)**2<1)
+}
+function near(){return objects.filter(o=>labels[o.id]&&Math.hypot((p.x-o.x)/(o.w*.5+80),(p.y-o.y+20)/(o.d+100))<1)
+  .sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]}
+function imageForProp(id){
+  return art[id] || ({tea:art.globe,chair:art.sofa,stool:art.crate,reading:art.book,cabinet:art.shelf,lantern:art.globe,crate:art.bench}[id])
+}
+function prop(o){
+  const s=spriteInfo(o);if(!s)return
+  const {img,w,h,x,y,depth}=s, a=spriteSurface(img,w,h,depth)
+  c.drawImage(drawable(a.shadow),x-a.px,y-a.py,a.shadow.w,a.shadow.h)
+  if(['map','book','tea','reading','lantern','bar'].includes(o.id))glow(o.x,o.y-h*.73,Math.min(185,w*.65),.14+.025*Math.sin(t*4+o.x))
+  c.drawImage(drawable(a.sprite),x,y,w,h)
+  if(['map','book','lantern'].includes(o.id))glow(o.x,o.y-h*.78,Math.min(62,w*.38),.22+.055*Math.sin(t*5+o.x))
+}
+function line(x1,y1,x2,y2,stroke,w=2){c.strokeStyle=stroke;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
+function ellipse(x,y,rx,ry,fill,stroke,width=1){c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
+function floorGlow(x,y,rx,ry,strength=.19){c.save();c.translate(x,y);c.scale(1,ry/rx);const g=c.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,`rgba(255,154,67,${strength})`);g.addColorStop(.4,`rgba(200,100,60,${strength*.55})`);g.addColorStop(1,'rgba(200,100,60,0)');c.fillStyle=g;c.fillRect(-rx,-rx,2*rx,2*rx);c.restore()}
+function star(x,y,r,points=8){c.beginPath();for(let i=0;i<points*2;i++){let a=-Math.PI/2+i*Math.PI/points,rr=i%2?r*.38:r;c[i?'lineTo':'moveTo'](x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.closePath()}
+function rug(x,y,rx,ry,palette){
+  c.save();c.translate(x,y);c.scale(1,ry/rx)
+  // Wool rug in perspective: woven borders, compass embroidery, tassels.
+  const [base,edge]=palette;ellipse(0,5,rx+7,rx+7,'#210f1baa');ellipse(0,0,rx,rx,base,'#26121b',5)
+  for(const [f,w] of [[.98,2.4],[.935,2.2],[.86,3.8],[.79,1.2]])ellipse(0,0,rx*f,rx*f,null,edge,w)
+  for(let i=0;i<48;i++){c.save();c.rotate(i*Math.PI/24);c.fillStyle=edge;c.fillRect(rx*.892,-2,rx*.04,4);c.restore()}
+  c.fillStyle='#b5735577';c.strokeStyle=edge;c.lineWidth=2.3;star(0,0,rx*.64);c.fill();c.stroke();ellipse(0,0,rx*.19,rx*.19,null,edge,2)
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;const px=Math.cos(a)*rx*.72,py=Math.sin(a)*rx*.72;star(px,py,rx*.043,4);c.fillStyle=edge;c.fill()}
+  // A subtle deterministic weave (small, not pixel-pattern aliasing).
+  c.globalAlpha=.055;for(let i=-Math.floor(rx);i<rx;i+=7){let span=Math.sqrt(Math.max(0,rx*rx-i*i));line(i,-span,i,span,'#efd2a8',.8)}
+  c.globalAlpha=.075;for(let i=0;i<320;i++){const a=i*2.399963,r=rx*Math.sqrt(((i*97)%2203)/2203),xx=Math.cos(a)*r,yy=Math.sin(a)*r;c.fillStyle=i%3?'#dca58a':'#190e19';c.fillRect(xx,yy,1.8,1.3)}
+  c.restore()
+}
+function runner(x,y,w,h){
+  c.save();c.translate(x,y);c.fillStyle='#210d19a8';c.fillRect(-w/2-3,-h/2+5,w+6,h+7);c.fillStyle='#512133d9';c.fillRect(-w/2,-h/2,w,h);c.lineWidth=2;c.strokeStyle='#c08760';c.strokeRect(-w/2+5,-h/2+5,w-10,h-10);c.strokeRect(-w/2+13,-h/2+11,w-26,h-22)
+  for(let j=-h/2+29;j<h/2-20;j+=35){c.save();c.translate(0,j);c.scale(1,.49);star(0,0,17,4);c.fillStyle='#bd8764a0';c.fill();c.restore()}
+  for(let i=-w/2+3;i<w/2;i+=8){line(i,-h/2,i,-h/2-5,'#c38b65',1);line(i,h/2,i,h/2+5,'#c38b65',1)}c.restore()
+}
+function ladder(y){
+  c.save();c.translate(stairs,y)
+  // Recessed stone-and-oak stairwell, tapered into the gallery; the
+  // actual walkable corridor remains at x = stairs, never a fake prop.
+  const outline=(pad=0)=>{c.beginPath();c.moveTo(-111-pad,-8);c.lineTo(111+pad,-8);c.lineTo(151+pad,546);c.lineTo(-151-pad,546);c.closePath()}
+  outline(16);c.fillStyle='#160b15';c.fill();outline(5);c.fillStyle='#4b3031';c.fill()
+  const tile=art.hall,sy=Math.floor(tile.height*.70),sw=Math.floor(tile.width*.28),sh=Math.floor(tile.height*.08)
+  for(let i=0;i<27;i++){
+    const yy=i*20,w=100+i*1.35, g=c.createLinearGradient(-w,yy,w,yy)
+    ;['#35232b','#795448','#987259','#785044','#33212a'].forEach((col,j)=>g.addColorStop(j/4,col))
+    c.fillStyle='#1b1018';c.fillRect(-w-5,yy,w*2+10,20);c.fillStyle=g;c.fillRect(-w,yy,w*2,13)
+    // Real textured stone/wood treads, subtly varied rather than repeated
+    // perfectly flat rectangles. Each texture sample stays in its tread.
+    c.save();c.globalAlpha=.46;c.drawImage(tile,Math.floor((i%5)*tile.width*.11),sy,sw,sh,-w,yy,w*2,13);c.restore()
+    c.fillStyle='#50353a';c.fillRect(-w,yy+13,w*2,5);line(-w,yy+1,w,yy+1,'#d59b6d84',1.25);line(-w,yy+18,w,yy+18,'#120b13',1.5)
+    for(let k=0;k<4;k++)line(-w+18+k*w*.45,yy+4,-w+36+k*w*.45,yy+9,'#43273065',.8)
+    // side stone blocks get taller and wider near the viewer
+    for(const dir of [-1,1]){const xx=dir*(w+8);c.fillStyle=i%2?'#65453c':'#51383a';c.fillRect(xx-(dir<0?15:0),yy,15,18);line(xx-(dir<0?15:0),yy,xx+(dir>0?15:0),yy,'#9b6b58',1.1)}
+  }
+  // Deep upper shadow softens the transition into the dark gallery.
+  const dark=c.createLinearGradient(0,0,0,310);dark.addColorStop(0,'#1c10217a');dark.addColorStop(1,'#1c102100');c.fillStyle=dark;outline();c.fill()
+  for(const dir of [-1,1]){
+    line(dir*121,-8,dir*160,548,'#1a1017',19);line(dir*121,-8,dir*160,548,'#77483a',13);line(dir*119,-8,dir*158,548,'#c38b63',3.3)
+    for(let i=0;i<=12;i++){
+      const yy=i*45, xx=dir*(121+39*i/12), post=i%3===0
+      c.fillStyle='#1e131b';c.fillRect(xx-(post?12:5),yy-11,post?24:10,post?33:26);c.fillStyle=post?'#916149':'#624137';c.fillRect(xx-(post?8:3),yy-8,post?16:6,post?28:20)
+      line(xx-(post?8:3),yy-8,xx+(post?8:3),yy-8,'#d4a176',post?2.3:1.2)
+      if(post){ellipse(xx,yy-9,6.3,4,'#b47a56','#27151d',1.3);if(i%6===0){glow(xx,yy-21,78,.28);ellipse(xx,yy-24,4.4,9,'#ffe0a2','#f9a755',1)}}
+    }
+  }
+  // Bottom newel posts and a shared stone threshold anchor the staircase
+  // to the floor, avoiding the appearance of an isolated elevator panel.
+  c.fillStyle='#2d1e26';c.fillRect(-172,541,344,12);line(-172,541,172,541,'#9a6955',2.4)
+  for(const x of [-159,159]){c.fillStyle='#1e131b';c.fillRect(x-15,520,30,31);c.fillStyle='#8c5c46';c.fillRect(x-11,519,22,28);line(x-11,519,x+11,519,'#d4a177',2.8)}
+  c.restore()
+}
+function drawMural(f,x,y){
+  const key=['wall_library','wall_workshop','wall_hall'][f],img=art[key]
+  if(img)c.drawImage(img,x,y,1850,440)
+  else c.drawImage(art.hall,0,0,art.hall.width,Math.round(art.hall.height*396/1024),x,y,1850,440)
+}
+function wallJoin(y){
+  let g=c.createLinearGradient(0,y+395,0,y+470);g.addColorStop(0,'#1b0e1900');g.addColorStop(.52,'#21111b75');g.addColorStop(1,'#1b0e1900');c.fillStyle=g;c.fillRect(0,y+395,1800,75)
+  c.fillStyle='#291922';c.fillRect(0,y+423,1800,13);line(0,y+423,1800,y+423,'#9b6150ad',2);line(0,y+436,1800,y+436,'#160d16',2)
+}
+function ground(transparent=false){
+  if(!transparent){c.fillStyle='#130b14';c.fillRect(0,0,1800,3300)}
+  for(let f=0;f<3;f++){
+    const y=f*1100
+    if(y>cam.y+H||y+1100<cam.y)continue
+    const img=art.hall,sy=Math.round(img.height*395/1024)
+    c.save();if(transparent){c.beginPath();c.rect(0,y+440,1800,660);c.clip()}
+    c.drawImage(img,0,sy,img.width,img.height-sy,0,y+420,1800,680)
+    // Distinct atmospheric treatment for floors, retaining one consistent
+    // stone texture and palette.
+    c.fillStyle=['#31182d1f','#351f2818','#270e1514'][f];c.fillRect(0,y+420,1800,680)
+    c.restore();if(!transparent)drawMural(f,-25+(cam.x+W/2-900)*.018,y);wallJoin(y)
+    const lightEdge=c.createLinearGradient(0,y+423,0,y+1130);lightEdge.addColorStop(0,'#190c1885');lightEdge.addColorStop(.25,'#1b0f1920');lightEdge.addColorStop(.72,'#220d1914');lightEdge.addColorStop(1,'#120a15b5');c.fillStyle=lightEdge;c.fillRect(0,y+423,1800,677)
+    if(f===2){rug(875,y+680,314,170,['#642333d8','#c78e60']);rug(265,y+891,210,95,['#4a2534c3','#a9735d']);rug(1500,y+884,235,105,['#4e2537d4','#a8765d'])}
+    else if(f===1){rug(854,y+661,253,135,['#55243bd4','#bf8d6a']);runner(321,y+771,208,210);rug(1540,y+844,196,93,['#492538d4','#a4765f'])}
+    else {rug(878,y+676,275,145,['#4d2441e0','#c18b67']);rug(266,y+781,220,99,['#54283bc4','#b98365']);runner(1510,y+825,221,225)}
+    for(const [lx,ly,rr] of lights[f])floorGlow(lx,y+ly,rr,rr*.48,.18+.025*Math.sin(t*3+lx))
+  }
+  for(const y of [1015,2115])if(cam.y+H>y-20&&cam.y<y+560)ladder(y)
+}
+function railing(x1,x2,y){
+  if(x2<=x1)return
+  // Front balcony rail is anchored to the floor edge. It obscures the
+  // avatar only when the avatar walks behind it; there is a gap at stairs.
+  c.save();c.fillStyle='#0f0913b8';c.fillRect(x1,y+54,x2-x1,22)
+  c.fillStyle='#2d1920';c.fillRect(x1,y+45,x2-x1,14);line(x1,y+45,x2,y+45,'#ad7354',2.4)
+  for(let x=x1+20;x<x2-10;x+=41){c.fillStyle='#180e16';c.fillRect(x-6,y+5,12,42);c.fillStyle='#6b4136';c.fillRect(x-4,y+6,8,39);line(x-2,y+8,x-2,y+43,'#a16c4e',1.8);ellipse(x,y+20,7,9,'#71483c','#2b1a20',1)}
+  c.fillStyle='#160d15';c.fillRect(x1-2,y-2,x2-x1+4,15);c.fillStyle='#8c5542';c.fillRect(x1,y,x2-x1,6);line(x1,y,x2,y,'#d29d6d',1.8)
+  for(let x=x1+4;x<=x2;x+=Math.max(1,(x2-x1)/Math.max(1,Math.round((x2-x1)/240)))){c.fillStyle='#201219';c.fillRect(x-10,y-9,20,70);c.fillStyle='#704c3e';c.fillRect(x-7,y-7,14,66);line(x-5,y-7,x+7,y-7,'#dcac7a',2)}
+  c.restore()
+}
+function staticForeground(){
+  for(let f=0;f<3;f++){
+    const y=f*1100
+    if(y+1010>=cam.y-85&&y+1010<=cam.y+H+100){
+      if(f<2){railing(0,stairs-166,y+1000);railing(stairs+166,1800,y+1000)}else railing(0,1800,y+1000)
+    }
+    if(y+200>=cam.y-160&&y+200<cam.y+H){
+      // Chandeliers are genuinely suspended from a drawn chain into the
+      // architecture, not ground-level sprites with fake floating pots.
+      if(art.chandelier&&f!==2){const img=art.chandelier,w=175,h=w*img.height/img.width,x=f===0?1040:880;line(x,y-30,x,y+14,'#170e17',5);c.drawImage(img,x-w/2,y+10,w,h);glow(x,y+10+h*.76,130,.13+.02*Math.sin(t*4))}
+    }
+  }
+}
+
+/* Backdrop cache, accurate foot-contact shadows, and small player layer.
+   Static art is rasterized once at display density instead of scaled and
+   reconstructed on every requestAnimationFrame. */
+let sceneCache=null, sceneCacheScale=0, glowTile=null, vignetteTile=null, spriteCache=new Map(), footCache=new Map()
+function newSurface(w,h,scale=1){
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(w*scale));canvas.height=Math.max(1,Math.ceil(h*scale));
+  const context=canvas.getContext('2d');context.setTransform(scale,0,0,scale,0,0);context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high';return {canvas,context,w,h,scale}
+}
+function bitmapReady(surface){
+  // Immutable snapshots let Chromium reuse a decoded/rasterized texture;
+  // avoid a live canvas dependency and forced CPU-to-GPU synchronization.
+  if(typeof createImageBitmap==='function')createImageBitmap(surface.canvas).then(bitmap=>{if(surface.retired)bitmap.close();else surface.image=bitmap}).catch(()=>{})
+  return surface
+}
+const drawable=surface=>surface.image||surface.canvas
+function onSurface(surface,callback){const previous=c;c=surface.context;try{return callback()}finally{c=previous}}
+function retireSurface(s){if(s){s.retired=true;s.image?.close();s.image=null}}
+function releaseRenderCache(){if(sceneCache)for(const s of [...sceneCache.layers,...sceneCache.murals])retireSurface(s);for(const m of spriteCache.values())for(const item of m.values()){retireSurface(item.sprite);retireSurface(item.shadow)}sceneCache=null;spriteCache.clear()}
+function getGlowTile(){
+  if(!glowTile){glowTile=newSurface(128,128);onSurface(glowTile,()=>{let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,144,50,1)');g.addColorStop(1,'#ff762000');c.fillStyle=g;c.fillRect(0,0,128,128)})}return glowTile
+}
+function cachedGlow(x,y,r,a=.25){if(r<=0||a<=0)return;const tile=getGlowTile();c.save();c.globalAlpha=a;c.drawImage(drawable(tile),x-r,y-r,r*2,r*2);c.restore()}
+function alphaFeet(img){
+  if(footCache.has(img))return footCache.get(img)
+  const surface=newSurface(img.width,img.height);surface.context.drawImage(img,0,0);const {data}=surface.context.getImageData(0,0,img.width,img.height)
+  const w=img.width,h=img.height,cy=new Int32Array(w);cy.fill(-1);let bottom=-1
+  for(let x=0;x<w;x++){for(let y=h-1;y>=0;y--){if(data[(y*w+x)*4+3]>=96){cy[x]=y;bottom=Math.max(bottom,y);break}}}
+  // The actual lower envelope, including feet at slightly different
+  // heights in perspective. A narrow, scale-aware range avoids drawing
+  // fake shadows beneath the armrest or lampshade.
+  const depth=Math.max(3,Math.min(h*.11,w*.18));const contacts=[];let start=-1,last=-1,ys=[]
+  function flush(){if(start<0)return;const average=ys.reduce((s,v)=>s+v,0)/ys.length;contacts.push({l:start/w,r:(last+1)/w,y:(average+1)/h});start=last=-1;ys=[]}
+  for(let x=0;x<w;x++){
+    const near=cy[x]>=bottom-depth&&cy[x]>=0
+    if(near){if(start<0){start=x;last=x;ys=[cy[x]]}else if(x-last<=3&&Math.abs(cy[x]-ys[ys.length-1])<=depth*.65+1){last=x;ys.push(cy[x])}else{flush();start=last=x;ys=[cy[x]]}}
+    else if(start>=0&&x-last>2)flush()
+  }flush()
+  const valid=contacts.filter(o=>o.r-o.l>=Math.max(.008,2/w));const result={bottom:(bottom+1)/h,contacts:valid.length?valid:[{l:.45,r:.55,y:(bottom+1)/h}]};footCache.set(img,result);return result
+}
+function spriteSurface(img,w,h,depth){
+  const scale=sceneCacheScale||Math.min(2.4,renderScale)
+  let maps=spriteCache.get(img);if(!maps){maps=new Map();spriteCache.set(img,maps)}
+  const k=`${w}|${h}|${depth}|${scale}`;if(maps.has(k))return maps.get(k)
+  const surface=newSurface(w,h,scale);surface.context.drawImage(img,0,0,w,h)
+  const feet=alphaFeet(img),px=12,py=10,shadow=newSurface(w+2*px,h+2*py+Math.max(14,depth*.20),scale)
+  onSurface(shadow,()=>{
+    // Contact shadows directly touch each opaque foot segment. Softness
+    // spreads behind and under that segment; there is no detached central
+    // ellipse and no second dark blob.
+    for(const f of feet.contacts){
+      const cx=px+(f.l+f.r)*w/2,cy=py+f.y*h-.9,rx=Math.max(2.3,(f.r-f.l)*w/2+3.0),ry=Math.max(2.0,Math.min(6.6,depth*.11,(f.r-f.l)*w*.22+2.0))
+      c.save();c.translate(cx,cy);c.scale(1,ry/rx);const g=c.createRadialGradient(0,0,0,0,0,rx*1.25);g.addColorStop(0,'rgba(18,8,17,.62)');g.addColorStop(.55,'rgba(18,8,17,.36)');g.addColorStop(1,'rgba(18,8,17,0)');c.fillStyle=g;c.fillRect(-rx*1.26,-rx*1.26,rx*2.52,rx*2.52);c.restore()
+    }
+  })
+  const result={sprite:bitmapReady(surface),shadow:bitmapReady(shadow),px,py,feet};maps.set(k,result);return result
+}
+function paintSprite(img,x,y,w,h,depth){const a=spriteSurface(img,w,h,depth);c.drawImage(drawable(a.shadow),x-a.px,y-a.py,a.shadow.w,a.shadow.h);c.drawImage(drawable(a.sprite),x,y,w,h)}
+function spriteInfo(o){
+  if(o===p||o.npc){const hero=o===p,walk=hero&&moving,img=art[hero?(walk?'step'+(Math.floor(stride)%4):'hero'):o.id]||art.hero,h=o.h||198,w=h*img.width/img.height;return {img,w,h,x:o.x-w/2,y:o.y-h,depth:o.d||22,flip:hero?p.face:-1}}
+  const img=imageForProp(o.id);if(!img)return null;const w=o.w,h=w*img.height/img.width;return {img,w,h,x:o.x-w/2,y:o.y-h,depth:o.d,flip:1}
+}
+function paintInfo(s,maskOnly=false){
+  if(!s)return;const a=spriteSurface(s.img,s.w,s.h,s.depth);c.save();c.translate(s.x+s.w/2,s.y);c.scale(s.flip,1)
+  if(!maskOnly)c.drawImage(drawable(a.shadow),-s.w/2-a.px,-a.py,a.shadow.w,a.shadow.h)
+  c.drawImage(drawable(a.sprite),-s.w/2,0,s.w,s.h);c.restore()
+}
+function overlaps(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function cacheCut(surface,x,y){
+  // Source/destination match physical pixel density; copy only the portion
+  // visible through the camera rather than scaling a massive bitmap again.
+  const x1=Math.max(x,cam.x),y1=Math.max(y,cam.y),x2=Math.min(x+surface.w,cam.x+W),y2=Math.min(y+surface.h,cam.y+H)
+  if(x2<=x1||y2<=y1)return
+  const source=drawable(surface),sx=source.width/surface.w,sy=source.height/surface.h
+  c.drawImage(source,(x1-x)*sx,(y1-y)*sy,(x2-x1)*sx,(y2-y1)*sy,x1,y1,x2-x1,y2-y1)
+}
+function ensureSceneCache(){
+  // On high-DPI screens preserve a full-resolution world. Rebuild only
+  // when the render density changes meaningfully (resize, not camera pan).
+  const target=Math.min(2.4,renderScale)
+  if(sceneCache&&Math.abs(sceneCacheScale-target)<.08)return sceneCache
+  releaseRenderCache();sceneCacheScale=target;
+  const before={W,H,x:cam.x,y:cam.y,t},layers=[],murals=[]
+  try{
+    W=1800;H=1100;cam.x=0;t=0
+    for(let f=0;f<3;f++){
+      const base=f*1100;cam.y=base
+      const mural=newSurface(1850,440,target)
+      onSurface(mural,()=>drawMural(f,0,0));murals.push(bitmapReady(mural))
+      const scene=newSurface(1800,1100,target)
+      onSurface(scene,()=>{
+        c.translate(0,-base);ground(true)
+        for(const o of objects){const info=spriteInfo(o);if(info&&info.y<base+1100&&o.y+36>base){if(o.npc)paintInfo(info);else prop(o)}}
+        staticForeground()
+      });layers.push(bitmapReady(scene))
+    }
+  }finally{W=before.W;H=before.H;cam.x=before.x;cam.y=before.y;t=before.t}
+  sceneCache={layers,murals};return sceneCache
+}
+function paintCachedWorld(){
+  const cache=ensureSceneCache();c.fillStyle='#130b14';c.fillRect(cam.x,cam.y,W,H)
+  for(let f=0;f<3;f++){
+    const y=f*1100;if(y>cam.y+H||y+1100<cam.y)continue
+    const shift=(cam.x+W/2-900)*.018
+    cacheCut(cache.murals[f],-25+shift,y);cacheCut(cache.layers[f],0,y)
+  }
+}
+let actorOverlay=null
+function paintPlayer(){
+  const s=spriteInfo(p),pad=16,area={x:s.x-pad,y:s.y-pad,w:s.w+2*pad,h:s.h+2*pad+12},scale=sceneCacheScale||renderScale
+  const ow=Math.ceil(area.w*scale),oh=Math.ceil(area.h*scale)
+  if(!actorOverlay||actorOverlay.canvas.width<ow||actorOverlay.canvas.height<oh||Math.abs(actorOverlay.scale-scale)>.05){actorOverlay=newSurface(200,255,scale);if(actorOverlay.canvas.width<ow||actorOverlay.canvas.height<oh)actorOverlay=newSurface(area.w+8,area.h+8,scale)}
+  const ov=actorOverlay,ctx=ov.context;ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,ov.canvas.width/scale,ov.canvas.height/scale)
+  onSurface(ov,()=>{
+    c.translate(-area.x,-area.y);paintInfo(s)
+    // Since static objects are already part of the room cache, punch
+    // their foreground silhouettes out of the tiny player layer. This
+    // preserves real depth occlusion without repainting a whole room or
+    // doubling translucent prop edges/shadows.
+    c.globalCompositeOperation='destination-out'
+    for(const o of objects){if(o.y<=p.y||o.y-p.y>650)continue;const front=spriteInfo(o);if(front&&overlaps(area,front))paintInfo(front,true)}
+    for(let f=0;f<3;f++){
+      const y=f*1100+1000
+      if(area.y+area.h>=y-20&&area.y<=y+85){if(f<2){railing(0,stairs-166,y);railing(stairs+166,1800,y)}else railing(0,1800,y)}
+    }
+    c.globalCompositeOperation='source-over';c.setTransform(scale,0,0,scale,0,0)
+  })
+  c.drawImage(ov.canvas,0,0,ow,oh,area.x,area.y,ow/scale,oh/scale)
+}
+function paintAtmosphere(){
+  // Screen-space darkening is a CSS compositor gradient, not a 4 MP
+  // canvas blend on every frame. Dust still drifts in the world.
+  c.save();c.translate(cam.x,cam.y)
+  for(let i=0;i<25;i++){c.fillStyle=`rgba(255,215,136,${.13+.13*Math.sin(i+t)})`;c.beginPath();c.arc(((i*197+Math.sin(t*.5+i)*14-cam.x*.4)%W+W)%W,((i*53-t*6-cam.y*.45)%H+H)%H,1.0,0,Math.PI*2);c.fill()}
+  c.restore()
+}
+
+/* Optional hub soundtrack. No streaming links, tracking, or external audio calls. */
+const musicCredit = {
+  title:'Quiet Village 1', artist:'HoliznaCC0', duration:'3:33', license:'CC0 1.0 Universal',
+  source:'https://freemusicarchive.org/music/holiznacc0/gamer-soundtrack-quiet-towns/quiet-village-1/',
+  licenseURL:'https://creativecommons.org/publicdomain/zero/1.0/'
+}
+const musicState={audio:null,source:null,objectURL:null,name:'',local:false,activated:false,lesson:false,preview:false,error:'',playing:false,request:0,persisted:false,selection:0}
+function musicAudio(){
+  if(!musicState.audio){const a=document.createElement('audio');a.id='hubMusic';a.hidden=true;a.loop=true;a.preload='metadata';a.setAttribute('aria-hidden','true');document.body.append(a);musicState.audio=a
+    a.addEventListener('error',()=>{if(musicState.source){musicState.error='Не удалось открыть аудиофайл. Выбери исправный MP3 или другой поддерживаемый аудиофайл.';musicShowStatus()}})
+    a.addEventListener('playing',()=>{musicState.error='';musicShowStatus()});a.addEventListener('pause',musicShowStatus)
+  }return musicState.audio
+}
+function musicVolume(){const n=Number(state.musicVolume);return Number.isFinite(n)?Math.min(1,Math.max(0,n)):.18}
+function musicDesired(){return !!(musicState.source&&musicState.activated&&menu.hidden&&!document.hidden&&!state.musicMuted&&musicVolume()>0&&!musicState.lesson&&!musicState.preview)}
+function musicShowStatus(){
+  const box=$('#musicStatus');if(!box)return;const remove=$('#musicRemove');if(remove)remove.disabled=!musicState.local
+  if(musicState.error){box.textContent=musicState.error;return}
+  if(!musicState.source){box.textContent='Выбранный трек пока не встроен. Загрузи файл Quiet Village 1 из FMA; до этого музыка не играет.';return}
+  const a=musicState.audio;const src=musicState.local?'Локальный файл: '+musicState.name:'Quiet Village 1 — HoliznaCC0';const desc=musicState.local?(musicState.persisted?' · сохранён в этом браузере':' · только текущий сеанс'):' · CC0 1.0'
+  box.textContent=src+desc+(menu.hidden?(state.musicMuted||musicVolume()===0?' · выключено':musicState.lesson||musicState.preview?' · пауза для речи':a&&!a.paused?' · играет':' · нажми любой элемент игры для запуска'):' · заиграет в хабе')
+}
+function musicSync(gesture=false){
+  if(gesture)musicState.activated=true
+  const a=musicAudio();a.volume=musicVolume();a.muted=!!state.musicMuted
+  if(!musicDesired()){
+    musicState.request++;musicState.playing=false;a.pause()
+    if(!menu.hidden&&a.readyState>0){try{a.currentTime=0}catch{}}
+    musicShowStatus();return
+  }
+  if(a.paused&&!musicState.playing){
+    const token=++musicState.request;musicState.playing=true
+    try{Promise.resolve(a.play()).then(()=>{if(token!==musicState.request){if(!musicDesired())a.pause();return}musicState.playing=false;if(!musicDesired())musicSync();else musicShowStatus()}).catch(e=>{if(token!==musicState.request)return;musicState.playing=false;if(e?.name!=='AbortError'){musicState.error='Браузер не включил музыку. Нажми в игре или выбери файл заново.';musicShowStatus()}})}catch{musicState.playing=false;musicState.error='Музыка недоступна.';musicShowStatus()}
+  }else musicShowStatus()
+}
+function musicSetLesson(blocked){musicState.lesson=!!blocked;musicSync()}
+function musicSetVoicePreview(blocked){musicState.preview=!!blocked;musicSync()}
+function musicUseSource(url,name,local=false,persisted=false){
+  const a=musicAudio();musicState.request++;musicState.playing=false;a.pause();musicState.error='';
+  const old=musicState.objectURL;musicState.objectURL=local?url:null;musicState.source=url;musicState.name=name;musicState.local=local;musicState.persisted=persisted
+  if(url){a.src=url;a.loop=true;a.load()}else{a.removeAttribute('src');a.load()}
+  if(old&&old!==url)URL.revokeObjectURL(old);musicSync();musicShowStatus()
+}
+function musicUseBundled(){musicUseSource(bundledMusic?.url||null,bundledMusic?musicCredit.title:'',false,false)}
+function openMusicDB(){return new Promise(resolve=>{try{if(!window.indexedDB){resolve(null);return}const r=indexedDB.open('echo.soundtrack.v1',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('music'))r.result.createObjectStore('music')};r.onsuccess=()=>resolve(r.result);r.onerror=r.onblocked=()=>resolve(null)}catch{resolve(null)}})}
+async function readMusicRecord(){const db=await openMusicDB();if(!db)return null;return new Promise(resolve=>{try{const tx=db.transaction('music','readonly'),r=tx.objectStore('music').get('selected');r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>resolve(null);tx.oncomplete=tx.onabort=()=>db.close()}catch{db.close();resolve(null)}})}
+async function writeMusicRecord(value){const db=await openMusicDB();if(!db)return false;return new Promise(resolve=>{try{const tx=db.transaction('music','readwrite'),store=tx.objectStore('music');if(value)store.put(value,'selected');else store.delete('selected');tx.oncomplete=()=>{db.close();resolve(true)};tx.onabort=tx.onerror=()=>{db.close();resolve(false)}}catch{db.close();resolve(false)}})}
+async function checkMusicFile(file){
+  if(!file||file.size<32||file.size>100*1024*1024)throw Error('Размер аудиофайла должен быть от 32 байт до 100 МБ.')
+  if(!/\.(mp3|wav|ogg|oga|m4a|aac|flac|webm|opus)$/i.test(file.name||'')&&!/^audio\//.test(file.type||''))throw Error('Выбери аудиофайл MP3, WAV, OGG, M4A, FLAC или WebM.')
+  const url=URL.createObjectURL(file),probe=new Audio();probe.preload='metadata'
+  try{const duration=await new Promise((resolve,reject)=>{let timer=setTimeout(()=>reject(Error('Браузер не смог прочитать аудиофайл.')),10000);const done=(fn,arg)=>{clearTimeout(timer);probe.onloadedmetadata=probe.onerror=null;fn(arg)};probe.onloadedmetadata=()=>done(resolve,probe.duration);probe.onerror=()=>done(reject,Error('Аудиофайл повреждён или формат не поддерживается.'));probe.src=url;probe.load()});if(!Number.isFinite(duration)||duration<=0)throw Error('Не удалось определить длительность аудиофайла.');return {url,duration}}catch(e){URL.revokeObjectURL(url);throw e}finally{probe.removeAttribute('src');probe.load()}
+}
+async function musicSelect(file){
+  const token=++musicState.selection;musicState.error='';musicShowStatus()
+  let parsed=null
+  try{parsed=await checkMusicFile(file);if(token!==musicState.selection){URL.revokeObjectURL(parsed.url);return}
+    musicUseSource(parsed.url,file.name,true,false);musicState.activated=true;musicSync(true)
+    const stored=await writeMusicRecord({blob:file,name:file.name,duration:parsed.duration});if(token!==musicState.selection)return;musicState.persisted=stored;musicShowStatus()
+  }catch(e){if(token!==musicState.selection)return;musicState.error=e.message||'Не удалось открыть запись.';musicShowStatus()}
+}
+async function musicRemove(){++musicState.selection;musicUseBundled();const removed=await writeMusicRecord(null);if(!removed){musicState.error='Локальный файл отключён на этот сеанс. Если браузер восстановит его после перезагрузки, очисти данные сайта.';musicShowStatus()}}
+function musicBoot(){
+  musicUseBundled();
+  // The actual recording is read from the user's own browser storage only.
+  const token=musicState.selection;readMusicRecord().then(record=>{if(token!==musicState.selection||!record?.blob)return;try{const url=URL.createObjectURL(record.blob);musicUseSource(url,record.name||'Локальный аудиофайл',true,true)}catch{}})
+  document.addEventListener('visibilitychange',()=>musicSync());window.addEventListener('pagehide',()=>{musicState.request++;musicState.audio?.pause()})
+  // A retry only follows a real user gesture, never an autoplay loop.
+  document.addEventListener('click',()=>{if(!menu.hidden)return;if(!musicState.activated||musicState.audio?.paused)musicSync(true)})
+}
+function renderMusicSettings(parent){
+  parent.innerHTML='<fieldset class="music-settings"><legend>Музыка хаба</legend><p><label>Громкость музыки <input id="musicVolume" type="range" min="0" max="100" step="1" aria-label="Громкость музыки"><span id="musicVolumeLabel"></span></label></p><p><label><input id="musicMute" type="checkbox"> Выключить музыку</label></p><p id="musicStatus" role="status" class="sub"></p><div class="row"><input id="musicFile" type="file" hidden accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.opus,.webm"><button id="musicChoose" type="button">Выбрать аудиофайл</button><button id="musicRemove" type="button">Убрать локальный файл</button></div><p class="sub">Выбранный саундтрек: <strong>Quiet Village 1 — HoliznaCC0</strong> (Gamer Soundtrack: Quiet Towns, 3:33). <a href="'+musicCredit.source+'" target="_blank" rel="noopener noreferrer">FMA</a> · <a href="'+musicCredit.licenseURL+'" target="_blank" rel="noopener noreferrer">CC0 1.0</a>. Музыка только в хабе, на занятии автоматически останавливается. Локальный файл не отправляется на сайт или сервер.</p></fieldset>'
+  const volume=$('#musicVolume'),mute=$('#musicMute'),label=$('#musicVolumeLabel'),file=$('#musicFile')
+  function update(){volume.value=Math.round(musicVolume()*100);label.textContent=' '+volume.value+'%';mute.checked=!!state.musicMuted;musicShowStatus()}
+  volume.oninput=()=>{state.musicVolume=Number(volume.value)/100;label.textContent=' '+volume.value+'%';save();musicSync(true)}
+  mute.onchange=()=>{state.musicMuted=mute.checked;save();musicSync(true)}
+  $('#musicChoose').onclick=()=>file.click();file.onchange=()=>{if(file.files[0])musicSelect(file.files[0]);file.value=''}
+  $('#musicRemove').onclick=musicRemove;update()
+}
+
+const menu = $('#menu'),
+  veil = $('#veil'),
+  main = $('main'),
+  quick = $('#quick')
+let storage = 'echo.hub.v1',
+  state = {
+    position: null,
+    terms: [],
+    learned: [],
+    xp: 0,
+    counts: {},
+    rate: 1,
+    voice: true,
+    voiceURI: '',
+    speechMode: 'browser',
+    browserMicConsent: false,
+    localMicConsent: false,
+    musicVolume: .18,
+    musicMuted: false,
+  },
+  timer,
+  panelKey = null
+function notice(msg) {
+  let b = $('#toast')
+  b.textContent = msg
+  b.hidden = false
+  clearTimeout(timer)
+  timer = setTimeout(() => (b.hidden = true), 3200)
+}
+function save() {
+  if (menu.hidden) state.position = { ...p }
+  try {
+    localStorage.setItem(storage, JSON.stringify(state))
+  } catch {
+    notice('Сохранение недоступно. Проверь место и разрешения браузера.')
+  }
+}
+function boot() {
+  try {
+    Object.assign(state, JSON.parse(localStorage.getItem(storage)))
+  } catch {}
+  if (!state.terms.length) state.terms = examples
+  if (state.speechMode === 'local' && !localServing()) state.speechMode = 'browser'
+  paused = true
+  musicBoot()
+  $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
+  $('#continue').disabled = !state.position
+  $('#continue').onclick = () => play(state.position)
+  $('#new').onclick = () => {
+    if (!state.position) return play(spawn())
+    panel(
+      'Новая игра',
+      '<p>Опыт и изученные определения будут сброшены. Загруженные материалы останутся.</p>',
+    )
+    btn('Начать заново', () => {
+      Object.assign(state, { xp: 0, learned: [], counts: {} })
+      play(spawn())
+    })
+  }
+  $('#exit').onclick = () => ($('#end').hidden = false)
+  $('#settings').onclick = settings
+  $('#close').onclick = closePanel
+  $('#load').onclick = () => library(false)
+  ;[learned, guide, settings].forEach((fn, i) => {
+    let b = btn(['Изученное', 'Путеводитель', 'Пауза'][i], fn, quick)
+    b.title = b.textContent
+    b.setAttribute('aria-label', b.title)
+    b.textContent = ''
+    let tile = document.createElement('canvas')
+    tile.width = 110
+    tile.height = 137
+    tile
+      .getContext('2d')
+      .drawImage(art.hud, 1179 + i * 111, 862, 110, 137, 0, 0, 110, 137)
+    b.style.backgroundImage = 'url(' + tile.toDataURL() + ')'
+  })
+  addEventListener('pagehide', save)
+  setInterval(() => {
+    if (!paused && moving) save()
+  }, 1100)
+  addEventListener('keyup', () => {
+    if (!paused) save()
+  })
+}
+function play(pos) {
+  p = { ...pos }
+  menu.hidden = true
+  snap()
+  closePanel()
+  musicSync(true)
+  save()
+  if (p.y > 2800)
+    notice('Библиотека · идите вправо к лестнице, затем вверх на III этаж')
+}
+function panel(title, html = '', toggleKey, isLesson=false) {
+  if (toggleKey !== undefined) panelKey = toggleKey
+  else if (veil.hidden) panelKey = null
+  musicSetLesson(isLesson)
+  stopVoice()
+  $('#toast').hidden = true
+  paused = true
+  keys.clear()
+  save()
+  veil.hidden = false
+  quick.hidden = true
+  main.innerHTML = '<h1></h1>' + html
+  main.querySelector('h1').textContent = title
+  main.parentElement.scrollTop = 0
+}
+function closePanel() {
+  panelKey = null
+  musicSetLesson(false)
+  stopVoice()
+  veil.hidden = true
+  paused = !menu.hidden
+  quick.hidden = paused
+  keys.clear()
+  musicSync()
+}
+function btn(title, fn, parent = main) {
+  let b = document.createElement('button')
+  b.textContent = title
+  b.onclick = fn
+  parent.append(b)
+  return b
+}
+function settings() {
+  panel(
+    menu.hidden ? 'Пауза' : 'Настройки',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="voiceSettings"></div><div class="row" id="settingsActions"></div>',
+    'Escape',
+  )
+  renderMusicSettings($('#musicSettings'))
+  renderVoiceSettings($('#voiceSettings'))
+  $('#sound').checked = state.voice
+  $('#speed').value = state.rate
+  $('#sound').onchange = (e) => {
+    state.voice = e.target.checked
+    save()
+  }
+  $('#speed').oninput = (e) => {
+    state.rate = +e.target.value
+    save()
+  }
+  btn('Вернуться', closePanel, $('#settingsActions'))
+  if (menu.hidden)
+    btn(
+      'В главное меню',
+      () => {
+        save()
+        menu.hidden = false
+        $('#continue').disabled = false
+        closePanel()
+      },
+      $('#settingsActions'),
+    )
+}
+function guide(toggleKey = 'KeyB') {
+  panel(
+    'Карта хаба',
+    '<p>III　Библиотека · Книга у Архивариуса</p><p>II　Залы развития · Мастерская и класс</p><p>I　Центральный зал · Карта, бар и диван</p><p class="sub">Сейчас здесь · ' +
+      names[floor()] +
+      '</p><p>Подойди к золотым ступеням в правой части зала. Иди вверх по W, вниз по S. В библиотеке подойди к книге слева от лестницы и нажми E.</p>',
+    toggleKey,
+  )
+  btn('Учебные материалы', () => library(false))
+}
+function action(e) {
+  if (e.code === 'Escape') {
+    if (!$('#end').hidden) $('#end').hidden = true
+    else if (!veil.hidden) closePanel()
+    else settings()
+    return
+  }
+  if (!veil.hidden && e.code === panelKey) {
+    e.preventDefault()
+    closePanel()
+    return
+  }
+  if (paused) return
+  if (e.code === 'KeyI') learned()
+  if (e.code === 'KeyB') guide()
+  if (e.code === 'KeyE') {
+    let o = near()
+    if (!o) return
+    if (o.id === 'map') return guide('KeyE')
+    if (o.id === 'book') return library(true, 'KeyE')
+    let info = {
+      bar: 'У стойки пахнет корицей и печёными яблоками. На доске мелом выведено «Сегодня до последнего гостя».',
+      sofa: 'Сквозь музыку дождя слышно, как наверху перелистывают страницы.',
+      globe:
+        'Медные кольца отмечают путь к библиотеке. До неё ещё один пролёт.',
+      bench: 'На верстаке остались чертежи нового компаса.',
+      board:
+        'На доске оставили подсказку. Сначала повтори пять раз, потом закрой книгу.',
+      shelf: 'Собрание старых карт. Для занятий открой книгу на столе.',
+    }
+    panel(labels[o.id], '<p>' + (info[o.id] || story[o.id] || 'Здесь тихо и уютно.') + '</p>', 'KeyE')
+    btn('Вернуться', closePanel)
+  }
+}
+let hudTextCache=new Map(),hudTextScale=0,hudMeasure=null,hudPortrait=null
+function textSurface(s,size){
+  if(Math.abs(hudTextScale-renderScale)>.02){hudTextCache.clear();hudPortrait=null;hudTextScale=renderScale}
+  const key=size+'|'+s;if(hudTextCache.has(key))return hudTextCache.get(key)
+  if(!hudMeasure)hudMeasure=document.createElement('canvas').getContext('2d')
+  hudMeasure.font=size+'px Georgia';const width=hudMeasure.measureText(s).width,pad=10,w=Math.ceil(width)+pad*2,h=size*2+pad*2,base=size+pad
+  const surf=newSurface(w,h,Math.min(2.4,renderScale));onSurface(surf,()=>{c.font=size+'px Georgia';c.textAlign='center';c.fillStyle='#ffdda9';c.shadowColor='#08030a';c.shadowBlur=5;c.fillText(s,w/2,base)})
+  const result={surf,width,base};if(hudTextCache.size>100)hudTextCache.clear();hudTextCache.set(key,result);return result
+}
+function textAt(s,x,y,size=19){const v=textSurface(s,size);c.drawImage(v.surf.canvas,x-v.surf.w/2,y-v.base,v.surf.w,v.surf.h)}
+function plaque(s,x,y){
+  const w=textSurface(s,18).width+44;c.fillStyle='#200e1cef';c.strokeStyle='#bd8560';c.fillRect(x-w/2,y-22,w,36);c.strokeRect(x-w/2,y-22,w,36);textAt(s,x,y+2,18)
+}
+function portraitSurface(){
+  if(!hudPortrait||Math.abs(hudPortrait.scale-renderScale)>.02){hudPortrait=newSurface(126,126,Math.min(2.4,renderScale));onSurface(hudPortrait,()=>{c.beginPath();c.arc(63,63,61,0,7);c.clip();c.drawImage(art.hud,18,16,169,169,0,0,126,126)})}return hudPortrait
+}
+function hud() {
+  const portrait=portraitSurface();c.drawImage(portrait.canvas,13,12,126,126)
+  textAt('♥ ♥ ♥', 194, 55, 30)
+  c.fillStyle = '#351425'
+  c.fillRect(141, 67, 113, 10)
+  c.strokeStyle = '#d1996d'
+  c.strokeRect(141, 67, 113, 10)
+  c.fillStyle = '#e6ac66'
+  c.fillRect(142, 68, (111 * (state.xp % 100)) / 100, 8)
+  textAt(state.xp + ' XP', 196, 99, 16)
+  let f = floor(),
+    local = p.y - 1100 * f
+  plaque(['III', 'II', 'I'][f] + '   ✦   ' + names[f], W / 2, 50)
+  c.save()
+  c.translate(W - 95, 92)
+  c.fillStyle = '#26121fea'
+  c.strokeStyle = '#b98160'
+  c.lineWidth = 4
+  c.beginPath()
+  c.arc(0, 0, 71, 0, 7)
+  c.fill()
+  c.stroke()
+  c.lineWidth = 1
+  c.strokeRect(-56, -22, 112, 44)
+  for (let o of objects)
+    if (Math.floor(o.y / 1100) === f && labels[o.id]) {
+      c.fillStyle = ['book', 'map'].includes(o.id) ? '#ffe58f' : '#a16459'
+      c.fillRect((o.x - 900) / 16 - 4, ((o.y % 1100) - 720) / 13 - 4, 9, 7)
+    }
+  if (f > 0) textAt('↑', 18, -33)
+  if (f < 2) textAt('↓', 18, 43)
+  c.fillStyle = '#78ecd4'
+  c.beginPath()
+  c.arc((p.x - 900) / 16, (local - 720) / 13, 4, 0, 7)
+  c.fill()
+  c.restore()
+  for (let j = 1; j <= 2; j++) {
+    let y = j * 1100 + 455 - cam.y,
+      x = stairs - cam.x
+    if (x < 110 || x > W - 110) continue
+    if (y > 80 && y < H - 35)
+      plaque('W  ↑  ' + names[j - 1], x, x > W - 255 ? Math.max(y, 206) : y)
+    if (y - 540 > 170 && (x < W - 255 || y - 540 > 200) && y - 540 < H - 32)
+      plaque('S  ↓  ' + names[j], x, y - 540)
+  }
+  let o = near()
+  if (o) plaque('E   ·   ' + labels[o.id], W / 2, H - 65)
+  else if (local < 455 || local > 1015)
+    plaque('W  ↑     Лестница     ↓  S', W / 2, H - 65)
+  textAt('WASD   Ходьба     ·     E   Действие', 166, H - 32, 17)
+}
+
+/* Dependency-free DOCX / Word 97–2003 import. All document bytes stay local. */
+const wordError = msg => new Error(msg)
+const docLimit = 12 * 1024 * 1024
+function validRange(bytes, p, n) {
+  if (!Number.isSafeInteger(p) || !Number.isSafeInteger(n) || p<0 || n<0 || p+n>bytes.byteLength) throw wordError('Повреждённый или неподдерживаемый документ.')
+}
+function wordView(bytes) { return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength) }
+function cleanWordText(s) { return s.replace(/[\u0000-\u0006\u0008\u000b\u000c\u000e-\u001f]/g,' ').replace(/\r\n?/g,'\n').trim() }
+async function unzipWord(bytes) {
+  const v=wordView(bytes), sig=0x06054b50
+  let end=-1
+  for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--) if(v.getUint32(i,true)===sig && i+22+v.getUint16(i+20,true)===bytes.length){end=i;break}
+  if(end<0) throw wordError('DOCX не является корректным ZIP-документом.')
+  if(v.getUint16(end+4,true)!==0 || v.getUint16(end+6,true)!==0) throw wordError('Многотомный DOCX не поддерживается.')
+  let p=v.getUint32(end+16,true), count=v.getUint16(end+10,true)
+  for(let i=0;i<count;i++){
+    validRange(bytes,p,46)
+    if(v.getUint32(p,true)!==0x02014b50) throw wordError('Повреждённый каталог DOCX.')
+    const flags=v.getUint16(p+8,true),method=v.getUint16(p+10,true),cmp=v.getUint32(p+20,true),size=v.getUint32(p+24,true),nl=v.getUint16(p+28,true),extra=v.getUint16(p+30,true),comment=v.getUint16(p+32,true),off=v.getUint32(p+42,true)
+    validRange(bytes,p+46,nl+extra+comment)
+    const name=new TextDecoder().decode(bytes.subarray(p+46,p+46+nl));p+=46+nl+extra+comment
+    if(name!=='word/document.xml') continue
+    if(flags&1) throw wordError('DOCX защищён паролем. Сними защиту и попробуй снова.')
+    if(size>docLimit) throw wordError('Текст документа слишком большой.')
+    validRange(bytes,off,30)
+    if(v.getUint32(off,true)!==0x04034b50) throw wordError('Повреждённый DOCX.')
+    const from=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true);validRange(bytes,from,cmp)
+    let contents=bytes.subarray(from,from+cmp)
+    if(method===8){
+      if(!window.DecompressionStream) throw wordError('Для DOCX нужен современный Chrome или Edge.')
+      const reader=new Blob([contents]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts=[]; let total=0
+      try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>docLimit || total>size)throw wordError('DOCX слишком большой или повреждён.');parts.push(value)}}finally{await reader.cancel();reader.releaseLock()}
+      if(total!==size)throw wordError('DOCX повреждён.')
+      contents=new Uint8Array(total);let at=0;for(const part of parts){contents.set(part,at);at+=part.length}
+    }else if(method!==0 || cmp!==size)throw wordError('Неподдерживаемое сжатие DOCX.')
+    return new TextDecoder().decode(contents)
+  }
+  throw wordError('В DOCX не найден текст документа.')
+}
+function extractDocx(xml) {
+  if(/<!DOCTYPE|<!ENTITY/i.test(xml)) throw wordError('Документ содержит неподдерживаемую разметку.')
+  const doc=new DOMParser().parseFromString(xml,'application/xml')
+  if(doc.querySelector('parsererror')) throw wordError('Повреждённый текст DOCX.')
+  const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main', strict='http://purl.oclc.org/ooxml/wordprocessingml/main'
+  const isW=(n,k)=>n.localName===k && [ns,strict].includes(n.namespaceURI)
+  const children=(n,k)=>Array.from(n.children).filter(x=>isW(x,k))
+  function readP(n){
+    let r=''
+    const iter=doc.createTreeWalker(n,NodeFilter.SHOW_ELEMENT)
+    while(iter.nextNode()){const x=iter.currentNode;if(isW(x,'t'))r+=x.textContent;else if(isW(x,'tab'))r+='\t';else if(isW(x,'br')||isW(x,'cr'))r+='\n'}
+    return r.trim()
+  }
+  const body=doc.getElementsByTagNameNS('*','body')[0];if(!body)throw wordError('В документе нет основного текста.')
+  const raw=[], rows=[], paras=[]
+  for(const n of body.children){
+    if(isW(n,'p')){
+      const t=readP(n);if(!t)continue
+      const style=n.getElementsByTagNameNS('*','pStyle')[0];const val=style&&(style.getAttributeNS(style.namespaceURI,'val')||style.getAttribute('w:val')||'')
+      paras.push({t,heading:!!val&&/^(heading|заголовок|title)/i.test(val)});raw.push(t)
+    }else if(isW(n,'tbl')){
+      for(const row of children(n,'tr')){
+        const cols=children(row,'tc').map(tc=>children(tc,'p').map(readP).filter(Boolean).join(' '))
+        if(cols.some(Boolean)){raw.push(cols.join(' | '));if(cols.length===2 && cols.every(Boolean) && !isWordHeader(cols[0],cols[1]))rows.push({title:cols[0],content:cols[1]})}
+      }
+    }
+  }
+  const pairs=[...rows,...pairsFromParagraphs(paras)]
+  return {raw:raw.join('\n'),pairs}
+}
+function isWordHeader(a,b){return /^(термин|название|понятие|вопрос|term|title)$/i.test(a.trim()) && /^(определение|ответ|definition|content)$/i.test(b.trim())}
+function pairsFromParagraphs(paras){
+  let rows=[], title=null, definition=[]
+  function flush(){if(title&&definition.length)rows.push({title,content:definition.join(' ')});title=null;definition=[]}
+  for(const {t,heading} of paras){
+    if(heading){flush();title=t;continue}
+    if(title){definition.push(t);continue}
+    for(const line of t.split('\n')){
+      const m=line.match(/^(.{1,200}?)\s*(?:\||\t|\s+[—–]\s+|:\s+)(.+)$/)
+      if(m&&!isWordHeader(m[1],m[2]))rows.push({title:m[1].trim(),content:m[2].trim()})
+    }
+  }
+  flush();return rows
+}
+/* Microsoft's Compound File Binary Format and Word binary piece table. Only
+   Word97–2003 non-encrypted main-body text; no OLE execution or macros. */
+function extractDoc(bytes){
+  const v=wordView(bytes), free=0xffffffff,end=0xfffffffe
+  const magic=[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1]
+  if(bytes.length<512||!magic.every((x,i)=>bytes[i]===x))throw wordError('Это не двоичный DOC Word 97–2003. Сохрани файл как DOCX и повтори импорт.')
+  const major=v.getUint16(26,true), shift=v.getUint16(30,true), miniShift=v.getUint16(32,true)
+  if(v.getUint16(28,true)!==0xfffe||!((major===3&&shift===9)||(major===4&&shift===12))||miniShift!==6)throw wordError('Неподдерживаемый формат DOC.')
+  const ss=1<<shift, ms=1<<miniShift, sectors=Math.floor(bytes.length/ss)-1, FAT=[],fatCount=v.getUint32(44,true)
+  if(fatCount>sectors||fatCount===0)throw wordError('Повреждённый DOC.')
+  function sector(id){if(id>=sectors)throw wordError('Повреждённый сектор DOC.');return bytes.subarray((id+1)*ss,(id+2)*ss)}
+  let fatIds=[];for(let i=0;i<109;i++){let x=v.getUint32(76+i*4,true);if(x!==free)fatIds.push(x)}
+  let next=v.getUint32(68,true),remaining=v.getUint32(72,true);if(remaining>sectors)throw wordError('Повреждённый DOC.')
+  let seen=new Set();while(remaining--){if(seen.has(next))throw wordError('Повреждённый DOC.');seen.add(next);const dv=wordView(sector(next));for(let i=0;i<ss/4-1;i++){let x=dv.getUint32(i*4,true);if(x!==free)fatIds.push(x)}next=dv.getUint32(ss-4,true)}
+  if(fatIds.length<fatCount)throw wordError('Повреждённая таблица DOC.')
+  for(const id of fatIds.slice(0,fatCount)){const dv=wordView(sector(id));for(let i=0;i<ss;i+=4)FAT.push(dv.getUint32(i,true))}
+  function chain(first, table, provider, unit, expected=null){
+    if(expected===0)return new Uint8Array()
+    let id=first, parts=[],seen=new Set(),len=0
+    const bound=expected===null?docLimit:Math.ceil(expected/unit)*unit
+    while(id!==end){if(id>=table.length||seen.has(id)||len+unit>bound||id===free)throw wordError('Повреждённая цепочка DOC.');seen.add(id);const chunk=provider(id);parts.push(chunk);len+=unit;id=table[id]}
+    if(expected!==null&&len<expected)throw wordError('Неполный поток DOC.')
+    const out=new Uint8Array(expected===null?len:expected);let at=0;for(const p of parts){const count=Math.min(p.length,out.length-at);if(count<=0)break;out.set(p.subarray(0,count),at);at+=count}return out
+  }
+  const dir=chain(v.getUint32(48,true),FAT,sector,ss),dv=wordView(dir),entries=new Map()
+  for(let p=0;p+128<=dir.length;p+=128){const n=dv.getUint16(p+64,true),type=dv.getUint8(p+66);if(n<2||n>64||n%2||!type)continue;const name=new TextDecoder('utf-16le').decode(dir.subarray(p,p+n-2));const size=dv.getUint32(p+120,true);if(major===4&&dv.getUint32(p+124,true)!==0)throw wordError('DOC слишком большой.');entries.set(name,{first:dv.getUint32(p+116,true),size})}
+  const root=entries.get('Root Entry'),miniCount=v.getUint32(64,true),miniCut=v.getUint32(56,true)
+  let miniFAT=[],miniStream=null
+  function stream(name){const e=entries.get(name);if(!e||e.size>docLimit)throw wordError('Не найден текст DOC или документ слишком большой.');if(e.size>=miniCut)return chain(e.first,FAT,sector,ss,e.size)
+    if(!root||miniCount>sectors)throw wordError('Повреждённый DOC.');if(!miniStream){miniStream=chain(root.first,FAT,sector,ss,root.size);const mf=wordView(chain(v.getUint32(60,true),FAT,sector,ss,miniCount*ss));for(let p=0;p<mf.byteLength;p+=4)miniFAT.push(mf.getUint32(p,true))}
+    return chain(e.first,miniFAT,id=>{validRange(miniStream,id*ms,ms);return miniStream.subarray(id*ms,(id+1)*ms)},ms,e.size)}
+  const word=stream('WordDocument'), w=wordView(word);validRange(word,0,34)
+  if(w.getUint16(0,true)!==0xa5ec||w.getUint16(2,true)<0x00c1)throw wordError('Поддерживается DOC Word 97–2003; более старый формат сохрани как DOCX.')
+  const flags=w.getUint16(10,true);if(flags&0x8100)throw wordError('DOC защищён паролем. Сними защиту или сохрани DOCX.')
+  const table=stream(flags&0x0200?'1Table':'0Table')
+  let p=32;const csw=w.getUint16(p,true);p+=2+csw*2;validRange(word,p,2);const cslw=w.getUint16(p,true);p+=2;validRange(word,p,cslw*4);if(cslw<4)throw wordError('Повреждённый DOC.')
+  const textChars=w.getUint32(p+12,true);p+=cslw*4;validRange(word,p,2);const fcCount=w.getUint16(p,true);p+=2;if(fcCount<=33)throw wordError('Нет таблицы текста DOC.');validRange(word,p,fcCount*8)
+  let clxStart=w.getUint32(p+33*8,true),clxLen=w.getUint32(p+33*8+4,true);validRange(table,clxStart,clxLen);let clx=table.subarray(clxStart,clxStart+clxLen),cv=wordView(clx),q=0
+  while(q<clx.length&&clx[q]===1){validRange(clx,q,3);q+=3+cv.getUint16(q+1,true)}
+  validRange(clx,q,5);if(clx[q]!==2)throw wordError('Неподдерживаемая таблица текста DOC.');const plcSize=cv.getUint32(q+1,true);q+=5;validRange(clx,q,plcSize);if(plcSize<4||(plcSize-4)%12)throw wordError('Повреждённая таблица текста DOC.')
+  const n=(plcSize-4)/12;let output='';const lid=w.getUint16(6,true), cp1251=(lid&0x3ff)===0x19||(lid&0x3ff)===0x22||(lid&0x3ff)===0x23
+  for(let i=0;i<n;i++){
+    const start=cv.getUint32(q+4*i,true),endCp=cv.getUint32(q+4*(i+1),true);if(endCp<start)throw wordError('Повреждённый DOC.');if(start>=textChars)break
+    const chars=Math.min(textChars,endCp)-start,fc=cv.getUint32(q+4*(n+1)+i*8+2,true),compressed=!!(fc&0x40000000),offset=(fc&0x3fffffff)/(compressed?2:1),size=chars*(compressed?1:2)
+    validRange(word,offset,size);output+=new TextDecoder(compressed?(cp1251?'windows-1251':'windows-1252'):'utf-16le').decode(word.subarray(offset,offset+size));if(output.length>docLimit)throw wordError('DOC слишком большой.')
+  }
+  const raw=cleanWordText(output.replace(/\u0007/g,' | '))
+  return {raw,pairs:pairsFromParagraphs(raw.split('\n').map(t=>({t,heading:false})))}
+}
+async function importWord(file,ext){const bytes=new Uint8Array(await file.arrayBuffer());return ext==='docx'?extractDocx(await unzipWord(bytes)):extractDoc(bytes)}
+function parseTermLines(raw){return raw.split(/\r?\n/).filter(s=>s.trim()).map(line=>{const [title,...parts]=line.split('|');return {title,content:parts.join('|')}})}
+function addTerms(list,study){
+  if(!Array.isArray(list)||!list.length)throw Error('Не найдены определения. Добавь хотя бы одну пару «термин | определение».')
+  const unique=new Map(state.terms.map(o=>[idOf(o),o]));for(const item of list){
+    if(!item||typeof item.title!=='string'||typeof(item.content??item.definition)!=='string')throw Error('В каждой записи нужны текстовые поля title и content.')
+    const o={title:item.title.trim(),content:(item.content??item.definition).trim()}
+    if(!o.title||!norm(o.content)||o.title.length>200||o.content.length>4000)throw Error('Проверь строки: название до 200 символов, определение до 4000, оба непустые.')
+    unique.set(idOf(o),o)
+  }
+  const added=unique.size-state.terms.length;if(JSON.stringify([...unique.values()]).length>900000)throw Error('Недостаточно места в книге')
+  state.terms=[...unique.values()];save();library(study);notice('Добавлено определений · '+added)
+}
+function previewWord(source,study){
+  panel('Импорт Word','<p>Проверь извлечённые пары: одна строка — «Термин | Определение». Можно редактировать. Ничего не сохранено до подтверждения.</p><p id="wordStatus" class="sub"></p><textarea id="wordPairs" rows="9" spellcheck="false"></textarea><details><summary>Посмотреть полный извлечённый текст</summary><textarea id="wordRaw" rows="8" readonly></textarea></details><div class="row" id="wordBtns"></div>')
+  const box=$('#wordPairs');box.value=source.pairs.map(o=>o.title.replace(/\s+/g,' ')+' | '+o.content.replace(/\s+/g,' ')).join('\n')
+  $('#wordRaw').value=source.raw;$('#wordStatus').textContent=source.pairs.length?'Найдено пар: '+source.pairs.length+'. Остальные строки можно перенести из полного текста.':'Пары автоматически не найдены. Возьми фрагменты из полного текста и составь пары.'
+  btn('Добавить в книгу',()=>{try{addTerms(parseTermLines(box.value),study)}catch(e){notice(e.message)}},$('#wordBtns')).className='prime'
+  btn('Назад',()=>library(study),$('#wordBtns'))
+}
+
+/* Browser speech and an optional, explicitly enabled neural localhost backend. */
+let voiceCleanup = null
+const voiceIsLocal = () => state.speechMode === 'local'
+const localServing = () => ['http:','https:'].includes(location.protocol) && ['127.0.0.1','localhost','[::1]'].includes(location.hostname)
+function cancelExtraVoice(){if(voiceCleanup){const cleanup=voiceCleanup;voiceCleanup=null;try{cleanup()}catch{}}}
+function browserVoices(){return (window.speechSynthesis?.getVoices?.()||[]).filter(v=>/^ru\b/i.test(v.lang))}
+function selectBrowserVoice(){const list=browserVoices();return list.find(v=>v.voiceURI===state.voiceURI)||list.find(v=>v.localService&&/enhanced|premium|улучш/i.test(v.name))||list.find(v=>v.localService)||list[0]}
+function renderVoiceSettings(parent){
+  parent.innerHTML='<p><label>Голосовая система <select id="speechMode"><option value="browser">Браузер и голоса macOS</option><option value="local">Локальная нейросеть · Whisper + Piper</option></select></label></p><p id="browserVoiceRow"><label>Русский голос <select id="voiceChoice"></select></label></p><p class="sub" id="voiceHelp"></p><p><label><input id="micConsent" type="checkbox"> Разрешить выбранной системе использовать микрофон</label></p><button id="voiceCheck" type="button">Проверить систему</button><p id="voiceCheckResult" role="status" class="sub"></p>'
+  const mode=parent.querySelector('#speechMode'), choice=parent.querySelector('#voiceChoice'), row=parent.querySelector('#browserVoiceRow'), help=parent.querySelector('#voiceHelp'), consent=parent.querySelector('#micConsent'), result=parent.querySelector('#voiceCheckResult')
+  function updateVoices(){if(!parent.isConnected)return;choice.replaceChildren();let def=new Option('Автовыбор русского голоса','');choice.append(def);for(const v of browserVoices())choice.append(new Option(v.name+(v.localService?' · локальный':''),v.voiceURI));choice.value=state.voiceURI; if(choice.selectedIndex<0)choice.value=''}
+  function update(){mode.querySelector('option[value=local]').disabled=!localServing();mode.value=voiceIsLocal()?'local':'browser';row.hidden=voiceIsLocal();consent.checked=voiceIsLocal()?state.localMicConsent:state.browserMicConsent;result.textContent='';help.textContent=voiceIsLocal()?'Нейросети работают на твоём компьютере, без API-ключа. Для этого запусти локальный сервер из ECHO-source.zip по инструкции README. Только адрес localhost, запись отправляется только локальному серверу.':'Выбери русский голос. Для более естественного звучания можно скачать улучшенный русский голос в настройках macOS. Браузерное распознавание может передавать речь сетевому сервису браузера.'+(!localServing()?' На публичном сайте Whisper + Piper недоступны: открой локальную сборку через сервер localhost по README.':'');updateVoices()}
+  mode.onchange=()=>{state.speechMode=mode.value;stopVoice();save();update()};choice.onchange=()=>{state.voiceURI=choice.value;save()};consent.onchange=()=>{if(voiceIsLocal())state.localMicConsent=consent.checked;else state.browserMicConsent=consent.checked;save()}
+  if(window.speechSynthesis?.addEventListener){const listener=()=>{if(parent.isConnected)updateVoices();else speechSynthesis.removeEventListener('voiceschanged',listener)};speechSynthesis.addEventListener('voiceschanged',listener)}
+  parent.querySelector('#voiceCheck').onclick=async()=>{
+    result.textContent='Проверяю…'
+    if(voiceIsLocal()){
+      if(!localServing()){result.textContent='Открой игру по адресу локального сервера (см. README).';return}
+      try{const r=await fetch('/api/health',{cache:'no-store'});if(!r.ok)throw Error();const v=await r.json();if(v.echo!==true)throw Error();result.textContent='Whisper: '+(v.stt?'готов':'не установлен')+' · Piper: '+(v.tts?'готов':'не настроен')+'. '+(v.model||'')}
+      catch{result.textContent='Нейросетевой сервер не найден. Запусти его по README или выбери браузерную систему.'}
+    }else{
+      const v=selectBrowserVoice();result.textContent='Озвучка: '+(v?v.name:'русский голос не найден')+' · Микрофон: '+((window.SpeechRecognition||window.webkitSpeechRecognition)?'браузерный доступен':'недоступен')
+      if(v&&window.speechSynthesis){speechSynthesis.cancel();musicSetVoicePreview(true);const u=new SpeechSynthesisUtterance('Это голос для изучения определений.');u.lang='ru-RU';u.voice=v;u.rate=state.rate;u.onend=u.onerror=()=>musicSetVoicePreview(false);try{speechSynthesis.speak(u)}catch{musicSetVoicePreview(false)}}
+    }
+  };update()
+}
+function ensureMicConsent(){
+  const key=voiceIsLocal()?'localMicConsent':'browserMicConsent'
+  if(state[key])return true
+  const accepted=window.confirm(voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.')
+  if(accepted){state[key]=true;save()}return accepted
+}
+async function neuralSpeak(text,onend,onerror){
+  if(!localServing()){onerror('Запусти локальный сервер ECHO (см. README) или выбери браузерную систему.');return}
+  const token=session, controller=new AbortController();let audio=null,url=null
+  const cleanup=()=>{controller.abort();if(audio){audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute('src')}if(url){URL.revokeObjectURL(url);url=null}}
+  voiceCleanup=cleanup
+  try{
+    const r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,rate:state.rate}),signal:controller.signal})
+    if(!r.ok)throw Error('Синтез недоступен. Проверь Piper и модель в локальном сервере.')
+    let blob=await r.blob();if(token!==session)return
+    if(!/^audio\//.test(blob.type))throw Error('Локальный сервер не вернул аудио.')
+    url=URL.createObjectURL(blob);audio=new Audio(url)
+    audio.onended=()=>{if(token!==session)return;cancelExtraVoice();onend()};audio.onerror=()=>{if(token===session){cancelExtraVoice();onerror('Не удалось воспроизвести нейросетевое аудио.')}}
+    await audio.play()
+  }catch(e){if(token===session){cancelExtraVoice();onerror(e.message||'Нейросетевая озвучка недоступна.')}}
+}
+async function neuralListen({onactive,onprocessing,onresult,onerror}){
+  if(!localServing()){onerror('Запусти локальный сервер ECHO (см. README) или выбери браузерную систему.');return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){onerror('Микрофон или запись недоступны в браузере.');return}
+  const token=session, controller=new AbortController();let stream=null,rec=null,chunks=[],timeout=null,stopped=false,bytes=0
+  let finish=()=>{if(rec&&rec.state==='recording')rec.stop()}
+  function cleanup(){controller.abort();clearTimeout(timeout);if(rec&&rec.state==='recording'){rec.onstop=null;rec.stop()}stream?.getTracks().forEach(x=>x.stop());chunks=[];stopped=true}
+  voiceCleanup=cleanup;onactive(finish)
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+    if(token!==session||stopped){stream.getTracks().forEach(x=>x.stop());return}
+    const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x))
+    rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined)
+    rec.ondataavailable=e=>{if(e.data.size){chunks.push(e.data);bytes+=e.data.size;if(bytes>12*1024*1024)finish()}}
+    rec.onerror=()=>{if(token===session){cancelExtraVoice();onerror('Не удалось записать голос.')}}
+    rec.onstop=async()=>{
+      stream.getTracks().forEach(x=>x.stop());clearTimeout(timeout);if(token!==session||stopped)return
+      onprocessing();try{
+        const body=new Blob(chunks,{type:rec.mimeType||'audio/webm'});chunks=[]
+        if(!body.size)throw Error('Запись пуста. Попробуй ещё раз.')
+        const r=await fetch('/api/stt',{method:'POST',headers:{'Content-Type':body.type},body,signal:controller.signal})
+        if(!r.ok)throw Error('Whisper недоступен. Проверь локальный сервер.')
+        const data=await r.json();if(token!==session)return;if(typeof data.text!=='string')throw Error('Сервер не вернул текст.')
+        cancelExtraVoice();onresult(data.text.trim())
+      }catch(e){if(token===session){cancelExtraVoice();onerror(e.message||'Не удалось распознать речь.')}}
+    }
+    rec.start(500);timeout=setTimeout(finish,120000)
+  }catch(e){if(token===session){cancelExtraVoice();onerror('Не удалось включить микрофон. Проверь разрешение браузера.')}}
+}
+
+const examples = [
+  {
+    title: 'Бинарное отношение',
+    content:
+      'Бинарное отношение — это подмножество декартова произведения двух множеств.',
+  },
+  {
+    title: 'Ранг матрицы',
+    content:
+      'Ранг матрицы равен максимальному числу её линейно независимых строк.',
+  },
+  { title: 'Лист дерева', content: 'Лист — это вершина без потомков.' },
+]
+const norm = (s) =>
+  s
+    .toLocaleLowerCase('ru')
+    .replace(/ё/g, 'е')
+    .replace(/[.,!?;:«»„“”"()…—–]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+const idOf = (o) => JSON.stringify([o.title, o.content])
+let session = 0,
+  recognizer = null
+function stopVoice() {
+  session++
+  musicSetVoicePreview(false)
+  cancelExtraVoice()
+  if (recognizer) {
+    let r = recognizer
+    recognizer = null
+    try {
+      r.abort()
+    } catch {}
+  }
+  window.speechSynthesis?.cancel()
+}
+function entry(o, fn, tag = '') {
+  let el = document.createElement(fn ? 'button' : 'div')
+  el.className = 'entry'
+  el.textContent = o.title + tag
+  let detail = document.createElement('span')
+  detail.textContent = o.content
+  el.append(detail)
+  main.append(el)
+  if (fn) el.onclick = fn
+}
+function learned() {
+  panel(
+    'Изучено · ' + state.learned.length,
+    '<p>' +
+      state.xp +
+      ' XP　 /　 ' +
+      state.terms.length +
+      ' определений в книге</p>',
+    'KeyI',
+  )
+  if (!state.learned.length)
+    main.append('На третьем этаже открой книгу и пройди проверку памяти.')
+  state.terms
+    .filter((o) => state.learned.includes(idOf(o)))
+    .forEach((o) => entry(o))
+}
+function library(study, toggleKey) {
+  panel(
+    study ? 'Книга определений' : 'Учебные материалы',
+    '<p>' +
+      (study
+        ? 'Выбери определение для занятия.'
+        : 'Для занятий открой книгу в библиотеке на III этаже.') +
+      '</p><div class="row"><input hidden type="file" id="file" accept=".json,.txt,.docx,.doc"></div><small>JSON · массив объектов с полями title и content<br>TXT · одна строка на термин, название | определение<br>Word (DOCX, DOC) · таблицы «термин / определение» или текст; перед импортом можно проверить и исправить пары.</small>',
+    toggleKey,
+  )
+  let input = $('#file')
+  btn('Добавить из файла', () => input.click(), $('.row'))
+  btn(
+    'Скачать пример',
+    () => {
+      let a = document.createElement('a')
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(examples, null, 2)], {
+          type: 'application/json',
+        }),
+      )
+      a.download = 'terms.json'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    },
+    $('.row'),
+  )
+  input.onchange = async () => {
+    let file = input.files[0]
+    if (!file) return
+    try {
+      const ext = file.name.split('.').pop().toLowerCase()
+      const limit = ['docx','doc'].includes(ext) ? 20000000 : 500000
+      if (file.size > limit) throw Error('Размер файла должен быть до ' + (limit > 500000 ? '20 МБ' : '500 КБ'))
+      if (['docx','doc'].includes(ext)) {
+        notice('Читаю документ…')
+        const source = await importWord(file, ext)
+        if (!input.isConnected) return
+        return previewWord(source, study)
+      }
+      if (!['json','txt'].includes(ext)) throw Error('Неподдерживаемый тип файла.')
+      const raw = (await file.text()).trim()
+      if (!input.isConnected) return
+      const list = ext === 'json' ? JSON.parse(raw) : parseTermLines(raw)
+      addTerms(list, study)
+    } catch (e) {
+      input.value = ''
+      if (input.isConnected) notice(e.message || 'Проверь формат файла и непустые поля title и content.')
+    }
+  }
+  for (let o of state.terms) {
+    let id = idOf(o)
+    entry(
+      o,
+      study ? () => lesson(o) : null,
+      state.learned.includes(id)
+        ? '  ✓'
+        : state.counts[id]
+          ? '  ·  ' + state.counts[id] + '/5'
+          : '',
+    )
+  }
+}
+function lesson(o, auto = true) {
+  let id = idOf(o),
+    n = state.counts[id] || 0,
+    recall = n === 5
+  panel(
+    o.title,
+    '<div class="sub">' +
+      (recall
+        ? 'ПРОВЕРКА ПАМЯТИ　 ·　 5 / 5'
+        : 'ПОВТОРЕНИЕ　 ·　 ' +
+          n +
+          ' / 5　 ' +
+          '◆ '.repeat(n) +
+          '◇ '.repeat(5 - n)) +
+      '</div>' +
+      (recall
+        ? '<p>Воспроизведи определение по памяти.</p>'
+        : '<p id="quote"></p>') +
+      '<p id="status" role="status"></p><textarea id="answer" rows="3" placeholder="Ответ голосом или с клавиатуры" spellcheck="false"></textarea><div class="row" id="controls"></div><div class="row" id="bottom"></div>',    undefined,
+    true,
+  )
+  if (!recall) $('#quote').textContent = o.content
+  let status = $('#status'),
+    answer = $('#answer'),
+    row = $('#controls'),
+    R = window.SpeechRecognition || window.webkitSpeechRecognition
+  let active = false, finishLocal = null
+  let mic = btn('Микрофон', () => (active ? finish() : listen()), row)
+  mic.disabled = !R && !voiceIsLocal()
+  let check = btn('Проверить', submit, row)
+  check.className = 'prime'
+  if (!recall) btn('Прослушать', speak, row)
+  btn('К списку', () => library(true), $('#bottom'))
+  if (n)
+    btn(
+      'Повторить с начала',
+      () => {
+        state.counts[id] = 0
+        lesson(o)
+      },
+      $('#bottom'),
+    )
+  function submit() {
+    let val = norm(answer.value)
+    if (active) {
+      finish()
+      return notice('Дождись завершения записи и проверь текст')
+    }
+    if (!val) return notice('Сначала дай ответ')
+    stopVoice()
+    if (val !== norm(o.content)) {
+      if (!recall) state.counts[id] = Math.max(0, n - 1)
+      lesson(o, false)
+      let st = $('#status')
+      st.textContent =
+        (recall
+          ? 'Не совпало. Попробуй ещё раз по памяти.'
+          : 'Ошибка. Успешных повторений · ' +
+            state.counts[id] +
+            ' из 5. Повтори ещё раз.') +
+        ' Твой ответ — ' +
+        answer.value
+      return
+    }
+    if (!recall) {
+      state.counts[id] = n + 1
+      return lesson(o)
+    }
+    let reward = !state.learned.includes(id)
+    if (reward) {
+      state.learned.push(id)
+      state.xp += 25
+    }
+    panel(
+      'Выучено',
+      '<p>' +
+        (reward ? '✦　+25 XP' : 'Повторение пройдено') +
+        '　·　Всего ' +
+        state.xp +
+        ' XP</p>',
+    )
+    entry(o)
+    btn('Вернуться к книге', () => library(true))
+    if (reward) notice('Выучено　✦　+25 XP')
+  }
+  answer.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      submit()
+    }
+  }
+  answer.oninput = () => {
+    if (
+      active || voiceCleanup || recognizer ||
+      window.speechSynthesis?.speaking ||
+      window.speechSynthesis?.pending
+    ) {
+      stopVoice()
+      reset()
+      status.textContent = 'Ввод с клавиатуры'
+    }
+  }
+  function reset() {
+    active = false
+    finishLocal = null
+    mic.disabled = !R && !voiceIsLocal()
+    mic.textContent = 'Микрофон'
+    check.disabled = false
+  }
+  function finish() {
+    if (finishLocal) {
+      finishLocal()
+      return
+    }
+    if (recognizer) {
+      status.textContent = 'Распознаю…'
+      recognizer.stop()
+    }
+  }
+  function listen() {
+    if (!ensureMicConsent()) {
+      status.textContent = 'Микрофон не включён. Можно напечатать ответ.'
+      return
+    }
+    if (voiceIsLocal()) {
+      stopVoice(); reset();
+      neuralListen({
+        onactive: f => {active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись и проверь текст.';answer.value=''},
+        onprocessing: () => {mic.disabled=true;status.textContent='Whisper распознаёт запись…'},
+        onresult: text => {reset();answer.value=text;status.textContent=text?'Проверь распознанный текст и нажми «Проверить».':'Ответ не записан. Повтори или введи текст.'},
+        onerror: msg => {reset();status.textContent=msg+' Повтори или введи текст.'},
+      }); return
+    }
+    if (!R) {
+      status.textContent = 'Распознавание недоступно. Введи ответ с клавиатуры.'
+      return
+    }
+    stopVoice()
+    let token = session
+    try {
+      let r = (recognizer = new R())
+      r.lang = 'ru-RU'
+      r.continuous = true
+      r.interimResults = true
+      r.maxAlternatives = 1
+      active = true
+      mic.textContent = 'Завершить запись'
+      status.textContent = 'Слушаю… Закончи запись и проверь текст.'
+      answer.value = ''
+      r.onresult = (e) => {
+        if (token !== session) return
+        answer.value = Array.from(e.results, (v) => v[0].transcript)
+          .join(' ')
+          .trim()
+      }
+      r.onerror = (e) => {
+        if (token !== session) return
+        reset()
+        recognizer = null
+        status.textContent =
+          ({
+            'not-allowed': 'Нет разрешения на микрофон.',
+            'audio-capture': 'Микрофон недоступен.',
+            network: 'Сервис речи недоступен.',
+            'no-speech': 'Речь не обнаружена.',
+          }[e.error] || 'Не удалось распознать речь.') +
+          ' Повтори запись или напечатай ответ.'
+      }
+      r.onend = () => {
+        if (token === session && recognizer === r) {
+          recognizer = null
+          reset()
+          status.textContent = answer.value
+            ? 'Проверь распознанный текст и нажми «Проверить».'
+            : 'Ответ не записан. Повтори или введи текст.'
+        }
+      }
+      r.start()
+    } catch {
+      recognizer = null
+      reset()
+      status.textContent = 'Не удалось включить микрофон. Введи текст.'
+    }
+  }
+  function speak() {
+    stopVoice()
+    reset()
+    let token = session
+    if (voiceIsLocal()) {
+      status.textContent='Piper озвучивает определение…'
+      neuralSpeak(o.content,listen,msg=>{status.textContent=msg+' Прочитай текст и включи микрофон.'})
+      return
+    }
+    if (!window.speechSynthesis) {
+      status.textContent = 'Синтез речи недоступен. Прочитай текст вслух.'
+      return
+    }
+    let u = new SpeechSynthesisUtterance(o.content)
+    u.lang = 'ru-RU'
+    const voice = selectBrowserVoice()
+    if (voice) u.voice = voice
+    u.rate = state.rate
+    status.textContent = 'Озвучиваю…'
+    u.onend = () => {
+      if (token === session) listen()
+    }
+    u.onerror = () => {
+      if (token === session)
+        status.textContent =
+          'Озвучка недоступна. Прочитай текст и включи микрофон.'
+    }
+    speechSynthesis.speak(u)
+  }
+  status.textContent = (R || voiceIsLocal())
+    ? 'Включи микрофон или напечатай ответ.'
+    : 'Распознавание недоступно. Введи ответ с клавиатуры.'
+  if (auto && state.voice) {
+    if (recall) listen()
+    else speak()
+  }
+}
+
+start()
+</script></html>

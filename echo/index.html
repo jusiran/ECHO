@@ -27,6 +27,7 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 #toast{position:fixed;bottom:13%;left:50%;transform:translateX(-50%);background:#230f1bf5;border:1px solid #eabb85;padding:12px 22px;z-index:5}
 #quote{background:#f2cc9c;color:#331621;padding:22px;font-size:23px;border-radius:2px;overflow-wrap:anywhere}
 #status{color:#ffd590;overflow-wrap:anywhere}
+.music-settings{border:1px solid #885445;padding:12px 16px;margin:12px 0}.music-settings legend{color:#ffe1b3;padding:0 7px}.music-settings a{color:#f6cb90}.music-settings .sub{overflow-wrap:anywhere}.music-settings input[type=range]{max-width:45%;vertical-align:middle}.music-settings .row{margin:8px 0}
 </style>
 <nav id="quick" hidden></nav>
 <section id="menu"><div id="board">
@@ -38,7 +39,7 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 <div id="toast" hidden></div>
 <script>
 'use strict'
-const sources=/*ASSETS*/, art={}, $=s=>document.querySelector(s)
+const sources=/*ASSETS*/, bundledMusic=/*MUSIC*/, art={}, $=s=>document.querySelector(s)
 async function start(){
  await Promise.all(Object.entries(sources).map(async([key,url])=>{let img=art[key]=new Image;img.src=url;await img.decode()}))
  init();boot();requestAnimationFrame(frame)

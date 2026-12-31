@@ -1,0 +1,18 @@
+a.setDefaultTimeout(15000)
+const assert=require('node:assert/strict')
+const check=async(condition,msg)=>assert.equal(await run(condition),true,msg)
+await a.waitForFunction(()=>$('#new').onclick&&musicState.audio?.readyState>=1)
+await check('!!bundledMusic&&musicState.source===bundledMusic.url&&!musicState.local','exact bundled audio is selected by default')
+const duration=await run('musicState.audio.duration');assert(Math.abs(duration-213.96)<.6,'actual bundled MP3 duration '+duration)
+await check('musicState.audio.paused','menu is silent even though bundled track loaded')
+await a.click('#new');await a.waitForFunction(()=>!musicState.audio.paused&&musicState.audio.currentTime>.1)
+await check('musicState.audio.loop&&Math.abs(musicState.audio.volume-.18)<.001','default quiet looping playback')
+// Actual native player seeks to the end of the user-supplied recording;
+// wait for the real loop to return to the beginning.
+await run('musicState.audio.currentTime=musicState.audio.duration-.35')
+await a.waitForFunction(()=>!musicState.audio.paused&&musicState.audio.currentTime<2)
+await run('state.voice=false;p.x=878;p.y=765;snap();draw()');await key('e');await a.click('.entry:last-child');await check('musicState.lesson&&musicState.audio.paused','actual recording stops on entering lesson')
+const pos=await run('musicState.audio.currentTime');await wait(250);assert(Math.abs(await run('musicState.audio.currentTime')-pos)<.1,'actual track stays paused')
+await key('e');await a.waitForFunction(()=>!musicState.audio.paused&&!musicState.lesson)
+await key('Escape');await a.getByRole('button',{name:'В главное меню',exact:true}).click();await check('musicState.audio.paused&&musicState.audio.currentTime===0&&!menu.hidden','actual MP3 stops and resets in main menu')
+console.log('PASS: user-supplied MP3',duration.toFixed(3),'seconds, default playback, native loop, lesson pause/resume and menu reset')

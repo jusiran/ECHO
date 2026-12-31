@@ -23,6 +23,7 @@ let session = 0,
   recognizer = null
 function stopVoice() {
   session++
+  musicSetVoicePreview(false)
   cancelExtraVoice()
   if (recognizer) {
     let r = recognizer
@@ -140,7 +141,8 @@ function lesson(o, auto = true) {
       (recall
         ? '<p>Воспроизведи определение по памяти.</p>'
         : '<p id="quote"></p>') +
-      '<p id="status" role="status"></p><textarea id="answer" rows="3" placeholder="Ответ голосом или с клавиатуры" spellcheck="false"></textarea><div class="row" id="controls"></div><div class="row" id="bottom"></div>',
+      '<p id="status" role="status"></p><textarea id="answer" rows="3" placeholder="Ответ голосом или с клавиатуры" spellcheck="false"></textarea><div class="row" id="controls"></div><div class="row" id="bottom"></div>',    undefined,
+    true,
   )
   if (!recall) $('#quote').textContent = o.content
   let status = $('#status'),

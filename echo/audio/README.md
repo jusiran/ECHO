@@ -1,0 +1,13 @@
+# Hub soundtrack
+
+**Quiet Village 1** — **HoliznaCC0**, album *Gamer Soundtrack: Quiet Towns*, duration 3:33 (2023).
+
+Official CC0 listing: https://freemusicarchive.org/music/holiznacc0/gamer-soundtrack-quiet-towns/quiet-village-1/
+
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+`quiet-village-1.mp3` is the project owner's supplied selected MP3. It is included byte-for-byte, with no alterations or substitutes. Media inspection: MPEG Layer III, stereo 48 kHz, 320 kbps, duration 213.960 seconds, 8,559,565 bytes; source filename and duration match the selected track. The file has no ID3 title or artist field, so the exact recording identity is supported by the owner's selection and filename/duration, not an independent audio fingerprint comparison with FMA.
+
+SHA-256: `f0d70f0960fba21e6eaec7a3a15d7f57582d296d4635bbbee9557a99ca6aa654`.
+
+The CC0 listing and album description are the licensing source. Do not copy streaming audio, purchase without permission, or substitute another work. `node build.cjs` embeds this file into the autonomous HTML and references the same-origin asset in the static website entry point. The game has no streaming music URLs.

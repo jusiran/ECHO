@@ -17,3 +17,6 @@ models/
 *.ogg
 playwright-report/
 test-results/
+
+# Explicitly approved CC0 hub soundtrack
+!echo/audio/quiet-village-1.mp3

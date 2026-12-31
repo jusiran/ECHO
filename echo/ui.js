@@ -15,6 +15,8 @@ let storage = 'echo.hub.v1',
     speechMode: 'browser',
     browserMicConsent: false,
     localMicConsent: false,
+    musicVolume: .18,
+    musicMuted: false,
   },
   timer,
   panelKey = null
@@ -38,7 +40,9 @@ function boot() {
     Object.assign(state, JSON.parse(localStorage.getItem(storage)))
   } catch {}
   if (!state.terms.length) state.terms = examples
+  if (state.speechMode === 'local' && !localServing()) state.speechMode = 'browser'
   paused = true
+  musicBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
   $('#continue').disabled = !state.position
   $('#continue').onclick = () => play(state.position)
@@ -83,13 +87,15 @@ function play(pos) {
   menu.hidden = true
   snap()
   closePanel()
+  musicSync(true)
   save()
   if (p.y > 2800)
     notice('Библиотека · идите вправо к лестнице, затем вверх на III этаж')
 }
-function panel(title, html = '', toggleKey) {
+function panel(title, html = '', toggleKey, isLesson=false) {
   if (toggleKey !== undefined) panelKey = toggleKey
   else if (veil.hidden) panelKey = null
+  musicSetLesson(isLesson)
   stopVoice()
   $('#toast').hidden = true
   paused = true
@@ -103,11 +109,13 @@ function panel(title, html = '', toggleKey) {
 }
 function closePanel() {
   panelKey = null
+  musicSetLesson(false)
   stopVoice()
   veil.hidden = true
   paused = !menu.hidden
   quick.hidden = paused
   keys.clear()
+  musicSync()
 }
 function btn(title, fn, parent = main) {
   let b = document.createElement('button')
@@ -119,9 +127,10 @@ function btn(title, fn, parent = main) {
 function settings() {
   panel(
     menu.hidden ? 'Пауза' : 'Настройки',
-    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="voiceSettings"></div><div class="row"></div>',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="voiceSettings"></div><div class="row" id="settingsActions"></div>',
     'Escape',
   )
+  renderMusicSettings($('#musicSettings'))
   renderVoiceSettings($('#voiceSettings'))
   $('#sound').checked = state.voice
   $('#speed').value = state.rate
@@ -133,7 +142,7 @@ function settings() {
     state.rate = +e.target.value
     save()
   }
-  btn('Вернуться', closePanel, $('.row'))
+  btn('Вернуться', closePanel, $('#settingsActions'))
   if (menu.hidden)
     btn(
       'В главное меню',
@@ -143,7 +152,7 @@ function settings() {
         $('#continue').disabled = false
         closePanel()
       },
-      $('.row'),
+      $('#settingsActions'),
     )
 }
 function guide(toggleKey = 'KeyB') {
