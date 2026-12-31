@@ -53,7 +53,8 @@ try{
  // No microphone audio uploads; only GET model requests during run.
  assert(!network.some(r=>r.method==='POST'),'speech never sent by POST')
  await a.locator('#answer').fill('Неправильный ответ');await a.click('.prime')
- assert.equal(await a.evaluate(()=>state.counts[idOf({title:'Тестовая фраза',content:'Бинарное отношение — это подмножество декартова произведения двух множеств.'})]),0)
+ assert.equal(await a.evaluate(()=>state.counts[idOf({title:'Тестовая фраза',content:'Бинарное отношение — это подмножество декартова произведения двух множеств.'})]||0),0)
+ assert(await a.locator('#voiceReview').isVisible(),'voice mismatch has neutral review, not a counted error')
  await a.locator('#answer').fill('Бинарное отношение — это подмножество декартова произведения двух множеств.');await a.click('.prime')
  assert.equal(await a.evaluate(()=>state.counts[idOf({title:'Тестовая фраза',content:'Бинарное отношение — это подмножество декартова произведения двух множеств.'})]),1)
  await a.reload();await a.waitForFunction(()=>$('#new').onclick);await a.click('#settings');assert.equal(await a.locator('#speechMode').inputValue(),'web');assert.equal(await a.locator('#micConsent').isChecked(),true)

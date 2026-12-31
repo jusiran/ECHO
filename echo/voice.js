@@ -54,7 +54,7 @@ async function neuralSpeak(text,onend,onerror){
     await audio.play()
   }catch(e){if(token===session){cancelExtraVoice();onerror(e.message||'Нейросетевая озвучка недоступна.')}}
 }
-async function neuralListen({onactive,onprocessing,onresult,onerror}){
+async function neuralListen({onactive,onprocessing,onresult,onerror,onrecorded=()=>{}}){
   if(!localServing()){onerror('Запусти локальный сервер ECHO (см. README) или выбери браузерную систему.');return}
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){onerror('Микрофон или запись недоступны в браузере.');return}
   const token=session, controller=new AbortController();let stream=null,rec=null,chunks=[],timeout=null,stopped=false,bytes=0
@@ -73,6 +73,7 @@ async function neuralListen({onactive,onprocessing,onresult,onerror}){
       onprocessing();try{
         const body=new Blob(chunks,{type:rec.mimeType||'audio/webm'});chunks=[]
         if(!body.size)throw Error('Запись пуста. Попробуй ещё раз.')
+        onrecorded(body)
         const r=await fetch('/api/stt',{method:'POST',headers:{'Content-Type':body.type},body,signal:controller.signal})
         if(!r.ok)throw Error('Whisper недоступен. Проверь локальный сервер.')
         const data=await r.json();if(token!==session)return;if(typeof data.text!=='string')throw Error('Сервер не вернул текст.')

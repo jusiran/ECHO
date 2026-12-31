@@ -1,0 +1,89 @@
+const assert=require('node:assert/strict')
+const expected='Бинарное отношение — это подмножество декартова произведения двух множеств.'
+const screenshot='Бенарное отношение - это подмышится декортовое произведение двух множеств.'
+const o={title:'Бинарное отношение',content:expected}
+await a.click('#new')
+await a.evaluate(([expected,heard])=>{
+  state.speechMode='web';state.webMicConsent=true;state.voice=false
+  window.reviewTerm={title:'Бинарное отношение',content:expected};window.mockASRText=heard
+  window.realWebListen=webVoiceListen
+  webVoiceListen=async callbacks=>{
+    callbacks.onactive(()=>{})
+    callbacks.onprocessing()
+    const bytes=new ArrayBuffer(3244),v=new DataView(bytes)
+    const str=(i,s)=>{for(let j=0;j<s.length;j++)v.setUint8(i+j,s.charCodeAt(j))}
+    str(0,'RIFF');v.setUint32(4,bytes.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,3200,true)
+    callbacks.onrecorded(new Blob([bytes],{type:'audio/wav'}))
+    callbacks.onresult(mockASRText)
+  }
+  state.counts[idOf(reviewTerm)]=2;lesson(reviewTerm,false)
+},[expected,screenshot])
+const getCount=()=>a.evaluate(()=>state.counts[idOf(reviewTerm)])
+const ask=async text=>{await a.evaluate(x=>{mockASRText=x},text);await a.getByRole('button',{name:'Микрофон',exact:true}).click();if(text.trim())await a.click('.prime')}
+const confirmButton=a.getByRole('button',{name:'Да, я произнёс(ла) именно эти слова',exact:true})
+await ask(screenshot)
+assert.equal(await getCount(),2,'ASR mismatch not penalized or accepted')
+assert.equal(await a.locator('#voiceReview .voice-raw').innerText(),screenshot,'original unaltered')
+assert.deepEqual(await a.locator('#voiceReview li').allTextContents(),['бенарное → бинарное','подмышится → подмножество','декортовое → декартова','произведение → произведения'])
+assert(await confirmButton.isVisible())
+assert(await a.getByRole('button',{name:'Прослушать мою запись',exact:true}).isVisible())
+await a.getByRole('button',{name:'Прослушать мою запись',exact:true}).click()
+await confirmButton.click()
+assert.equal(await getCount(),3,'only after explicit confirmation')
+await ask(screenshot)
+await a.getByRole('button',{name:'Ошибка распознавания · повторить без штрафа',exact:true}).click()
+assert.equal(await getCount(),3,'neutral retry preserves progress')
+assert.equal(await a.locator('#answer').inputValue(),'')
+await a.locator('#answer').fill(screenshot);await a.click('.prime')
+assert.equal(await getCount(),2,'same typed wrong answer remains strict')
+assert(await a.locator('#voiceReview').isHidden())
+for(const bad of [
+ 'Бинарное отношение — это не подмножество декартова произведения двух множеств.',
+ 'Бинарное отношение — это множество декартова произведения двух множеств.',
+ 'Бинарное отношение — это подмножество прямого произведения двух множеств.',
+ 'Бинарное отношение — это подмножество произведения декартова двух множеств.',
+ 'Бинарное отношение — это подмножество декартова произведения множеств.',
+ 'Бинарное отношение — это подмножество декартова произведения трех множеств.',
+ 'Привет, совсем другой ответ',
+]){
+ await ask(bad)
+ assert.equal(await getCount(),2,'bad voice answer gets no XP or progress and no automatic penalty')
+ assert(await confirmButton.isHidden(),'unsafe correction not shown: '+bad)
+ assert(await a.getByRole('button',{name:'Ошибка распознавания · повторить без штрафа'}).isVisible())
+ await a.getByRole('button',{name:'Ошибка распознавания · повторить без штрафа'}).click()
+}
+await ask('')
+assert.equal(await getCount(),2);assert(await confirmButton.isHidden())
+await a.evaluate(()=>lesson(reviewTerm,false))
+await ask(screenshot)
+await a.getByRole('button',{name:'Это моя ошибка',exact:true}).click()
+assert.equal(await getCount(),1,'explicit actual mistake follows original penalty')
+await ask(expected)
+assert.equal(await getCount(),2,'exact voice accepted normally')
+await a.evaluate(()=>{state.counts[idOf(reviewTerm)]=5;lesson(reviewTerm,false)})
+await ask(screenshot)
+assert.equal(await getCount(),5);assert(await confirmButton.isHidden(),'hidden recall has no solution suggestions')
+assert.equal(await a.evaluate(()=>state.xp),0)
+assert.equal(await a.locator('#voiceReview li').count(),0)
+assert(!((await a.locator('main').innerText()).includes('подмножество декартова произведения')),'expected definition not revealed')
+await a.locator('#answer').fill(expected);await a.click('.prime')
+assert.equal(await a.evaluate(()=>state.xp),25,'correct independently edited recall earns XP')
+assert.equal(await a.evaluate(()=>state.learned.includes(idOf(reviewTerm))),true)
+await a.evaluate(()=>lesson(reviewTerm,false));await ask(expected)
+assert.equal(await a.evaluate(()=>state.xp),25,'no duplicate reward')
+const unitCases=[
+ ['Вектор имеет координату 2.5 и длину 3.','Вектор имеет координату 25 и длину 3.'],
+ ['Формула имеет вид x - y и это разность.','Формула имеет вид x y и это разность.'],
+ ['Функция имеет вид f(x).','Функция имеет вид f x.'],
+ ['Вектор имеет координаты x,y.','Вектор имеет координаты x y.'],
+ ['Отношение является рефлексивным на множестве.','Отношение является нерефлексивным на множестве.'],
+ ['Матрица имеет максимальное число независимых строк.','Матрица имеет минимальное число независимых строк.'],
+ ['Две точки принадлежат данной плоскости.','Три точки принадлежат данной плоскости.'],
+ ['Граф содержит ровно 5 вершин.','Граф содержит ровно 6 вершин.'],
+ ['Матрица имеет линейно независимые строки.','Матрица имеет линейно зависимые строки.'],
+ ['Равенство выполняется для любых элементов.','Равенство выполняется для некоторых элементов.'],
+]
+for(const pair of unitCases)assert.deepEqual(await a.evaluate(([a,b])=>[voiceExact(a,b),voiceReview(a,b).kind],pair),[false,'ambiguous'])
+assert.deepEqual(await a.evaluate(([a,b])=>voiceReview(a,b).kind,[expected,screenshot]),'review')
+assert(await a.evaluate(()=>voiceExact('ЁЖ спит.','еж спит')))
+console.log('PASS: user screenshot four aligned ASR corrections require player confirmation, no penalty on retry, typed exact check, explicit mistake, omissions/negations/substitutions/reordering/numbers/formulas rejected, hidden recall no hints, exact edited recall +25 XP once')

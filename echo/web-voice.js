@@ -156,7 +156,7 @@ async function webVoicePCM(blob){
   }
   return pcm
 }
-async function webVoiceListen({onactive,onprocessing,onresult,onerror,onready=()=>{},onprogress=()=>{}}){
+async function webVoiceListen({onactive,onprocessing,onresult,onerror,onrecorded=()=>{},onready=()=>{},onprogress=()=>{}}){
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){onerror('Нет доступа к микрофону. Открой сайт по HTTPS и проверь браузер.');return}
   const token=session;let stream=null,rec=null,chunks=[],timeout=null,cancelled=false,stopRequested=false,job=null,bytes=0
   const cleanup=()=>{cancelled=true;job?.cancel();clearTimeout(timeout);if(rec?.state==='recording'){rec.onstop=null;rec.stop()}stream?.getTracks().forEach(x=>x.stop());chunks=[]}
@@ -185,6 +185,7 @@ async function webVoiceListen({onactive,onprocessing,onresult,onerror,onready=()
       try{
         const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});chunks=[]
         if(!blob.size)throw Error('Запись пуста. Попробуй ещё раз.')
+        onrecorded(blob)
         onprogress('Подготавливаю записанное аудио…')
         let decodeTimer
         const pcm=await Promise.race([webVoicePCM(blob),new Promise((_,reject)=>{decodeTimer=setTimeout(()=>reject(Error('Браузер слишком долго обрабатывает аудио. Повтори запись.')),10000)})]).finally(()=>clearTimeout(decodeTimer))

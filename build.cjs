@@ -12,7 +12,7 @@ const fxInline={},fxExternal={}
 for(const file of fs.readdirSync('echo/audio/sfx').filter(x=>x.endsWith('.ogg'))){
  const name=file.slice(0,-4),filePath='echo/audio/sfx/'+file;fxInline[name]='data:audio/ogg;base64,'+fs.readFileSync(filePath).toString('base64');fxExternal[name]=filePath
 }
-const code=['world','hub','render','music','sfx','ui','word','web-voice','voice','study'].map(x=>read(x+'.js')).join('\n')
+const code=['world','hub','render','music','sfx','ui','word','web-voice','voice','voice-review','study'].map(x=>read(x+'.js')).join('\n')
 function build(assets,music,fx){return read('index.html').replace('/*ASSETS*/',JSON.stringify(assets)).replace('/*MUSIC*/',JSON.stringify(music)).replace('/*EFFECTS*/',JSON.stringify(fx)).replace('/*VOICE_WORKER*/',()=>JSON.stringify(read('web-voice-worker.js')).replace(/<\/script/gi,'<\\/script')).replace('/*GAME*/',code)}
 fs.writeFileSync('ECHO.html',build(inline,bundledInline,fxInline))
 // Static web entry: the same game, but browser-cacheable same-origin images

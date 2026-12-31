@@ -142,7 +142,7 @@ function lesson(o, auto = true) {
       (recall
         ? '<p>Воспроизведи определение по памяти.</p>'
         : '<p id="quote"></p>') +
-      '<p id="status" role="status"></p><textarea id="answer" rows="3" placeholder="Ответ голосом или с клавиатуры" spellcheck="false"></textarea><div class="row" id="controls"></div><div class="row" id="bottom"></div>',    undefined,
+      '<p id="status" role="status"></p><textarea id="answer" rows="3" placeholder="Ответ голосом или с клавиатуры" spellcheck="false"></textarea><div class="row" id="controls"></div><div id="voiceReview" aria-live="polite" hidden></div><div class="row" id="bottom"></div>',    undefined,
     true,
   )
   if (!recall) $('#quote').textContent = o.content
@@ -150,7 +150,59 @@ function lesson(o, auto = true) {
     answer = $('#answer'),
     row = $('#controls'),
     R = window.SpeechRecognition || window.webkitSpeechRecognition
-  let active = false, finishLocal = null
+  let active = false, finishLocal = null, voiceAttempt=null, recordedBlob=null
+  const reviewBox=$('#voiceReview')
+  function clearReview(){reviewBox.hidden=true;reviewBox.replaceChildren()}
+  function receivedVoice(text){
+    clearReview()
+    voiceAttempt={raw:String(text||''),edited:false}
+    answer.value=voiceAttempt.raw
+    status.textContent=voiceAttempt.raw?'Проверь распознанный текст и нажми «Проверить». Ошибка распознавания не уменьшит прогресс.':'Ответ не записан. Повтори или введи текст.'
+  }
+  function forgetVoice(){voiceAttempt=null;recordedBlob=null;clearReview()}
+  function replayRecording(){
+    if(!recordedBlob)return
+    stopVoice();let url=null,audio=null
+    const cleanup=()=>{if(audio){audio.onended=audio.onerror=null;audio.pause();audio.removeAttribute('src')}if(url){URL.revokeObjectURL(url);url=null}}
+    try{url=URL.createObjectURL(recordedBlob);audio=new Audio(url);voiceCleanup=cleanup
+      audio.onended=()=>cancelExtraVoice();audio.onerror=()=>{cancelExtraVoice();notice('Не удалось воспроизвести запись.')}
+      Promise.resolve(audio.play()).catch(()=>{cancelExtraVoice();notice('Не удалось воспроизвести запись.')})
+    }catch{cleanup()}
+  }
+  function showVoiceReview(){
+    clearReview();reviewBox.hidden=false
+    const original=voiceAttempt.raw
+    const heading=document.createElement('p');heading.className='sub';heading.textContent='Распознанная речь (исходный текст):';reviewBox.append(heading)
+    const raw=document.createElement('p');raw.className='voice-raw';raw.textContent=original||'Запись пуста.';reviewBox.append(raw)
+    const proposal=!recall&&!voiceAttempt.edited&&voiceExact(original,answer.value)?voiceReview(o.content,original):{kind:'ambiguous'}
+    if(proposal.kind==='review'){
+      const explanation=document.createElement('p');explanation.textContent='Возможно, распознавание исказило отдельные слова. Проверь каждую замену по своей записи.';reviewBox.append(explanation)
+      const list=document.createElement('ul');list.className='voice-corrections'
+      for(const change of proposal.changes){
+        const li=document.createElement('li'),heard=document.createElement('mark'),wanted=document.createElement('strong')
+        heard.textContent=change.heard;wanted.textContent=change.expected
+        li.append(heard,document.createTextNode(' → '),wanted);list.append(li)
+      }
+      reviewBox.append(list)
+      const b=btn('Да, я произнёс(ла) именно эти слова',()=>{
+        // Only the confirmed, individually displayed substitutions are applied.
+        if(!voiceAttempt||voiceAttempt.raw!==original||voiceAttempt.edited||recall)return
+        const fixed=proposal.actual.slice()
+        for(const change of proposal.changes)fixed[change.index]=change.expected
+        if(!voiceExact(o.content,fixed.join(' ')))return
+        answer.value=fixed.join(' ');completeCorrect()
+      },reviewBox)
+      b.className='prime'
+      status.textContent='Похоже на ошибку распознавания. Прогресс не уменьшен.'
+    }else{
+      status.textContent=recall?'Распознанный ответ не подтверждён. Проверь свою запись и исправь текст по памяти; можно повторить без штрафа.':'Распознанный ответ не подтверждён. Возможно, ошибка распознавания или пропуск; прогресс не уменьшен.'
+    }
+    const actions=document.createElement('div');actions.className='row';reviewBox.append(actions)
+    if(recordedBlob)btn('Прослушать мою запись',replayRecording,actions)
+    btn('Ошибка распознавания · повторить без штрафа',()=>{stopVoice();lesson(o,false)},actions)
+    btn('Исправить распознанный текст вручную',()=>{answer.focus();status.textContent='Исправь только слова, которые ты действительно произнёс(ла), и проверь снова.'},actions)
+    if(!recall)btn('Это моя ошибка',()=>{stopVoice();completeWrong()},actions)
+  }
   let mic = btn('Микрофон', () => (active ? finish() : listen()), row)
   mic.disabled = !R && !voiceIsNeural()
   let cancelWeb = btn('Отменить', () => {stopVoice();reset();status.textContent='Отменено. Можно начать снова.'}, row)
@@ -168,32 +220,27 @@ function lesson(o, auto = true) {
       },
       $('#bottom'),
     )
+  function completeWrong(){
+    const text=answer.value
+    if(!recall)state.counts[id]=Math.max(0,n-1)
+    lesson(o,false)
+    $('#status').textContent=(recall?'Не совпало. Попробуй ещё раз по памяти.':'Ошибка. Успешных повторений · '+state.counts[id]+' из 5. Повтори ещё раз.')+' Твой ответ — '+text
+  }
   function submit() {
-    let val = norm(answer.value)
-    if (active) {
-      finish()
-      return notice('Дождись завершения записи и проверь текст')
-    }
-    if (!val) return notice('Сначала дай ответ')
+    let val=norm(answer.value)
+    if(active){finish();return notice('Дождись завершения записи и проверь текст')}
+    if(!val){if(voiceAttempt){showVoiceReview();return}return notice('Сначала дай ответ')}
     stopVoice()
-    if (val !== norm(o.content)) {
-      if (!recall) state.counts[id] = Math.max(0, n - 1)
-      lesson(o, false)
-      let st = $('#status')
-      st.textContent =
-        (recall
-          ? 'Не совпало. Попробуй ещё раз по памяти.'
-          : 'Ошибка. Успешных повторений · ' +
-            state.counts[id] +
-            ' из 5. Повтори ещё раз.') +
-        ' Твой ответ — ' +
-        answer.value
-      return
+    const matches=voiceAttempt?voiceExact(o.content,answer.value):val===norm(o.content)
+    if(!matches){
+      if(voiceAttempt){showVoiceReview();return}
+      return completeWrong()
     }
-    if (!recall) {
-      state.counts[id] = n + 1
-      return lesson(o)
-    }
+    completeCorrect()
+  }
+  function completeCorrect(){
+    stopVoice()
+    if(!recall){state.counts[id]=n+1;return lesson(o)}
     let reward = !state.learned.includes(id)
     if (reward) {
       state.learned.push(id)
@@ -218,6 +265,9 @@ function lesson(o, auto = true) {
     }
   }
   answer.oninput = () => {
+    clearReview()
+    if(voiceAttempt&&!voiceAttempt.raw.trim())voiceAttempt=null
+    if(voiceAttempt){voiceAttempt.edited=true;status.textContent='Правка распознанного текста; проверка слов остаётся точной.'}
     if (
       active || voiceCleanup || recognizer ||
       window.speechSynthesis?.speaking ||
@@ -225,7 +275,7 @@ function lesson(o, auto = true) {
     ) {
       stopVoice()
       reset()
-      status.textContent = 'Ввод с клавиатуры'
+      status.textContent = voiceAttempt?'Правка распознанного текста':'Ввод с клавиатуры'
     }
   }
   function reset() {
@@ -256,11 +306,12 @@ function lesson(o, auto = true) {
       if(voiceIsWeb()){mic.disabled=true;check.disabled=true;cancelWeb.hidden=false;active=true;status.textContent='Проверяю готовность Whisper…'}
       const listenNetwork=voiceIsWeb()?webVoiceListen:neuralListen
       listenNetwork({
-        onactive: f => {mic.disabled=false;active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись (не более двух минут) и проверь текст.';answer.value=''},
+        onactive: f => {forgetVoice();mic.disabled=false;active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись (не более двух минут) и проверь текст.';answer.value=''},
         onprocessing: () => {mic.disabled=true;check.disabled=true;cancelWeb.hidden=!voiceIsWeb();status.textContent='Whisper распознаёт запись…'},
         onready: msg=>{reset();status.textContent=msg},
         onprogress: msg=>{status.textContent=msg},
-        onresult: text => {reset();answer.value=text;status.textContent=text?'Проверь распознанный текст и нажми «Проверить».':'Ответ не записан. Повтори или введи текст.'},
+        onrecorded: blob=>{recordedBlob=blob},
+        onresult: text => {reset();receivedVoice(text)},
         onerror: msg => {reset();status.textContent=msg+' Повтори или введи текст.'},
       }); return
     }
@@ -279,12 +330,10 @@ function lesson(o, auto = true) {
       active = true
       mic.textContent = 'Завершить запись'
       status.textContent = 'Слушаю… Закончи запись и проверь текст.'
-      answer.value = ''
+      forgetVoice();answer.value = ''
       r.onresult = (e) => {
         if (token !== session) return
-        answer.value = Array.from(e.results, (v) => v[0].transcript)
-          .join(' ')
-          .trim()
+        receivedVoice(Array.from(e.results, (v) => v[0].transcript).join(' ').trim());status.textContent='Слушаю… Закончи запись и проверь текст.'
       }
       r.onerror = (e) => {
         if (token !== session) return
@@ -303,9 +352,7 @@ function lesson(o, auto = true) {
         if (token === session && recognizer === r) {
           recognizer = null
           reset()
-          status.textContent = answer.value
-            ? 'Проверь распознанный текст и нажми «Проверить».'
-            : 'Ответ не записан. Повтори или введи текст.'
+          receivedVoice(answer.value)
         }
       }
       r.start()
