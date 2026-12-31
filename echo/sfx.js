@@ -90,7 +90,7 @@ function effectsBoot(){
   window.addEventListener('pagehide',()=>{effectsStopFire();try{sfx.ctx?.suspend()}catch{}})
 }
 function renderEffectsSettings(parent){
-  parent.innerHTML='<fieldset class="music-settings"><legend>Звуки игры</legend><p><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="1" aria-label="Громкость эффектов"><span id="effectsVolumeLabel"></span></label></p><label><input id="effectsMute" type="checkbox"> Отключить эффекты</label><p class="sub">Шаги, тихий огонь, страницы и меню. Во время занятия и проверки голоса эффекты отключаются. Независимо от музыки.</p></fieldset>'
+  parent.innerHTML='<fieldset class="music-settings"><legend>Звуки игры</legend><p><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="1" aria-label="Громкость эффектов"><span id="effectsVolumeLabel"></span></label></p><label><input id="effectsMute" type="checkbox"> Отключить эффекты</label><p class="sub">Шаги, тихий огонь, страницы, меню и контакт катаны. Во время занятия и проверки голоса эффекты отключаются. Независимо от музыки.</p></fieldset>'
   const volume=$('#effectsVolume'),label=$('#effectsVolumeLabel'),mute=$('#effectsMute')
   volume.value=Math.round(effectsVolume()*100);label.textContent=' '+volume.value+'%';mute.checked=!!state.effectsMuted
   volume.oninput=()=>{state.effectsVolume=Number(volume.value)/100;label.textContent=' '+volume.value+'%';save();effectsUnlock();effectsSync()}

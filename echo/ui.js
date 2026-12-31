@@ -151,6 +151,7 @@ function settings() {
   renderMusicSettings($('#musicSettings'))
   renderEffectsSettings($('#effectsSettings'))
   renderVoiceSettings($('#voiceSettings'))
+  padRenderRumbleSettings()
   $('#sound').checked = state.voice
   $('#speed').value = state.rate
   $('#sound').onchange = (e) => {

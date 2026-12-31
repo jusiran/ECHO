@@ -22,6 +22,7 @@
 #actionOverlay{z-index:13}
 #actionHealth{font:600 11px Georgia,serif;letter-spacing:1px;color:#e5ad86}
 /* World and fog are cached compositor layers at native map / low mask resolution. */
-#actionBackground,#actionFog{position:absolute;inset:auto;left:0;top:0;pointer-events:none;transform-origin:0 0;will-change:transform}
-#actionFog{image-rendering:auto}
+#actionBackground{position:absolute;inset:auto;left:0;top:0;pointer-events:none;transform-origin:0 0;will-change:transform}
 #actionRadar{position:absolute;inset:auto;top:110px;right:15px;pointer-events:none}
+
+@media (max-width:639px){#actionRadar{top:128px;right:9px}}

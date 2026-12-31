@@ -1,6 +1,49 @@
 /* Standard browser Gamepad API, single player. No device-specific drivers or
    synthetic keyboard events; existing gameplay methods are invoked directly. */
 const padState={index:null,id:'',mapping:'',family:'xbox',connected:false,active:false,armed:false,context:'',contextToken:null,prev:[],axes:[0,0,0,0],move:{x:0,y:0},nav:'',repeatAt:0,lastPoll:0,notice:'',noticeUntil:0,available:false,unsupported:false,blocked:false,consent:null}
+// A short, discrete tactile confirmation for real combat impacts. This is
+// independent of keyboard/mouse input, voices, music and sound settings.
+const padRumble={actuator:null,lastAt:-Infinity,token:0,duration:65,cooldown:110}
+function padRumbleSafe(effect){
+ try{Promise.resolve(effect()).catch(()=>{})}catch{}
+}
+function padStopRumble(){
+ const actuator=padRumble.actuator;padRumble.actuator=null;padRumble.lastAt=-Infinity;++padRumble.token
+ if(!actuator)return
+ // Standard dual-rumble reset is preferred; a zero-strength effect is a
+ // best-effort fallback for implementations that expose playEffect only.
+ if(typeof actuator.reset==='function'){padRumbleSafe(()=>actuator.reset());return}
+ if(typeof actuator.playEffect==='function')padRumbleSafe(()=>actuator.playEffect('dual-rumble',{startDelay:0,duration:0,weakMagnitude:0,strongMagnitude:0}))
+}
+function padImpactRumble(){
+ if(state.padRumble===false||!padState.connected||!padState.active||!padState.armed||padState.context!=='action'||!act.active||act.mode!=='play'||document.hidden||!document.hasFocus())return false
+ const now=performance.now()
+ // Merge overlapping/multi-target impacts rather than extending a rumble
+ // indefinitely or issuing multiple device commands within a frame.
+ if(now-padRumble.lastAt<padRumble.cooldown)return false
+ let g,a
+ try{
+  g=Array.from(navigator.getGamepads()||[]).find(p=>p&&p.connected!==false&&p.index===padState.index&&p.id===padState.id&&p.mapping==='standard')
+  a=g?.vibrationActuator
+  if(!a||typeof a.playEffect!=='function'||(a.effects?.length&&!Array.from(a.effects).includes('dual-rumble')))return false
+  if(padRumble.actuator&&padRumble.actuator!==a)padStopRumble()
+  padRumble.actuator=a;padRumble.lastAt=now;const token=++padRumble.token
+  Promise.resolve(a.playEffect('dual-rumble',{startDelay:0,duration:padRumble.duration,weakMagnitude:.72,strongMagnitude:.5})).catch(()=>{
+   if(token===padRumble.token)padRumble.actuator=null
+  })
+ }catch{padRumble.actuator=null;return false}
+ return true
+}
+function padRenderRumbleSettings(){
+ if($('#padRumbleSetting'))return
+ const row=$('#settingsActions'),group=row?.previousElementSibling
+ if(!row||!group)return
+ const label=document.createElement('label'),input=document.createElement('input')
+ input.id='padRumbleSetting';input.type='checkbox';input.checked=state.padRumble!==false
+ label.append(input,document.createTextNode(' Тактильный отклик при попадании (если поддерживается)'))
+ input.onchange=()=>{state.padRumble=input.checked;if(!input.checked)padStopRumble();save()}
+ group.append(label)
+}
 function padRadial(x,y,dead=.22){
  x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0
  const m=Math.hypot(x,y);if(m<=dead)return {x:0,y:0}
@@ -22,7 +65,7 @@ function padUseNative(e){
  // A real keyboard or pointer action takes priority. A held stick must move
  // again before it can reclaim ownership and cannot leave held movement.
  if(padState.active){
-  padState.active=false;padClearMotion();act.padAim=false;padUIReset();padRefresh()
+  padStopRumble();padState.active=false;padClearMotion();act.padAim=false;padUIReset();padRefresh()
  }
 }
 function padMovement(context){
@@ -98,6 +141,7 @@ function padCloseMicConsent(accept){
  }else if($('#status'))$('#status').textContent='Микрофон не включён. Можно напечатать ответ.'
 }
 function padDisconnect(){
+ padStopRumble()
  const wasActive=padState.active,wasCombat=padState.context==='action'
  padState.index=null;padState.id='';padState.connected=false;padState.active=false;padState.mapping='';padState.armed=false;padState.prev=[];padState.axes=[0,0,0,0];padState.context='';padState.contextToken=null;padClearMotion();act.padAim=false;padUIReset()
  if(padState.consent)padCloseMicConsent(false)
@@ -113,8 +157,8 @@ function padBoot(){
  $('#padMicAllow').onclick=()=>padCloseMicConsent(true);$('#padMicDeny').onclick=()=>padCloseMicConsent(false)
  addEventListener('gamepaddisconnected',e=>{if(e.gamepad?.index===padState.index)padDisconnect()})
  addEventListener('gamepadconnected',()=>{padState.lastPoll=0})
- addEventListener('blur',()=>{padClearMotion();padState.armed=false;act.padAim=false})
- addEventListener('visibilitychange',()=>{if(document.hidden){padClearMotion();padState.armed=false;act.padAim=false}})
+ addEventListener('blur',()=>{padStopRumble();padClearMotion();padState.armed=false;act.padAim=false})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){padStopRumble();padClearMotion();padState.armed=false;act.padAim=false}})
  document.addEventListener('pointerdown',padUseNative,true)
  document.addEventListener('keydown',e=>{
   if(!e.isTrusted)return
@@ -130,10 +174,10 @@ function padButton(g,i,previous){
  const b=g.buttons?.[i];return !!(b&&(b.pressed||b.value>(previous?.[i] ? .40 : .55)))
 }
 function padPoll(ms){
- if(!padState.available||document.hidden){padClearMotion();return}
- if(!document.hasFocus()){padState.armed=false;padClearMotion();return}
+ if(!padState.available||document.hidden){padStopRumble();padClearMotion();return}
+ if(!document.hasFocus()){padStopRumble();padState.armed=false;padClearMotion();return}
  let list
- try{list=Array.from(navigator.getGamepads()||[]).filter(g=>g&&g.connected!==false)}catch{padState.available=false;padClearMotion();padRefresh();return}
+ try{list=Array.from(navigator.getGamepads()||[]).filter(g=>g&&g.connected!==false)}catch{padStopRumble();padState.available=false;padClearMotion();padRefresh();return}
  const good=list.filter(g=>g.mapping==='standard'&&g.buttons?.length>=16&&g.axes?.length>=4)
  padState.unsupported=list.length>0&&good.length===0
  let g=good.find(g=>g.index===padState.index)||good[0]
@@ -154,6 +198,7 @@ function padPoll(ms){
  const meaningful=edges.some(Boolean)||(axisChanged&&(Math.hypot(l.x,l.y)>.07||Math.hypot(r.x,r.y)>.07))
  padState.prev=buttons;padState.axes=axes
  if(context.key!==padState.context||(context.token||null)!==padState.contextToken){
+  if(context.key!=='action')padStopRumble()
   padState.context=context.key;padState.contextToken=context.token||null;padState.armed=neutral;padClearMotion()
   if(padState.active){if(context.root)padUIUpdate(context.root,context.key);else padUIReset()}
   padRefresh();return
@@ -192,6 +237,6 @@ function padPoll(ms){
   }
  }else padClearMotion()
  // One context-changing press cannot activate the next panel until released.
- const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
+ const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){if(next.key!=='action')padStopRumble();padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
  padRefresh()
 }

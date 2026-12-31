@@ -6,9 +6,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
  await page.keyboard.down('d');await page.waitForTimeout(875);await page.keyboard.up('d');assert.equal(await page.evaluate(()=>near()?.id),'map')
  await page.keyboard.press('e');await page.getByRole('button',{name:'Отправиться в архив'}).click();await page.click('#actionPrimary')
  await page.waitForFunction(()=>act.active&&act.audio&&!act.audio.paused)
- assert.ok(await page.evaluate(()=>act.enemies.some(e=>!actionVisible(e.x,e.y))&&act.enemies.some(e=>actionVisible(e.x,e.y))))
- const alpha=await page.evaluate(()=>{let max=0;const g=act.fog.getContext('2d'),d=g.getImageData(0,0,act.fog.width,act.fog.height).data;for(let i=3;i<d.length;i+=4)max=Math.max(max,d[i]);return max})
- assert.ok(alpha<=85,'unexplored architecture opacity is no more than one third')
+ assert.ok(await page.evaluate(()=>act.enemies.every(e=>actionVisible(e.x,e.y))&&!document.getElementById('actionFog')),'full architecture and all enemies visible')
  await page.screenshot({path:'/tmp/v14-map-floor1.jpg'})
  await page.evaluate(()=>{act.mode='pause';act.x=520;act.y=520;actionCamera(1,true);actionVisionUpdate(1,true);act.enemies.forEach(e=>{e.phase='recover';e.timer=30});act.screenAim=null;act.aim=null;act.lastVX=act.lastVY=0})
  const crops=[]
@@ -32,6 +30,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
  }
  await page.evaluate(()=>{actionRoom(1);act.mode='pause';act.x=500;act.y=500;actionCamera(1,true);actionVisionUpdate(1,true);actionDraw(performance.now()/1000)})
  await page.screenshot({path:'/tmp/v14-map-floor2.jpg'})
- assert.deepEqual(errors,[]);console.log('PASS actual UI, all 20 upright facing/keyframe grip transforms and screenshots, 4 real one-hit enemy types, readable map and strict enemy LOS',JSON.stringify(crops))
+ assert.deepEqual(errors,[]);console.log('PASS actual UI, all 20 upright facing/keyframe grip transforms and screenshots, 4 real one-hit enemy types, readable map with all enemies visible',JSON.stringify(crops))
  await browser.close()
 })().catch(e=>{console.error(e);process.exit(1)})

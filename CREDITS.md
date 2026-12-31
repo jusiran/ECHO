@@ -36,3 +36,6 @@ Original action sprites and props created for ECHO as transparent generated artw
 
 ## v13 — directional heroine and expedition continuity
 Original approved Strannitsa side and rear character art from ECHO's hub is reused byte-identically as `echo/art/action_hero.webp` and `echo/art/action_hero_up.webp`. New front directional sprite `echo/art/action_hero_down.webp` was generated using the project owner's approved character concept reference, matching the dark plum jacket, beige hood, cargo trousers, headphones around neck, satchel and red-haired bun. No reference sheet is included in the repository. Sword and effects are separate code-drawn layers; body sprites never rotate. Black Relay and all existing audio are unchanged.
+
+## v19 — original contact effects
+Three new short, dry blade-contact variations, `echo/audio/sfx/archive-contact-1.ogg`, `archive-contact-2.ogg` and `archive-contact-3.ogg`, are original nonmusical procedural ECHO audio. Low falling impact, filtered-noise transient, short inharmonic metallic resonances; no samples or recordings. Deterministic generator source: `tools/compose_archive_contacts.py`. The existing separate `archive-slash.ogg` remains the whiff/swing cue.
