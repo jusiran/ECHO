@@ -16,6 +16,7 @@ const norm = (s) =>
     .toLocaleLowerCase('ru')
     .replace(/ё/g, 'е')
     .replace(/[.,!?;:«»„“”"()…—–]/gu, ' ')
+    .replace(/\s+-\s+/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
 const idOf = (o) => JSON.stringify([o.title, o.content])
@@ -151,7 +152,9 @@ function lesson(o, auto = true) {
     R = window.SpeechRecognition || window.webkitSpeechRecognition
   let active = false, finishLocal = null
   let mic = btn('Микрофон', () => (active ? finish() : listen()), row)
-  mic.disabled = !R && !voiceIsLocal()
+  mic.disabled = !R && !voiceIsNeural()
+  let cancelWeb = btn('Отменить', () => {stopVoice();reset();status.textContent='Отменено. Можно начать снова.'}, row)
+  cancelWeb.hidden=true
   let check = btn('Проверить', submit, row)
   check.className = 'prime'
   if (!recall) btn('Прослушать', speak, row)
@@ -228,9 +231,10 @@ function lesson(o, auto = true) {
   function reset() {
     active = false
     finishLocal = null
-    mic.disabled = !R && !voiceIsLocal()
+    mic.disabled = !R && !voiceIsNeural()
     mic.textContent = 'Микрофон'
     check.disabled = false
+    cancelWeb.hidden = true
   }
   function finish() {
     if (finishLocal) {
@@ -247,11 +251,14 @@ function lesson(o, auto = true) {
       status.textContent = 'Микрофон не включён. Можно напечатать ответ.'
       return
     }
-    if (voiceIsLocal()) {
+    if (voiceIsNeural()) {
       stopVoice(); reset();
-      neuralListen({
-        onactive: f => {active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись и проверь текст.';answer.value=''},
-        onprocessing: () => {mic.disabled=true;status.textContent='Whisper распознаёт запись…'},
+      if(voiceIsWeb()){mic.disabled=true;check.disabled=true;cancelWeb.hidden=false;active=true;status.textContent='Запрашиваю доступ к микрофону…'}
+      const listenNetwork=voiceIsWeb()?webVoiceListen:neuralListen
+      listenNetwork({
+        onactive: f => {mic.disabled=false;active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись и проверь текст.';answer.value=''},
+        onprocessing: () => {mic.disabled=true;check.disabled=true;cancelWeb.hidden=!voiceIsWeb();status.textContent='Whisper распознаёт запись…'},
+        onprogress: msg=>{status.textContent=msg},
         onresult: text => {reset();answer.value=text;status.textContent=text?'Проверь распознанный текст и нажми «Проверить».':'Ответ не записан. Повтори или введи текст.'},
         onerror: msg => {reset();status.textContent=msg+' Повтори или введи текст.'},
       }); return
@@ -311,6 +318,11 @@ function lesson(o, auto = true) {
     stopVoice()
     reset()
     let token = session
+    if (voiceIsWeb()) {
+      status.textContent='Piper готовит озвучку…';cancelWeb.hidden=false
+      webVoiceSpeak(o.content,()=>{reset();status.textContent='Теперь нажми «Микрофон», произнеси определение и заверши запись.'},msg=>{reset();status.textContent=msg+' Прочитай текст и включи микрофон.'},msg=>{status.textContent=msg})
+      return
+    }
     if (voiceIsLocal()) {
       status.textContent='Piper озвучивает определение…'
       neuralSpeak(o.content,listen,msg=>{status.textContent=msg+' Прочитай текст и включи микрофон.'})
@@ -336,11 +348,14 @@ function lesson(o, auto = true) {
     }
     speechSynthesis.speak(u)
   }
-  status.textContent = (R || voiceIsLocal())
+  status.textContent = (R || voiceIsNeural())
     ? 'Включи микрофон или напечатай ответ.'
     : 'Распознавание недоступно. Введи ответ с клавиатуры.'
   if (auto && state.voice) {
-    if (recall) listen()
+    if (voiceIsWeb()){
+      if(!recall&&webVoiceTTSActivated)speak();else status.textContent=recall?'Нажми «Микрофон» и произнеси определение.':'«Прослушать» запустит Piper; «Микрофон» — Whisper. При первом запуске модели скачаются.'
+      // No automatic microphone or first model download. A prepared voice may auto-read.
+    }else if (recall) listen()
     else speak()
   }
 }

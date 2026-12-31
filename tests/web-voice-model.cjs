@@ -1,0 +1,63 @@
+/* Manual real-model integration test. Set ECHO_TEST_URL to a running static HTTPS/localhost site,
+   ECHO_RUSSIAN_WAV to a licensed 16-bit mono Russian recording, and optional ECHO_EXPECTED_TEXT.
+   Does NOT mock ASR, TTS, mic capture, or model downloads.
+   Needs first-run model downloads (approx. 350 MB). */
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright')
+const path=require('node:path')
+const source=process.env.ECHO_RUSSIAN_WAV
+if(!source||!process.env.ECHO_TEST_URL)throw Error('Set ECHO_RUSSIAN_WAV and ECHO_TEST_URL')
+;(async()=>{
+let args=['--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+path.resolve(source)+'%noloop']
+if(process.env.ECHO_PROXY)args.push('--proxy-server='+process.env.ECHO_PROXY)
+if(process.env.ECHO_TEST_IGNORE_CERT_ERRORS)args.push('--ignore-certificate-errors')
+const b=await chromium.launch({executablePath:process.env.ECHO_CHROMIUM||undefined,args})
+const a=await b.newPage({viewport:{width:1280,height:800}})
+a.setDefaultTimeout(300000)
+const network=[];a.on('request',r=>network.push({method:r.method(),url:r.url()}))
+a.on('pageerror',err=>{console.error('PAGE',err);process.exitCode=1})
+a.on('requestfailed',r=>{if(r.failure()?.errorText!=='net::ERR_ABORTED')console.error('NETWORK',r.failure()?.errorText, r.url().split('?')[0])})
+let elapsed=()=>Math.round(performance.now()-start)/1000,start=performance.now()
+try{
+ await a.goto(process.env.ECHO_TEST_URL);await a.waitForFunction(()=>$('#new').onclick);await a.click('#settings')
+ assert.equal(await a.locator('#speechMode option[value=web]').isEnabled(),true)
+ assert(!network.some(r=>r.url.includes('huggingface.co')||r.url.includes('cdn.jsdelivr.net')),'no preloading model on boot')
+ await a.selectOption('#speechMode','web')
+ assert.equal(await a.locator('#webWhisperModel').inputValue(),'small')
+ await a.click('#voiceCheck');await a.waitForFunction(()=>!$('#voiceCancel').hidden);await a.click('#voiceCancel')
+ assert.equal(await a.locator('#voiceCheckResult').textContent(),'Загрузка отменена.')
+ assert.equal(await a.evaluate(()=>Object.keys(browserNeuralWorkers).length),0)
+ await a.check('#micConsent')
+ start=performance.now();await a.click('#voiceCheck')
+ await a.waitForFunction(()=>$('#voiceCheckResult').textContent.includes('и Piper готовы'),null,{timeout:300000})
+ console.log('Prepared model in',elapsed(),'s:',await a.innerText('#voiceCheckResult'))
+ await a.click('#close');await a.click('#new')
+ await a.evaluate(()=>{state.voice=false;lesson({title:'Тестовая фраза',content:'Бинарное отношение — это подмножество декартова произведения двух множеств.'})})
+ start=performance.now();await a.getByRole('button',{name:'Прослушать',exact:true}).click()
+ await a.waitForFunction(()=>$('#status').textContent.includes('Теперь нажми'),null,{timeout:90000})
+ console.log('Piper synthesized and played in',elapsed(),'s')
+ assert.equal(await a.evaluate(()=>musicState.lesson&&effectsBlocked()),true)
+ await a.getByRole('button',{name:'Микрофон',exact:true}).click()
+ await a.getByRole('button',{name:'Завершить запись',exact:true}).waitFor()
+ await a.waitForTimeout(Number(process.env.ECHO_RECORD_MS||8500))
+ start=performance.now()
+ await a.getByRole('button',{name:'Завершить запись',exact:true}).click()
+ await a.waitForFunction(()=>$('#status').textContent.includes('Проверь распознанный текст'),null,{timeout:180000})
+ let answer=await a.locator('#answer').inputValue()
+ console.log('Whisper result in',elapsed(),'s:',answer)
+ assert(answer.trim().length>0,'nonempty actual microphone transcript')
+ if(process.env.ECHO_EXPECTED_TEXT)console.log('Exact normalized reference match:',await a.evaluate(([r,t])=>norm(r)===norm(t),[answer,process.env.ECHO_EXPECTED_TEXT]))
+ assert.equal(await a.evaluate(()=>state.xp),0)
+ assert.equal(await a.evaluate(()=>Object.keys(state.counts).length),0)
+ // No microphone audio uploads; only GET model requests during run.
+ assert(!network.some(r=>r.method==='POST'),'speech never sent by POST')
+ await a.locator('#answer').fill('Неправильный ответ');await a.click('.prime')
+ assert.equal(await a.evaluate(()=>state.counts[idOf({title:'Тестовая фраза',content:'Бинарное отношение — это подмножество декартова произведения двух множеств.'})]),0)
+ await a.locator('#answer').fill('Бинарное отношение — это подмножество декартова произведения двух множеств.');await a.click('.prime')
+ assert.equal(await a.evaluate(()=>state.counts[idOf({title:'Тестовая фраза',content:'Бинарное отношение — это подмножество декартова произведения двух множеств.'})]),1)
+ await a.reload();await a.waitForFunction(()=>$('#new').onclick);await a.click('#settings');assert.equal(await a.locator('#speechMode').inputValue(),'web');assert.equal(await a.locator('#micConsent').isChecked(),true)
+ await a.selectOption('#speechMode','browser');assert.equal(await a.locator('#micConsent').isChecked(),false)
+ console.log('PASS: opt-in, cancel, download progress, genuine Piper playback, genuine Whisper on captured audio, exact comparison, separate consent/persistence, no POST')
+}catch(e){console.error(e);try{console.error(await a.innerText('main'))}catch{};process.exitCode=1}
+finally{await b.close()}
+})()

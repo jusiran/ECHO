@@ -39,6 +39,7 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 <div id="toast" hidden></div>
 <script>
 'use strict'
+const webVoiceWorkerSource="/* ECHO browser-local neural speech. Runs inside dedicated workers.\n * Only model/runtime files are fetched. Neither PCM nor definitions enter fetch.\n */\nconst WHISPER_MODELS={small:['onnx-community/whisper-small','36050c46d777d46dc4b5f43f6d90574fc38f8732'],base:['onnx-community/whisper-base','27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c']}\nlet modelSize='small'\nconst TRANSFORMERS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js'\nconst PIPER_BASE='https://huggingface.co/diffusionstudio/piper-voices/resolve/840e38a7e26d813bd6221b78cfbaefa3585b3f71/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx'\nconst PHONEMIZER='https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-o91UDS6e.js'\nconst PHONEMIZER_WASM='https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/'\nconst ORT_ROOT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'\nlet whisper=null,piper=null,current=0\nconst progress=(message)=>postMessage({id:current,progress:message})\nconst mb=n=>(n/1048576).toFixed(1)+' МБ'\nfunction modelProgress(x){\n  if(x.status==='progress')progress('Whisper · '+String(x.file||'модель').split('/').pop()+' · '+mb(x.loaded)+(x.total>x.loaded?' / '+mb(x.total):''))\n  else if(x.status==='initiate')progress('Whisper · загружаю '+String(x.file||'модель').split('/').pop())\n}\nasync function loadWhisper(){\n  if(whisper)return whisper\n  const [WHISPER,WHISPER_REV]=WHISPER_MODELS[modelSize]\n  progress('Whisper · загружаю библиотеку')\n  const {pipeline,env}=await import(TRANSFORMERS)\n  env.allowLocalModels=false\n  env.useBrowserCache=true\n  // Pages has no COOP/COEP headers. One WASM thread avoids need for SharedArrayBuffer.\n  env.backends.onnx.wasm.numThreads=1\n  // Only test the GPU path if a usable GPU advertises fp16; WASM is portable.\n  let gpu=false\n  try{const a=await navigator.gpu?.requestAdapter();gpu=!!a&&!a.isFallbackAdapter&&a.features.has('shader-f16')}catch{}\n  const opts={revision:WHISPER_REV,progress_callback:modelProgress}\n  if(gpu){\n    try{\n      progress('Whisper · инициализирую WebGPU')\n      whisper=await pipeline('automatic-speech-recognition',WHISPER,{...opts,device:'webgpu',dtype:'q8'})\n      whisper.echoDevice='WebGPU'\n      return whisper\n    }catch{progress('WebGPU недоступен · переключаюсь на WASM')}\n  }\n  whisper=await pipeline('automatic-speech-recognition',WHISPER,{...opts,device:'wasm',dtype:'q8'})\n  whisper.echoDevice='WASM'\n  return whisper\n}\nasync function modelFile(url,label){\n  let cache=null\n  try{cache=await caches.open('echo-neural-piper-v1');const hit=await cache.match(url);if(hit)return await hit.arrayBuffer()}catch{}\n  const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'})\n  if(!r.ok||r.type==='opaque')throw Error('Не удалось загрузить '+label+' (HTTP '+r.status+')')\n  const total=Number(r.headers.get('content-length'))||0\n  if(!r.body)return await r.arrayBuffer()\n  const chunks=[];let loaded=0;const reader=r.body.getReader()\n  while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);loaded+=value.length\n    progress(label+' · '+mb(loaded)+(total?' / '+mb(total)+' ('+Math.round(100*loaded/total)+'%)':''))}\n  const blob=new Blob(chunks,{type:r.headers.get('content-type')||'application/octet-stream'})\n  // Cache only model artifacts, not player audio or text.\n  if(cache){try{await cache.put(url,new Response(blob))}catch{}}\n  return await blob.arrayBuffer()\n}\nasync function loadPiper(){\n  if(piper)return piper\n  progress('Piper · загружаю библиотеку')\n  const [{createPiperPhonemize},ortModule,configRaw,model]=await Promise.all([\n    import(PHONEMIZER),import(ORT_ROOT+'ort.wasm.min.mjs'),\n    modelFile(PIPER_BASE+'.json','Piper · настройки'),modelFile(PIPER_BASE,'Piper · русский голос')\n  ])\n  const config=JSON.parse(new TextDecoder().decode(configRaw)),ort=ortModule.default||ortModule\n  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=ORT_ROOT\n  progress('Piper · запускаю модель')\n  const runtime=await ort.InferenceSession.create(model,{executionProviders:['wasm']})\n  piper={createPiperPhonemize,config,ort,runtime};return piper\n}\nfunction wav(pcm,rate){\n  const buf=new ArrayBuffer(44+pcm.length*2),v=new DataView(buf)\n  function s(at,x){for(let i=0;i<x.length;i++)v.setUint8(at+i,x.charCodeAt(i))}\n  s(0,'RIFF');v.setUint32(4,buf.byteLength-8,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true)\n  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true)\n  v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,pcm.length*2,true)\n  for(let i=0;i<pcm.length;i++)v.setInt16(44+2*i,Math.round(Math.max(-1,Math.min(1,pcm[i]))*32767),true)\n  return buf\n}\nasync function phonemes(p,text){\n  let ids=[],errors=[]\n  const module=await p.createPiperPhonemize({\n    print:data=>{try{const x=JSON.parse(data);if(Array.isArray(x.phoneme_ids))ids.push(...x.phoneme_ids)}catch{}},\n    printErr:message=>errors.push(String(message)),locateFile:url=>PHONEMIZER_WASM+url\n  })\n  module.callMain(['-l',p.config.espeak.voice,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data'])\n  if(!ids.length)throw Error('Piper не смог разобрать текст'+(errors.length?': '+errors[0]:''))\n  return ids\n}\nfunction chunks(text){\n  const words=text.trim().split(/\\s+/),out=[];let part=''\n  for(const word of words){\n    if(part&&part.length+word.length>280){out.push(part);part=''}\n    part+=(part?' ':'')+word\n  }\n  if(part)out.push(part);return out\n}\nasync function speak(text,rate){\n  const p=await loadPiper(),{config,ort,runtime}=p,pcm=[]\n  const pieces=chunks(text)\n  for(let i=0;i<pieces.length;i++){\n    progress('Piper · озвучиваю '+(i+1)+' / '+pieces.length)\n    const ids=await phonemes(p,pieces[i])\n    const feeds={input:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),input_lengths:new ort.Tensor('int64',BigInt64Array.of(BigInt(ids.length)),[1]),\n      scales:new ort.Tensor('float32',Float32Array.of(config.inference.noise_scale,config.inference.length_scale/rate,config.inference.noise_w),[3])}\n    if(runtime.inputNames.includes('sid'))feeds.sid=new ort.Tensor('int64',BigInt64Array.of(0n),[1])\n    const result=await runtime.run(feeds),data=result.output?.data||result[runtime.outputNames[0]].data\n    pcm.push(data,new Float32Array(Math.round(config.audio.sample_rate*.12)))\n  }\n  let out=new Float32Array(pcm.reduce((s,x)=>s+x.length,0)),at=0\n  for(const x of pcm){out.set(x,at);at+=x.length}\n  if(!out.length)throw Error('Piper вернул пустое аудио.')\n  return wav(out,config.audio.sample_rate)\n}\nasync function transcribe(audio){\n  let asr=await loadWhisper()\n  const [WHISPER,WHISPER_REV]=WHISPER_MODELS[modelSize]\n  const opts={language:'russian',task:'transcribe',chunk_length_s:25,stride_length_s:4,return_timestamps:false,num_beams:3}\n  progress('Whisper · распознаю запись')\n  let result\n  try{result=await asr(audio,opts)}catch(e){\n    if(asr.echoDevice!=='WebGPU')throw e\n    // A compatible adapter can still fail an ONNX kernel at inference.\n    await asr.dispose?.().catch(()=>{})\n    whisper=null\n    const {pipeline}=await import(TRANSFORMERS)\n    progress('WebGPU не справился · переключаюсь на WASM')\n    asr=whisper=await pipeline('automatic-speech-recognition',WHISPER,{revision:WHISPER_REV,device:'wasm',dtype:'q8',progress_callback:modelProgress})\n    asr.echoDevice='WASM';result=await asr(audio,opts)\n  }\n  if(typeof result?.text!=='string')throw Error('Whisper не вернул текст')\n  return result.text.trim()\n}\nself.onmessage=async({data})=>{\n  current=data.id\n  try{\n    if(data.op==='loadWhisper'||data.op==='transcribe'){const wanted=data.model==='base'?'base':'small';if(wanted!==modelSize&&whisper){await whisper.dispose?.();whisper=null}modelSize=wanted}\n    if(data.op==='loadWhisper'){const a=await loadWhisper();postMessage({id:current,result:a.echoDevice});return}\n    if(data.op==='loadPiper'){await loadPiper();postMessage({id:current,result:'WASM'});return}\n    if(data.op==='transcribe'){const text=await transcribe(new Float32Array(data.audio));postMessage({id:current,result:text});return}\n    if(data.op==='speak'){const audio=await speak(data.text,Math.max(.6,Math.min(1.5,Number(data.rate)||1)));postMessage({id:current,result:audio},[audio]);return}\n    throw Error('Неизвестная команда')\n  }catch(e){postMessage({id:current,error:String(e?.message||e).slice(0,350)})}\n}\n"
 const sources={"archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, bundledEffects={"campfire":"echo/audio/sfx/campfire.ogg","click":"echo/audio/sfx/click.ogg","menu-close":"echo/audio/sfx/menu-close.ogg","menu-open":"echo/audio/sfx/menu-open.ogg","page-turn":"echo/audio/sfx/page-turn.ogg","stone-1":"echo/audio/sfx/stone-1.ogg","stone-2":"echo/audio/sfx/stone-2.ogg","stone-3":"echo/audio/sfx/stone-3.ogg","stone-4":"echo/audio/sfx/stone-4.ogg","stone-5":"echo/audio/sfx/stone-5.ogg","stone-6":"echo/audio/sfx/stone-6.ogg","wood-1":"echo/audio/sfx/wood-1.ogg","wood-2":"echo/audio/sfx/wood-2.ogg","wood-3":"echo/audio/sfx/wood-3.ogg","wood-4":"echo/audio/sfx/wood-4.ogg"}, art={}, $=s=>document.querySelector(s)
 async function start(){
  await Promise.all(Object.entries(sources).map(async([key,url])=>{let img=art[key]=new Image;img.src=url;await img.decode()}))
@@ -705,6 +706,8 @@ let storage = 'echo.hub.v1',
     speechMode: 'browser',
     browserMicConsent: false,
     localMicConsent: false,
+    webMicConsent: false,
+    webWhisperModel: 'small',
     musicVolume: .18,
     musicMuted: false,
     effectsVolume: .32,
@@ -732,7 +735,8 @@ function boot() {
     Object.assign(state, JSON.parse(localStorage.getItem(storage)))
   } catch {}
   if (!state.terms.length) state.terms = examples
-  if (state.speechMode === 'local' && !localServing()) state.speechMode = 'browser'
+  if (!['browser','web','local'].includes(state.speechMode)||(state.speechMode === 'local' && !localServing())||(state.speechMode === 'web' && !voiceWebAvailable())) state.speechMode = 'browser'
+  if(!['base','small'].includes(state.webWhisperModel))state.webWhisperModel='small'
   paused = true
   musicBoot()
   effectsBoot()
@@ -1119,7 +1123,132 @@ function previewWord(source,study){
   btn('Назад',()=>library(study),$('#wordBtns'))
 }
 
-/* Browser speech and an optional, explicitly enabled neural localhost backend. */
+/* Browser-local neural speech; no key/backend, opt-in and cancellable. */
+const voiceWebAvailable=()=>window.isSecureContext&&['https:','http:'].includes(location.protocol)&&!!window.Worker&&!!window.WebAssembly
+const voiceIsWeb=()=>state.speechMode==='web'
+const voiceIsNeural=()=>voiceIsWeb()||voiceIsLocal()
+const browserNeuralWorkers={}
+let webVoiceRequest=0,webVoiceTTSActivated=false
+function disposeWebVoice(kind){
+  const w=browserNeuralWorkers[kind];if(!w)return
+  clearTimeout(w.idle);w.worker.terminate();URL.revokeObjectURL(w.url);delete browserNeuralWorkers[kind]
+}
+function webVoiceJob(kind,op,payload={},onprogress=()=>{},transfer=[]){
+  let cancel=()=>{}
+  const promise=new Promise((resolve,reject)=>{
+    if(!voiceWebAvailable()){reject(Error('Нейросеть доступна на HTTPS-сайте или localhost.'));return}
+    let slot=browserNeuralWorkers[kind]
+    if(slot?.busy){disposeWebVoice(kind);slot=null}
+    if(!slot){
+      try{
+        const url=URL.createObjectURL(new Blob([webVoiceWorkerSource],{type:'text/javascript'}))
+        const worker=new Worker(url,{type:'module'})
+        slot=browserNeuralWorkers[kind]={worker,url,idle:null,busy:false}
+      }catch(e){reject(e);return}
+    }
+    clearTimeout(slot.idle)
+    const id=++webVoiceRequest
+    slot.busy=true
+    let ended=false,timeout=null
+    function finish(err,value){
+      if(ended)return;ended=true;clearTimeout(timeout)
+      slot.worker.onmessage=slot.worker.onerror=slot.worker.onmessageerror=null
+      if(err){disposeWebVoice(kind);reject(err)}
+      else{slot.busy=false;slot.idle=setTimeout(()=>disposeWebVoice(kind),90000);resolve(value)}
+    }
+    cancel=()=>finish(new DOMException('Отменено','AbortError'))
+    timeout=setTimeout(()=>finish(Error('Модель не ответила за пять минут. Проверь интернет, попробуй снова или переключись на браузер.')),300000)
+    slot.worker.onmessage=e=>{
+      if(e.data.id!==id)return
+      if(e.data.progress){onprogress(e.data.progress);return}
+      if(e.data.error){finish(Error(e.data.error));return}
+      finish(null,e.data.result)
+    }
+    slot.worker.onerror=e=>finish(Error(e.message||'Не удалось запустить голосовую модель.'))
+    slot.worker.onmessageerror=()=>finish(Error('Не удалось получить ответ голосовой модели.'))
+    try{slot.worker.postMessage({id,op,...payload},transfer)}catch(e){finish(e)}
+  })
+  return {promise,cancel:()=>cancel()}
+}
+async function webVoicePrepare(onprogress,onfinish,onerror){
+  const token=session;let job=null,cancelled=false
+  const cleanup=()=>{cancelled=true;job?.cancel()}
+  voiceCleanup=cleanup
+  try{
+    job=webVoiceJob('asr','loadWhisper',{model:state.webWhisperModel},onprogress)
+    const device=await job.promise;if(cancelled||token!==session)return
+    job=webVoiceJob('tts','loadPiper',{},onprogress)
+    await job.promise;if(cancelled||token!==session)return
+    voiceCleanup=null;webVoiceTTSActivated=true;onfinish('Whisper ('+device+') и Piper готовы. Записи не отправляются в сеть.')
+  }catch(e){if(!cancelled&&token===session){voiceCleanup=null;onerror('Не удалось подготовить нейросеть. Проверь соединение и попробуй снова. '+e.message)}}
+}
+async function webVoiceSpeak(text,onend,onerror,onprogress=()=>{}){
+  const token=session;let job=null,audio=null,url=null,cancelled=false
+  const cleanup=()=>{cancelled=true;job?.cancel();if(audio){audio.onended=audio.onerror=null;audio.pause();audio.removeAttribute('src')}if(url){URL.revokeObjectURL(url);url=null}}
+  voiceCleanup=cleanup
+  try{
+    job=webVoiceJob('tts','speak',{text,rate:state.rate},onprogress)
+    const wav=await job.promise;if(cancelled||token!==session)return
+    webVoiceTTSActivated=true
+    if(!(wav instanceof ArrayBuffer)||wav.byteLength<=44)throw Error('Модель вернула пустой звук.')
+    url=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));audio=new Audio(url)
+    audio.onended=()=>{if(token===session&&!cancelled){cancelExtraVoice();onend()}}
+    audio.onerror=()=>{if(token===session&&!cancelled){cancelExtraVoice();onerror('Не удалось воспроизвести нейросетевое аудио.')}}
+    try{await audio.play()}catch(e){
+      if(e.name!=='NotAllowedError')throw e
+      throw Error('Браузер заблокировал автовоспроизведение. Нажми «Прослушать» ещё раз.')
+    }
+  }catch(e){if(!cancelled&&token===session){cancelExtraVoice();onerror('Piper: '+(e.message||'не удалось озвучить'))}}
+}
+async function webVoicePCM(blob){
+  const AC=window.AudioContext||window.webkitAudioContext,OC=window.OfflineAudioContext||window.webkitOfflineAudioContext
+  if(!AC||!OC)throw Error('Браузер не поддерживает обработку записи.')
+  const context=new AC();let decoded
+  try{decoded=await context.decodeAudioData(await blob.arrayBuffer())}finally{await context.close().catch(()=>{})}
+  if(!decoded.duration||decoded.duration>125)throw Error('Запись должна быть короче двух минут.')
+  // OfflineAudioContext downmixes and resamples to Whisper's fixed 16 kHz.
+  const offline=new OC(1,Math.ceil(decoded.duration*16000),16000)
+  const src=offline.createBufferSource();src.buffer=decoded;src.connect(offline.destination);src.start()
+  const pcm=(await offline.startRendering()).getChannelData(0).slice()
+  let energy=0;for(let i=0;i<pcm.length;i++)energy+=pcm[i]*pcm[i]
+  if(Math.sqrt(energy/pcm.length)<.0008||pcm.length<3200)throw Error('Запись слишком тихая или короткая. Попробуй ещё раз.')
+  return pcm
+}
+async function webVoiceListen({onactive,onprocessing,onresult,onerror,onprogress=()=>{}}){
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){onerror('Нет доступа к микрофону. Открой сайт по HTTPS и проверь браузер.');return}
+  const token=session;let stream=null,rec=null,chunks=[],timeout=null,cancelled=false,stopRequested=false,job=null,bytes=0
+  const cleanup=()=>{cancelled=true;job?.cancel();clearTimeout(timeout);if(rec?.state==='recording'){rec.onstop=null;rec.stop()}stream?.getTracks().forEach(x=>x.stop());chunks=[]}
+  voiceCleanup=cleanup
+  const finish=()=>{stopRequested=true;if(rec?.state==='recording')rec.stop()}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+    if(cancelled||token!==session){stream.getTracks().forEach(x=>x.stop());return}
+    const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'].find(x=>MediaRecorder.isTypeSupported(x))
+    rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined)
+    rec.ondataavailable=e=>{if(e.data.size){chunks.push(e.data);bytes+=e.data.size;if(bytes>12*1024*1024)finish()}}
+    rec.onerror=()=>{if(!cancelled&&token===session){cancelExtraVoice();onerror('Не удалось записать голос.')}}
+    rec.onstop=async()=>{
+      stream.getTracks().forEach(x=>x.stop());clearTimeout(timeout)
+      if(cancelled||token!==session)return
+      onprocessing()
+      try{
+        const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});chunks=[]
+        if(!blob.size)throw Error('Запись пуста. Попробуй ещё раз.')
+        const pcm=await webVoicePCM(blob);if(cancelled||token!==session)return
+        job=webVoiceJob('asr','transcribe',{audio:pcm.buffer,model:state.webWhisperModel},onprogress,[pcm.buffer])
+        const transcript=await job.promise
+        if(cancelled||token!==session)return
+        voiceCleanup=null;onresult(typeof transcript==='string'?transcript.trim():'')
+      }catch(e){if(!cancelled&&token===session){cancelExtraVoice();onerror('Whisper: '+(e.message||'не удалось распознать'))}}
+    }
+    rec.start(500);timeout=setTimeout(finish,120000);onactive(finish)
+    if(stopRequested)finish()
+  }catch(e){if(!cancelled&&token===session){cancelExtraVoice();onerror('Не удалось включить микрофон. Проверь разрешение браузера.')}}
+}
+
+addEventListener('pagehide',()=>{if(voiceIsWeb()){stopVoice();disposeWebVoice('asr');disposeWebVoice('tts')}})
+
+/* Browser speech, public browser-local neural mode and optional localhost backend. */
 let voiceCleanup = null
 const voiceIsLocal = () => state.speechMode === 'local'
 const localServing = () => ['http:','https:'].includes(location.protocol) && ['127.0.0.1','localhost','[::1]'].includes(location.hostname)
@@ -1127,14 +1256,23 @@ function cancelExtraVoice(){if(voiceCleanup){const cleanup=voiceCleanup;voiceCle
 function browserVoices(){return (window.speechSynthesis?.getVoices?.()||[]).filter(v=>/^ru\b/i.test(v.lang))}
 function selectBrowserVoice(){const list=browserVoices();return list.find(v=>v.voiceURI===state.voiceURI)||list.find(v=>v.localService&&/enhanced|premium|улучш/i.test(v.name))||list.find(v=>v.localService)||list[0]}
 function renderVoiceSettings(parent){
-  parent.innerHTML='<p><label>Голосовая система <select id="speechMode"><option value="browser">Браузер и голоса macOS</option><option value="local">Локальная нейросеть · Whisper + Piper</option></select></label></p><p id="browserVoiceRow"><label>Русский голос <select id="voiceChoice"></select></label></p><p class="sub" id="voiceHelp"></p><p><label><input id="micConsent" type="checkbox"> Разрешить выбранной системе использовать микрофон</label></p><button id="voiceCheck" type="button">Проверить систему</button><p id="voiceCheckResult" role="status" class="sub"></p>'
+  parent.innerHTML='<p><label>Голосовая система <select id="speechMode"><option value="browser">Браузер и системные голоса</option><option value="web">Нейросеть на сайте · Whisper + Piper</option><option value="local">Локальная нейросеть · Whisper + Piper</option></select></label></p><p id="browserVoiceRow"><label>Русский голос <select id="voiceChoice"></select></label></p><p id="webVoiceRow"><label>Распознавание <select id="webWhisperModel"><option value="small">Whisper Small · точнее</option><option value="base">Whisper Base · легче</option></select></label></p><p class="sub" id="voiceHelp"></p><p><label><input id="micConsent" type="checkbox"> Разрешить выбранной системе использовать микрофон</label></p><button id="voiceCheck" type="button">Проверить систему</button><button id="voiceCancel" type="button" hidden>Отменить</button><p id="voiceCheckResult" role="status" class="sub"></p>'
   const mode=parent.querySelector('#speechMode'), choice=parent.querySelector('#voiceChoice'), row=parent.querySelector('#browserVoiceRow'), help=parent.querySelector('#voiceHelp'), consent=parent.querySelector('#micConsent'), result=parent.querySelector('#voiceCheckResult')
   function updateVoices(){if(!parent.isConnected)return;choice.replaceChildren();let def=new Option('Автовыбор русского голоса','');choice.append(def);for(const v of browserVoices())choice.append(new Option(v.name+(v.localService?' · локальный':''),v.voiceURI));choice.value=state.voiceURI; if(choice.selectedIndex<0)choice.value=''}
-  function update(){mode.querySelector('option[value=local]').disabled=!localServing();mode.value=voiceIsLocal()?'local':'browser';row.hidden=voiceIsLocal();consent.checked=voiceIsLocal()?state.localMicConsent:state.browserMicConsent;result.textContent='';help.textContent=voiceIsLocal()?'Нейросети работают на твоём компьютере, без API-ключа. Для этого запусти локальный сервер из ECHO-source.zip по инструкции README. Только адрес localhost, запись отправляется только локальному серверу.':'Выбери русский голос. Для более естественного звучания можно скачать улучшенный русский голос в настройках macOS. Браузерное распознавание может передавать речь сетевому сервису браузера.'+(!localServing()?' На публичном сайте Whisper + Piper недоступны: открой локальную сборку через сервер localhost по README.':'');updateVoices()}
-  mode.onchange=()=>{state.speechMode=mode.value;stopVoice();save();update()};choice.onchange=()=>{state.voiceURI=choice.value;save()};consent.onchange=()=>{if(voiceIsLocal())state.localMicConsent=consent.checked;else state.browserMicConsent=consent.checked;save()}
+  const cancel=parent.querySelector('#voiceCancel'),check=parent.querySelector('#voiceCheck'),webModel=parent.querySelector('#webWhisperModel'),webRow=parent.querySelector('#webVoiceRow')
+  const consentKey=()=>voiceIsLocal()?'localMicConsent':voiceIsWeb()?'webMicConsent':'browserMicConsent'
+  function update(){cancel.hidden=true;check.disabled=false;mode.querySelector('option[value=web]').disabled=!voiceWebAvailable();mode.querySelector('option[value=local]').disabled=!localServing();mode.value=state.speechMode;row.hidden=voiceIsNeural();webRow.hidden=!voiceIsWeb();webModel.value=state.webWhisperModel;consent.checked=!!state[consentKey()];result.textContent='';check.textContent=voiceIsWeb()?'Подготовить нейросети':'Проверить систему';help.textContent=voiceIsWeb()?'Whisper распознаёт русскую речь, Piper озвучивает определения (голос Денис). Модели скачиваются с Hugging Face и CDN при первом запуске и кешируются (Small с озвучкой около 350 МБ, Base около 180 МБ; объём зависит от кеша). Whisper может ошибаться: проверь распознанный текст перед ответом. Без API-ключа, записи и определения не отправляются на сервер. На слабом устройстве загрузка и распознавание могут занять время. Можно отменить или переключиться на обычную систему.':voiceIsLocal()?'Нейросети работают на твоём компьютере, без API-ключа. Для этого запусти локальный сервер из ECHO-source.zip по инструкции README. Только адрес localhost, запись отправляется только локальному серверу.':'Выбери русский голос. Браузерное распознавание может передавать речь сетевому сервису браузера.'+(!localServing()?' На публичном сайте выбери «Нейросеть на сайте»; локальный Python-сервер доступен только на localhost.':'')+(!voiceWebAvailable()?' Для нейросети на сайте открой игру по HTTPS.':'');updateVoices()}
+  mode.onchange=()=>{state.speechMode=mode.value;stopVoice();save();update()};webModel.onchange=()=>{stopVoice();disposeWebVoice('asr');state.webWhisperModel=webModel.value;save();update()};choice.onchange=()=>{state.voiceURI=choice.value;save()};consent.onchange=()=>{state[consentKey()]=consent.checked;save()}
   if(window.speechSynthesis?.addEventListener){const listener=()=>{if(parent.isConnected)updateVoices();else speechSynthesis.removeEventListener('voiceschanged',listener)};speechSynthesis.addEventListener('voiceschanged',listener)}
-  parent.querySelector('#voiceCheck').onclick=async()=>{
-    result.textContent='Проверяю…'
+  cancel.onclick=()=>{stopVoice();cancel.hidden=true;check.disabled=false;result.textContent='Загрузка отменена.'}
+  check.onclick=async()=>{
+    stopVoice();result.textContent='Проверяю…'
+    if(voiceIsWeb()){
+      check.disabled=true;cancel.hidden=false;musicSetVoicePreview(true)
+      const done=msg=>{if(!parent.isConnected)return;musicSetVoicePreview(false);result.textContent=msg;check.disabled=false;cancel.hidden=true}
+      webVoicePrepare(msg=>{if(parent.isConnected)result.textContent=msg},done,done)
+      return
+    }
     if(voiceIsLocal()){
       if(!localServing()){result.textContent='Открой игру по адресу локального сервера (см. README).';return}
       try{const r=await fetch('/api/health',{cache:'no-store'});if(!r.ok)throw Error();const v=await r.json();if(v.echo!==true)throw Error();result.textContent='Whisper: '+(v.stt?'готов':'не установлен')+' · Piper: '+(v.tts?'готов':'не настроен')+'. '+(v.model||'')}
@@ -1146,9 +1284,9 @@ function renderVoiceSettings(parent){
   };update()
 }
 function ensureMicConsent(){
-  const key=voiceIsLocal()?'localMicConsent':'browserMicConsent'
+  const key=voiceIsLocal()?'localMicConsent':voiceIsWeb()?'webMicConsent':'browserMicConsent'
   if(state[key])return true
-  const accepted=window.confirm(voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.')
+  const accepted=window.confirm(voiceIsWeb()?'Разрешить микрофон? Запись обрабатывается Whisper прямо в браузере и не отправляется на сервер. Можно ввести ответ вручную.':voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.')
   if(accepted){state[key]=true;save()}return accepted
 }
 async function neuralSpeak(text,onend,onerror){
@@ -1213,6 +1351,7 @@ const norm = (s) =>
     .toLocaleLowerCase('ru')
     .replace(/ё/g, 'е')
     .replace(/[.,!?;:«»„“”"()…—–]/gu, ' ')
+    .replace(/\s+-\s+/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
 const idOf = (o) => JSON.stringify([o.title, o.content])
@@ -1348,7 +1487,9 @@ function lesson(o, auto = true) {
     R = window.SpeechRecognition || window.webkitSpeechRecognition
   let active = false, finishLocal = null
   let mic = btn('Микрофон', () => (active ? finish() : listen()), row)
-  mic.disabled = !R && !voiceIsLocal()
+  mic.disabled = !R && !voiceIsNeural()
+  let cancelWeb = btn('Отменить', () => {stopVoice();reset();status.textContent='Отменено. Можно начать снова.'}, row)
+  cancelWeb.hidden=true
   let check = btn('Проверить', submit, row)
   check.className = 'prime'
   if (!recall) btn('Прослушать', speak, row)
@@ -1425,9 +1566,10 @@ function lesson(o, auto = true) {
   function reset() {
     active = false
     finishLocal = null
-    mic.disabled = !R && !voiceIsLocal()
+    mic.disabled = !R && !voiceIsNeural()
     mic.textContent = 'Микрофон'
     check.disabled = false
+    cancelWeb.hidden = true
   }
   function finish() {
     if (finishLocal) {
@@ -1444,11 +1586,14 @@ function lesson(o, auto = true) {
       status.textContent = 'Микрофон не включён. Можно напечатать ответ.'
       return
     }
-    if (voiceIsLocal()) {
+    if (voiceIsNeural()) {
       stopVoice(); reset();
-      neuralListen({
-        onactive: f => {active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись и проверь текст.';answer.value=''},
-        onprocessing: () => {mic.disabled=true;status.textContent='Whisper распознаёт запись…'},
+      if(voiceIsWeb()){mic.disabled=true;check.disabled=true;cancelWeb.hidden=false;active=true;status.textContent='Запрашиваю доступ к микрофону…'}
+      const listenNetwork=voiceIsWeb()?webVoiceListen:neuralListen
+      listenNetwork({
+        onactive: f => {mic.disabled=false;active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись и проверь текст.';answer.value=''},
+        onprocessing: () => {mic.disabled=true;check.disabled=true;cancelWeb.hidden=!voiceIsWeb();status.textContent='Whisper распознаёт запись…'},
+        onprogress: msg=>{status.textContent=msg},
         onresult: text => {reset();answer.value=text;status.textContent=text?'Проверь распознанный текст и нажми «Проверить».':'Ответ не записан. Повтори или введи текст.'},
         onerror: msg => {reset();status.textContent=msg+' Повтори или введи текст.'},
       }); return
@@ -1508,6 +1653,11 @@ function lesson(o, auto = true) {
     stopVoice()
     reset()
     let token = session
+    if (voiceIsWeb()) {
+      status.textContent='Piper готовит озвучку…';cancelWeb.hidden=false
+      webVoiceSpeak(o.content,()=>{reset();status.textContent='Теперь нажми «Микрофон», произнеси определение и заверши запись.'},msg=>{reset();status.textContent=msg+' Прочитай текст и включи микрофон.'},msg=>{status.textContent=msg})
+      return
+    }
     if (voiceIsLocal()) {
       status.textContent='Piper озвучивает определение…'
       neuralSpeak(o.content,listen,msg=>{status.textContent=msg+' Прочитай текст и включи микрофон.'})
@@ -1533,11 +1683,14 @@ function lesson(o, auto = true) {
     }
     speechSynthesis.speak(u)
   }
-  status.textContent = (R || voiceIsLocal())
+  status.textContent = (R || voiceIsNeural())
     ? 'Включи микрофон или напечатай ответ.'
     : 'Распознавание недоступно. Введи ответ с клавиатуры.'
   if (auto && state.voice) {
-    if (recall) listen()
+    if (voiceIsWeb()){
+      if(!recall&&webVoiceTTSActivated)speak();else status.textContent=recall?'Нажми «Микрофон» и произнеси определение.':'«Прослушать» запустит Piper; «Микрофон» — Whisper. При первом запуске модели скачаются.'
+      // No automatic microphone or first model download. A prepared voice may auto-read.
+    }else if (recall) listen()
     else speak()
   }
 }

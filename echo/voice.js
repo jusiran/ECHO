@@ -1,4 +1,4 @@
-/* Browser speech and an optional, explicitly enabled neural localhost backend. */
+/* Browser speech, public browser-local neural mode and optional localhost backend. */
 let voiceCleanup = null
 const voiceIsLocal = () => state.speechMode === 'local'
 const localServing = () => ['http:','https:'].includes(location.protocol) && ['127.0.0.1','localhost','[::1]'].includes(location.hostname)
@@ -6,14 +6,23 @@ function cancelExtraVoice(){if(voiceCleanup){const cleanup=voiceCleanup;voiceCle
 function browserVoices(){return (window.speechSynthesis?.getVoices?.()||[]).filter(v=>/^ru\b/i.test(v.lang))}
 function selectBrowserVoice(){const list=browserVoices();return list.find(v=>v.voiceURI===state.voiceURI)||list.find(v=>v.localService&&/enhanced|premium|улучш/i.test(v.name))||list.find(v=>v.localService)||list[0]}
 function renderVoiceSettings(parent){
-  parent.innerHTML='<p><label>Голосовая система <select id="speechMode"><option value="browser">Браузер и голоса macOS</option><option value="local">Локальная нейросеть · Whisper + Piper</option></select></label></p><p id="browserVoiceRow"><label>Русский голос <select id="voiceChoice"></select></label></p><p class="sub" id="voiceHelp"></p><p><label><input id="micConsent" type="checkbox"> Разрешить выбранной системе использовать микрофон</label></p><button id="voiceCheck" type="button">Проверить систему</button><p id="voiceCheckResult" role="status" class="sub"></p>'
+  parent.innerHTML='<p><label>Голосовая система <select id="speechMode"><option value="browser">Браузер и системные голоса</option><option value="web">Нейросеть на сайте · Whisper + Piper</option><option value="local">Локальная нейросеть · Whisper + Piper</option></select></label></p><p id="browserVoiceRow"><label>Русский голос <select id="voiceChoice"></select></label></p><p id="webVoiceRow"><label>Распознавание <select id="webWhisperModel"><option value="small">Whisper Small · точнее</option><option value="base">Whisper Base · легче</option></select></label></p><p class="sub" id="voiceHelp"></p><p><label><input id="micConsent" type="checkbox"> Разрешить выбранной системе использовать микрофон</label></p><button id="voiceCheck" type="button">Проверить систему</button><button id="voiceCancel" type="button" hidden>Отменить</button><p id="voiceCheckResult" role="status" class="sub"></p>'
   const mode=parent.querySelector('#speechMode'), choice=parent.querySelector('#voiceChoice'), row=parent.querySelector('#browserVoiceRow'), help=parent.querySelector('#voiceHelp'), consent=parent.querySelector('#micConsent'), result=parent.querySelector('#voiceCheckResult')
   function updateVoices(){if(!parent.isConnected)return;choice.replaceChildren();let def=new Option('Автовыбор русского голоса','');choice.append(def);for(const v of browserVoices())choice.append(new Option(v.name+(v.localService?' · локальный':''),v.voiceURI));choice.value=state.voiceURI; if(choice.selectedIndex<0)choice.value=''}
-  function update(){mode.querySelector('option[value=local]').disabled=!localServing();mode.value=voiceIsLocal()?'local':'browser';row.hidden=voiceIsLocal();consent.checked=voiceIsLocal()?state.localMicConsent:state.browserMicConsent;result.textContent='';help.textContent=voiceIsLocal()?'Нейросети работают на твоём компьютере, без API-ключа. Для этого запусти локальный сервер из ECHO-source.zip по инструкции README. Только адрес localhost, запись отправляется только локальному серверу.':'Выбери русский голос. Для более естественного звучания можно скачать улучшенный русский голос в настройках macOS. Браузерное распознавание может передавать речь сетевому сервису браузера.'+(!localServing()?' На публичном сайте Whisper + Piper недоступны: открой локальную сборку через сервер localhost по README.':'');updateVoices()}
-  mode.onchange=()=>{state.speechMode=mode.value;stopVoice();save();update()};choice.onchange=()=>{state.voiceURI=choice.value;save()};consent.onchange=()=>{if(voiceIsLocal())state.localMicConsent=consent.checked;else state.browserMicConsent=consent.checked;save()}
+  const cancel=parent.querySelector('#voiceCancel'),check=parent.querySelector('#voiceCheck'),webModel=parent.querySelector('#webWhisperModel'),webRow=parent.querySelector('#webVoiceRow')
+  const consentKey=()=>voiceIsLocal()?'localMicConsent':voiceIsWeb()?'webMicConsent':'browserMicConsent'
+  function update(){cancel.hidden=true;check.disabled=false;mode.querySelector('option[value=web]').disabled=!voiceWebAvailable();mode.querySelector('option[value=local]').disabled=!localServing();mode.value=state.speechMode;row.hidden=voiceIsNeural();webRow.hidden=!voiceIsWeb();webModel.value=state.webWhisperModel;consent.checked=!!state[consentKey()];result.textContent='';check.textContent=voiceIsWeb()?'Подготовить нейросети':'Проверить систему';help.textContent=voiceIsWeb()?'Whisper распознаёт русскую речь, Piper озвучивает определения (голос Денис). Модели скачиваются с Hugging Face и CDN при первом запуске и кешируются (Small с озвучкой около 350 МБ, Base около 180 МБ; объём зависит от кеша). Whisper может ошибаться: проверь распознанный текст перед ответом. Без API-ключа, записи и определения не отправляются на сервер. На слабом устройстве загрузка и распознавание могут занять время. Можно отменить или переключиться на обычную систему.':voiceIsLocal()?'Нейросети работают на твоём компьютере, без API-ключа. Для этого запусти локальный сервер из ECHO-source.zip по инструкции README. Только адрес localhost, запись отправляется только локальному серверу.':'Выбери русский голос. Браузерное распознавание может передавать речь сетевому сервису браузера.'+(!localServing()?' На публичном сайте выбери «Нейросеть на сайте»; локальный Python-сервер доступен только на localhost.':'')+(!voiceWebAvailable()?' Для нейросети на сайте открой игру по HTTPS.':'');updateVoices()}
+  mode.onchange=()=>{state.speechMode=mode.value;stopVoice();save();update()};webModel.onchange=()=>{stopVoice();disposeWebVoice('asr');state.webWhisperModel=webModel.value;save();update()};choice.onchange=()=>{state.voiceURI=choice.value;save()};consent.onchange=()=>{state[consentKey()]=consent.checked;save()}
   if(window.speechSynthesis?.addEventListener){const listener=()=>{if(parent.isConnected)updateVoices();else speechSynthesis.removeEventListener('voiceschanged',listener)};speechSynthesis.addEventListener('voiceschanged',listener)}
-  parent.querySelector('#voiceCheck').onclick=async()=>{
-    result.textContent='Проверяю…'
+  cancel.onclick=()=>{stopVoice();cancel.hidden=true;check.disabled=false;result.textContent='Загрузка отменена.'}
+  check.onclick=async()=>{
+    stopVoice();result.textContent='Проверяю…'
+    if(voiceIsWeb()){
+      check.disabled=true;cancel.hidden=false;musicSetVoicePreview(true)
+      const done=msg=>{if(!parent.isConnected)return;musicSetVoicePreview(false);result.textContent=msg;check.disabled=false;cancel.hidden=true}
+      webVoicePrepare(msg=>{if(parent.isConnected)result.textContent=msg},done,done)
+      return
+    }
     if(voiceIsLocal()){
       if(!localServing()){result.textContent='Открой игру по адресу локального сервера (см. README).';return}
       try{const r=await fetch('/api/health',{cache:'no-store'});if(!r.ok)throw Error();const v=await r.json();if(v.echo!==true)throw Error();result.textContent='Whisper: '+(v.stt?'готов':'не установлен')+' · Piper: '+(v.tts?'готов':'не настроен')+'. '+(v.model||'')}
@@ -25,9 +34,9 @@ function renderVoiceSettings(parent){
   };update()
 }
 function ensureMicConsent(){
-  const key=voiceIsLocal()?'localMicConsent':'browserMicConsent'
+  const key=voiceIsLocal()?'localMicConsent':voiceIsWeb()?'webMicConsent':'browserMicConsent'
   if(state[key])return true
-  const accepted=window.confirm(voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.')
+  const accepted=window.confirm(voiceIsWeb()?'Разрешить микрофон? Запись обрабатывается Whisper прямо в браузере и не отправляется на сервер. Можно ввести ответ вручную.':voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.')
   if(accepted){state[key]=true;save()}return accepted
 }
 async function neuralSpeak(text,onend,onerror){

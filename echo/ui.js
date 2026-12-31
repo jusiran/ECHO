@@ -15,6 +15,8 @@ let storage = 'echo.hub.v1',
     speechMode: 'browser',
     browserMicConsent: false,
     localMicConsent: false,
+    webMicConsent: false,
+    webWhisperModel: 'small',
     musicVolume: .18,
     musicMuted: false,
     effectsVolume: .32,
@@ -42,7 +44,8 @@ function boot() {
     Object.assign(state, JSON.parse(localStorage.getItem(storage)))
   } catch {}
   if (!state.terms.length) state.terms = examples
-  if (state.speechMode === 'local' && !localServing()) state.speechMode = 'browser'
+  if (!['browser','web','local'].includes(state.speechMode)||(state.speechMode === 'local' && !localServing())||(state.speechMode === 'web' && !voiceWebAvailable())) state.speechMode = 'browser'
+  if(!['base','small'].includes(state.webWhisperModel))state.webWhisperModel='small'
   paused = true
   musicBoot()
   effectsBoot()

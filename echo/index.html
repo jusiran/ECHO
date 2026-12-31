@@ -39,6 +39,7 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 <div id="toast" hidden></div>
 <script>
 'use strict'
+const webVoiceWorkerSource=/*VOICE_WORKER*/
 const sources=/*ASSETS*/, bundledMusic=/*MUSIC*/, bundledEffects=/*EFFECTS*/, art={}, $=s=>document.querySelector(s)
 async function start(){
  await Promise.all(Object.entries(sources).map(async([key,url])=>{let img=art[key]=new Image;img.src=url;await img.decode()}))
