@@ -1,0 +1,11 @@
+#actionScene{position:fixed;inset:0;z-index:20;background:#100b12;color:#f4d0a1;touch-action:none;user-select:none;overflow:hidden}
+#actionCanvas{position:absolute;inset:0;cursor:none}
+#actionHud{position:absolute;top:2%;left:3%;right:3%;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 6px #000}
+#actionHud strong,#actionHud small{display:block}#actionHud strong{font-size:clamp(17px,2.1vw,30px);letter-spacing:1px}#actionHud small{font-size:clamp(11px,1.2vw,17px)}
+.act-eyebrow{display:block;font:10px Georgia,serif;letter-spacing:4px;color:#b58d71;margin-bottom:5px}
+.act-right{text-align:right}#actionHelp{position:absolute;bottom:2%;left:0;right:0;text-align:center;font-size:clamp(10px,1.2vw,14px);color:#bf997e;pointer-events:none}
+#actionOverlay{position:absolute;inset:0;display:grid;place-items:center;background:#100a14c9;backdrop-filter:blur(3px);padding:16px}
+.action-card{width:min(570px,94vw);padding:33px;background:linear-gradient(140deg,#49262f,#211420);border:1px solid #bc845b;outline:1px solid #6c4141;outline-offset:6px;box-shadow:0 20px 70px #080309;color:#e5c4a0}
+.action-card h1{font-size:clamp(27px,4vw,47px);letter-spacing:2px}.action-card p{line-height:1.55}.action-map-card{border:1px solid #b17a61;background:#3d202b;padding:18px;margin-top:20px}.action-map-card h2{margin:8px 0}.action-map-card button{display:block;margin:12px 0}
+#actionTouch{display:none;position:absolute;inset:0;pointer-events:none}#actionTouch button,#actionJoystick{pointer-events:auto;position:absolute}#actionJoystick{width:96px;height:96px;bottom:4%;left:3%;border:1px solid #a47760;background:#311d2caa;border-radius:50%;display:grid;place-items:center}#actionJoystick i{display:block;width:40px;height:40px;border-radius:50%;background:#c2976ebd}#actionStrike{bottom:4%;right:4%}#actionDash{bottom:4%;right:calc(4% + 90px)}#actionPause{top:12%;right:3%}
+@media (pointer:coarse){#actionTouch{display:block}#actionHelp{display:none}#actionCanvas{cursor:default}}

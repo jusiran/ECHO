@@ -11,3 +11,6 @@ License: https://creativecommons.org/publicdomain/zero/1.0/
 SHA-256: `f0d70f0960fba21e6eaec7a3a15d7f57582d296d4635bbbee9557a99ca6aa654`.
 
 The CC0 listing and album description are the licensing source. Do not copy streaming audio, purchase without permission, or substitute another work. `node build.cjs` embeds this file into the autonomous HTML and references the same-origin asset in the static website entry point. The game has no streaming music URLs.
+
+## Ash Archive (v11)
+Original electronic soundtrack composed for the separate action level; 148 BPM, 48 bars, 77.84 s. It plays only in the expedition; existing persisted music mute/volume applies. No network request for standalone audio. The exact selected MP3 is `ash-archive.mp3` (SHA-256 `f6c6539b465755248915f4eb865281891ea4df84ae99e32ad7e33baf46bbdcb8`). Original synthesis source: `tools/compose_ash_archive.py` (requires NumPy/SciPy; run script to render WAV next to it, then use FFmpeg for encoder output, do not commit intermediate WAV).

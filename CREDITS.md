@@ -25,3 +25,7 @@ No audio recordings, voice model weights or third-party JS/WASM binaries are bun
 
 ## Faster recognition (v8)
 Optional [multilingual Whisper Tiny](https://huggingface.co/openai/whisper-tiny) (Apache-2.0) is loaded from [the pinned ONNX conversion](https://huggingface.co/onnx-community/whisper-tiny/tree/ff4177021cc41f7db950912b73ea4fdf7d01d8e7) only if selected. Base and Small versions and all Piper/music/SFX licenses and assets are unchanged.
+
+## v11: Пепельный архив / Ash Archive
+Original ECHO level, room graphics, top-down heroine/monster sprites and electronic instrumental **Ash Archive** composed specifically for this project (148 BPM, 48 bars, 77.84 s). The music is synthesized from original patterns and includes no borrowed melodies, samples or recordings. Its composition source is `tools/compose_ash_archive.py`. Exact bundled MP3 SHA-256: `f6c6539b465755248915f4eb865281891ea4df84ae99e32ad7e33baf46bbdcb8`.
+Original nonmusical synthesized slash/dash/impact effects (`archive-*.ogg`) added to the existing CC0 effects collection. No Hotline Miami music, images, characters, maps or other game assets were used.

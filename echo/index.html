@@ -29,6 +29,7 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 #status{color:#ffd590;overflow-wrap:anywhere}
 #voiceReview{margin:14px 0;padding:12px 15px;border:1px solid #c48a61;background:#2e1724;overflow-wrap:anywhere}#voiceReview .voice-raw{padding:10px;background:#1a0e17}#voiceReview mark{background:#77473f;color:#ffd9a8;padding:1px 5px}#voiceReview .voice-corrections{padding-left:22px;line-height:1.75}#voiceReview strong{color:#e8c99a}#voiceReview .row{margin-bottom:0}
 .music-settings{border:1px solid #885445;padding:12px 16px;margin:12px 0}.music-settings legend{color:#ffe1b3;padding:0 7px}.music-settings a{color:#f6cb90}.music-settings .sub{overflow-wrap:anywhere}.music-settings input[type=range]{max-width:45%;vertical-align:middle}.music-settings .row{margin:8px 0}
+/*ACTION_CSS*/
 </style>
 <nav id="quick" hidden></nav>
 <section id="menu"><div id="board">
@@ -41,7 +42,7 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 <script>
 'use strict'
 const webVoiceWorkerSource=/*VOICE_WORKER*/
-const sources=/*ASSETS*/, bundledMusic=/*MUSIC*/, bundledEffects=/*EFFECTS*/, art={}, $=s=>document.querySelector(s)
+const sources=/*ASSETS*/, bundledMusic=/*MUSIC*/, bundledEffects=/*EFFECTS*/, bundledActionMusic=/*ACTION_MUSIC*/, art={}, $=s=>document.querySelector(s)
 async function start(){
  await Promise.all(Object.entries(sources).map(async([key,url])=>{let img=art[key]=new Image;img.src=url;await img.decode()}))
  init();boot();requestAnimationFrame(frame)

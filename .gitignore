@@ -23,3 +23,6 @@ test-results/
 
 # Explicitly approved CC0 sound effects
 !echo/audio/sfx/*.ogg
+
+# Original ECHO action-level soundtrack
+!echo/audio/ash-archive.mp3

@@ -53,6 +53,7 @@ function boot() {
   paused = true
   musicBoot()
   effectsBoot()
+  actionBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
   $('#continue').disabled = !state.position
   $('#continue').onclick = () => play(state.position)
@@ -199,7 +200,7 @@ function action(e) {
   if (e.code === 'KeyE') {
     let o = near()
     if (!o) return
-    if (o.id === 'map') return guide('KeyE')
+    if (o.id === 'map') return actionMap()
     if (o.id === 'book') return library(true, 'KeyE')
     let info = {
       bar: 'У стойки пахнет корицей и печёными яблоками. На доске мелом выведено «Сегодня до последнего гостя».',
