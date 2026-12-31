@@ -16,7 +16,9 @@ let storage = 'echo.hub.v1',
     browserMicConsent: false,
     localMicConsent: false,
     webMicConsent: false,
-    webWhisperModel: 'small',
+    webWhisperModel: 'base',
+    webWhisperDevice: 'wasm',
+    webVoiceSpeedVersion: 0,
     musicVolume: .18,
     musicMuted: false,
     effectsVolume: .32,
@@ -45,7 +47,9 @@ function boot() {
   } catch {}
   if (!state.terms.length) state.terms = examples
   if (!['browser','web','local'].includes(state.speechMode)||(state.speechMode === 'local' && !localServing())||(state.speechMode === 'web' && !voiceWebAvailable())) state.speechMode = 'browser'
-  if(!['base','small'].includes(state.webWhisperModel))state.webWhisperModel='small'
+  if(!state.webVoiceSpeedVersion){state.webWhisperModel='base';state.webWhisperDevice='wasm';state.webVoiceSpeedVersion=1}
+  if(!['tiny','base','small'].includes(state.webWhisperModel))state.webWhisperModel='base'
+  if(!['wasm','webgpu'].includes(state.webWhisperDevice))state.webWhisperDevice='wasm'
   paused = true
   musicBoot()
   effectsBoot()

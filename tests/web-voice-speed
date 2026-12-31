@@ -1,0 +1,56 @@
+const assert=require('node:assert/strict')
+await a.click('#settings')
+await a.selectOption('#speechMode','web')
+assert.equal(await a.locator('#webWhisperModel').inputValue(),'base')
+assert.equal(await a.locator('#webWhisperDevice').inputValue(),'wasm')
+await a.check('#micConsent')
+await run(`window.realWorker=Worker;window.created=0;window.stopped=0;window.calls=[];window.progress=[];
+window.Worker=class {
+ constructor(){created++;this.closed=false}
+ terminate(){this.closed=true;stopped++}
+ postMessage(d){
+   calls.push({op:d.op,model:d.model,device:d.device,size:d.audio?.byteLength||0})
+   if(d.op==='transcribe'&&d.device==='webgpu')return
+   if(d.op==='transcribe'&&d.model==='tiny')return
+   setTimeout(()=>{if(!this.closed)this.onmessage?.({data:{id:d.id,result:d.op==='loadWhisper'?(d.device==='webgpu'?'WebGPU':'WASM'):'Проверочная фраза'}})},10)
+ }
+};
+window.realJob=webVoiceJob;
+webVoiceJob=(kind,op,payload,onprogress,transfer,limits)=>realJob(kind,op,payload,onprogress,transfer,{...limits,ms:op==='transcribe'?50:500});
+`)
+await run(`state.webWhisperDevice='webgpu';window.setJob=j=>window.testJob=j;window.collect=x=>progress.push(x)`)
+assert.equal(await run('prepareASR(collect,setJob)'), 'WebGPU')
+assert.equal(await run('prepareASR(collect,setJob)'), 'WebGPU')
+assert.equal(await run('created'),1,'loaded model reused')
+assert.equal(await run('webVoiceTranscribe(new Float32Array(16000),collect,setJob,()=>false)'), 'Проверочная фраза')
+assert.equal(await run('browserNeuralWorkers.asr.device'),'WASM')
+assert(await run('progress.some(x=>x.includes("повторяю ту же запись"))'),'GPU failure clearly shown')
+assert.deepEqual(await run('calls.filter(x=>x.op==="transcribe").map(x=>[x.device,x.size])'),[['webgpu',64000],['wasm',64000]],'same complete local PCM on fallback')
+assert.equal(await run('webVoiceTranscribe(new Float32Array(16000),collect,setJob,()=>false)'), 'Проверочная фраза')
+assert.equal(await run('created'),2,'do not retry failed GPU on the next answer')
+assert.equal(await run("validateWebTranscript('Вектор x принадлежит R, если x = α + 2y.')"),'Вектор x принадлежит R, если x = α + 2y.')
+for(const phrase of ['hello � 안녕 日本 hello','[музыка]','', 'random english words without sense']){
+  assert(await a.evaluate(x=>{try{validateWebTranscript(x);return false}catch(e){return e.code==='ECHO_BAD_TEXT'}},phrase),'corrupted or absent speech is not accepted')
+}
+await run("disposeWebVoice('asr');state.webWhisperModel='base';state.webWhisperDevice='webgpu';window.useCorruption=true")
+await run("Worker.prototype.postMessage=function(d){calls.push({op:d.op,model:d.model,device:d.device,size:d.audio?.byteLength||0});setTimeout(()=>{if(!this.closed)this.onmessage?.({data:{id:d.id,result:d.op==='loadWhisper'?(d.device==='webgpu'?'WebGPU':'WASM'):d.device==='webgpu'?'Текст � こんにちは 한글':'Корректная запись'}})},10)}")
+await run("prepareASR(collect,setJob)")
+assert.equal(await run('webVoiceTranscribe(new Float32Array(16000),collect,setJob,()=>false)'), 'Корректная запись')
+assert.equal(await run('browserNeuralWorkers.asr.device'),'WASM')
+await run("Worker.prototype.postMessage=function(d){calls.push(d);if(d.op==='transcribe'&&d.model==='tiny')return;setTimeout(()=>{if(!this.closed)this.onmessage?.({data:{id:d.id,result:d.op==='loadWhisper'?'WASM':'Проверочная фраза'}})},10)}")
+
+await run("disposeWebVoice('asr');state.webWhisperModel='tiny';state.webWhisperDevice='wasm';window.timeoutMessage=''")
+await run("prepareASR(collect,setJob)")
+await run("webVoiceTranscribe(new Float32Array(16000),collect,setJob,()=>false).catch(e=>{timeoutMessage=e.code})")
+assert.equal(await run('timeoutMessage'),'ECHO_TIMEOUT')
+assert.equal(await run('Object.keys(browserNeuralWorkers).includes("asr")'),false)
+await run("window.cancelCode='';window.j=webVoiceJob('asr','transcribe',{model:'tiny',device:'wasm',audio:new ArrayBuffer(64000)},collect);j.cancel();j.promise.catch(e=>{cancelCode=e.name})")
+assert.equal(await run('cancelCode'),'AbortError')
+await run("state.webWhisperModel='base';state.webWhisperDevice='wasm';stopVoice();disposeWebVoice('asr');state.voice=false;window.micCalls=0;Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:()=>{micCalls++;return Promise.reject(Error('test'))},configurable:true});lesson(state.terms[0])")
+await a.getByRole('button',{name:'Микрофон',exact:true}).click()
+await a.waitForFunction(()=>$('#status').textContent.includes('готов. Нажми'))
+assert.equal(await run('micCalls'),0,'prepare before opening microphone')
+await a.getByRole('button',{name:'Микрофон',exact:true}).click()
+await a.waitForFunction(()=>$('#status').textContent.includes('Не удалось включить микрофон'))
+assert.equal(await run('micCalls'),1)
+console.log('PASS: Base+CPU migration, warm model reuse, GPU timeout & identical local PCM retry on WASM, no repeat GPU, hard CPU timeout, cancellation, mic only after explicit prepared action')

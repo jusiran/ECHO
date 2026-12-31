@@ -253,11 +253,12 @@ function lesson(o, auto = true) {
     }
     if (voiceIsNeural()) {
       stopVoice(); reset();
-      if(voiceIsWeb()){mic.disabled=true;check.disabled=true;cancelWeb.hidden=false;active=true;status.textContent='Запрашиваю доступ к микрофону…'}
+      if(voiceIsWeb()){mic.disabled=true;check.disabled=true;cancelWeb.hidden=false;active=true;status.textContent='Проверяю готовность Whisper…'}
       const listenNetwork=voiceIsWeb()?webVoiceListen:neuralListen
       listenNetwork({
-        onactive: f => {mic.disabled=false;active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись и проверь текст.';answer.value=''},
+        onactive: f => {mic.disabled=false;active=true;finishLocal=f;mic.textContent='Завершить запись';status.textContent='Слушаю… Закончи запись (не более двух минут) и проверь текст.';answer.value=''},
         onprocessing: () => {mic.disabled=true;check.disabled=true;cancelWeb.hidden=!voiceIsWeb();status.textContent='Whisper распознаёт запись…'},
+        onready: msg=>{reset();status.textContent=msg},
         onprogress: msg=>{status.textContent=msg},
         onresult: text => {reset();answer.value=text;status.textContent=text?'Проверь распознанный текст и нажми «Проверить».':'Ответ не записан. Повтори или введи текст.'},
         onerror: msg => {reset();status.textContent=msg+' Повтори или введи текст.'},

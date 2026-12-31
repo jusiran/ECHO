@@ -1,15 +1,15 @@
 /* ECHO browser-local neural speech. Runs inside dedicated workers.
  * Only model/runtime files are fetched. Neither PCM nor definitions enter fetch.
  */
-const WHISPER_MODELS={small:['onnx-community/whisper-small','36050c46d777d46dc4b5f43f6d90574fc38f8732'],base:['onnx-community/whisper-base','27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c']}
-let modelSize='small'
+const WHISPER_MODELS={tiny:['onnx-community/whisper-tiny','ff4177021cc41f7db950912b73ea4fdf7d01d8e7'],small:['onnx-community/whisper-small','36050c46d777d46dc4b5f43f6d90574fc38f8732'],base:['onnx-community/whisper-base','27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c']}
+let modelSize='base',preferredDevice='wasm'
 const TRANSFORMERS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js'
 const PIPER_BASE='https://huggingface.co/diffusionstudio/piper-voices/resolve/840e38a7e26d813bd6221b78cfbaefa3585b3f71/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx'
 const PHONEMIZER='https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-o91UDS6e.js'
 const PHONEMIZER_WASM='https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/'
 const ORT_ROOT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'
 let whisper=null,piper=null,current=0
-const progress=(message)=>postMessage({id:current,progress:message})
+const progress=(message,phase)=>postMessage({id:current,progress:message,phase})
 const mb=n=>(n/1048576).toFixed(1)+' МБ'
 function modelProgress(x){
   if(x.status==='progress')progress('Whisper · '+String(x.file||'модель').split('/').pop()+' · '+mb(x.loaded)+(x.total>x.loaded?' / '+mb(x.total):''))
@@ -26,7 +26,7 @@ async function loadWhisper(){
   env.backends.onnx.wasm.numThreads=1
   // Only test the GPU path if a usable GPU advertises fp16; WASM is portable.
   let gpu=false
-  try{const a=await navigator.gpu?.requestAdapter();gpu=!!a&&!a.isFallbackAdapter&&a.features.has('shader-f16')}catch{}
+  try{const a=preferredDevice==='webgpu'?await navigator.gpu?.requestAdapter():null;gpu=!!a&&!a.isFallbackAdapter&&a.features.has('shader-f16')}catch{}
   const opts={revision:WHISPER_REV,progress_callback:modelProgress}
   if(gpu){
     try{
@@ -115,18 +115,15 @@ async function speak(text,rate){
 async function transcribe(audio){
   let asr=await loadWhisper()
   const [WHISPER,WHISPER_REV]=WHISPER_MODELS[modelSize]
-  const opts={language:'russian',task:'transcribe',chunk_length_s:25,stride_length_s:4,return_timestamps:false,num_beams:3}
-  progress('Whisper · распознаю запись')
+  const opts={language:'russian',task:'transcribe',chunk_length_s:25,stride_length_s:4,return_timestamps:false,num_beams:modelSize==='small'?2:1,do_sample:false}
+  progress('Whisper · распознаю запись','inference')
   let result
   try{result=await asr(audio,opts)}catch(e){
     if(asr.echoDevice!=='WebGPU')throw e
     // A compatible adapter can still fail an ONNX kernel at inference.
-    await asr.dispose?.().catch(()=>{})
-    whisper=null
-    const {pipeline}=await import(TRANSFORMERS)
-    progress('WebGPU не справился · переключаюсь на WASM')
-    asr=whisper=await pipeline('automatic-speech-recognition',WHISPER,{revision:WHISPER_REV,device:'wasm',dtype:'q8',progress_callback:modelProgress})
-    asr.echoDevice='WASM';result=await asr(audio,opts)
+    // The main thread owns the hard deadline and can terminate a stuck worker,
+    // then retry the original recording on the CPU without uploading it.
+    throw Error('WebGPU не справился: '+String(e?.message||e))
   }
   if(typeof result?.text!=='string')throw Error('Whisper не вернул текст')
   return result.text.trim()
@@ -134,7 +131,7 @@ async function transcribe(audio){
 self.onmessage=async({data})=>{
   current=data.id
   try{
-    if(data.op==='loadWhisper'||data.op==='transcribe'){const wanted=data.model==='base'?'base':'small';if(wanted!==modelSize&&whisper){await whisper.dispose?.();whisper=null}modelSize=wanted}
+    if(data.op==='loadWhisper'||data.op==='transcribe'){const wanted=['tiny','base','small'].includes(data.model)?data.model:'base',device=data.device==='webgpu'?'webgpu':'wasm';if((wanted!==modelSize||device!==preferredDevice)&&whisper){await whisper.dispose?.();whisper=null}modelSize=wanted;preferredDevice=device}
     if(data.op==='loadWhisper'){const a=await loadWhisper();postMessage({id:current,result:a.echoDevice});return}
     if(data.op==='loadPiper'){await loadPiper();postMessage({id:current,result:'WASM'});return}
     if(data.op==='transcribe'){const text=await transcribe(new Float32Array(data.audio));postMessage({id:current,result:text});return}
