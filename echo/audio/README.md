@@ -14,3 +14,6 @@ The CC0 listing and album description are the licensing source. Do not copy stre
 
 ## Ash Archive (v11)
 Original electronic soundtrack composed for the separate action level; 148 BPM, 48 bars, 77.84 s. It plays only in the expedition; existing persisted music mute/volume applies. No network request for standalone audio. The exact selected MP3 is `ash-archive.mp3` (SHA-256 `f6c6539b465755248915f4eb865281891ea4df84ae99e32ad7e33baf46bbdcb8`). Original synthesis source: `tools/compose_ash_archive.py` (requires NumPy/SciPy; run script to render WAV next to it, then use FFmpeg for encoder output, do not commit intermediate WAV).
+
+## Black Relay (v12, current action soundtrack)
+Replaces the v11 Ash Archive track. Original 140 BPM dark warehouse electro-techno instrumental composed for ECHO, duration approximately 109.74 seconds. No third-party recordings or samples. Exact `black-relay.mp3` SHA-256 `a7782b82c9904c40c930023e23a4a07099c53bc4ea143fe7a4e5e9cfefe14f6f`. Synthesis source: `tools/compose_black_relay.py`. The hub recording is byte-identical to earlier versions.
