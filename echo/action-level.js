@@ -6,8 +6,8 @@ function actionBoot(){
  root.innerHTML='<canvas id="actionBackground" aria-hidden="true"></canvas><canvas id="actionCanvas" aria-label="Пепельный архив"></canvas><canvas id="actionFog" aria-hidden="true"></canvas><canvas id="actionRadar" aria-hidden="true"></canvas><div id="actionHud"><div><span class="act-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ</span><strong id="actionRoom"></strong><small id="actionObjective"></small></div><div class="act-right"><strong id="actionScore"></strong><small id="actionCombo"></small><span id="actionHealth"></span></div></div><div id="actionMeters"><div><span id="bladeLabel">КАТАНА</span><i><b id="bladeMeter"></b></i></div><div><span id="dashLabel">РЫВОК</span><i><b id="dashMeter"></b></i></div></div><div id="actionHelp">WASD · курсор · ЛКМ / пробел — катана · Shift — рывок · Esc — пауза</div><div id="actionTouch"><div id="actionJoystick"><i></i></div><button id="actionDash">Рывок</button><button id="actionStrike">Удар</button><button id="actionPause">Ⅱ</button></div><div id="actionFade" hidden></div><div id="actionOverlay" hidden><div class="action-card"><span class="act-eyebrow">E C H O  /  ПЕПЕЛЬНЫЙ АРХИВ</span><h1 id="actionTitle"></h1><p id="actionText"></p><div class="row"><button id="actionPrimary" class="prime"></button><button id="actionLeave">В хаб</button></div><label class="action-motion"><input type="checkbox" id="actionLowMotion"> Меньше тряски камеры</label><label class="action-motion"><input type="checkbox" id="actionLessBlood"> Убрать следы крови</label></div></div>'
  document.body.append(root)
  const cv=$('#actionCanvas')
- cv.addEventListener('pointermove',e=>{if(act.active&&e.pointerType!=='touch'){act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}})
- cv.addEventListener('pointerdown',e=>{if(!act.active||act.mode!=='play'||e.button!==0)return;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x);actionSlash();e.preventDefault()})
+ cv.addEventListener('pointermove',e=>{if(act.active&&e.pointerType!=='touch'){padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}})
+ cv.addEventListener('pointerdown',e=>{if(!act.active||act.mode!=='play'||e.button!==0)return;padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x);actionSlash();e.preventDefault()})
  $('#actionPrimary').onclick=()=>{if(act.mode==='dead')actionRoom(act.room);else if(act.mode==='pause'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}else if(act.mode==='victory')actionLeave();else if(act.mode==='intro'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}}
  $('#actionLeave').onclick=actionLeave
  const motion=$('#actionLowMotion');motion.checked=state.archiveLowMotion??matchMedia('(prefers-reduced-motion: reduce)').matches;motion.onchange=()=>{state.archiveLowMotion=motion.checked;save()}
@@ -33,7 +33,7 @@ function actionEnter(startRoom=0){
  if(act.active)return
  save();closePanel();act.active=true;paused=true;keys.clear();quick.hidden=true;act.keys.clear();act.score=0;act.deaths=0;act.elapsed=0;act.combo=0;act.lastScore=startRoom===1?Number(state.archiveV13CheckpointScore)||0:0
  $('#actionScene').hidden=false;$('#actionFade').hidden=true;musicSync();effectsSync();effectsUnlock();actionResize();actionRoom(startRoom)
- act.mode='intro';actionMessage('Пепельный архив','Катана: прицелься и нажми ЛКМ / пробел. Следующий удар после восстановления. Shift — рывок. Тени убивают одним прямым попаданием; уходи с линии атаки. Ищи лестницу в темноте, стены скрывают комнаты. R — мгновенный повтор этажа.','Войти')
+ act.mode='intro';actionMessage('Пепельный архив','Катана: прицелься и нажми ЛКМ / пробел. Следующий удар после восстановления. Shift — рывок. Тени убивают одним прямым попаданием; уходи с линии атаки. Ищи лестницу в темноте, стены скрывают комнаты. R — мгновенный повтор этажа. Геймпад: левый стик — движение, правый — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор, Menu / Options — пауза.','Войти')
  act.last=performance.now();let token=act.frameToken=(act.frameToken||0)+1;requestAnimationFrame(ms=>actionFrame(ms,token))
 }
 function actionLeave(){
@@ -67,7 +67,7 @@ function actionKey(e){
 }
 function actionRoom(i){
  const room=actionRooms[i]
- act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
+ act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.padAim=false;act.padAngle=0;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
  act.keys.clear();act.touch={x:0,y:0};act.particles=[];act.projectiles=[];act.transition=0
  act.solids=[...room.walls,...room.cover];act.enemies=room.enemies.map(([x,y,type],id)=>({id,x,y,homeX:x,homeY:y,type,hp:1,phase:'patrol',timer:0,facing:id%2?1:-1,angle:(id*2.39)%6.28,alert:false,path:[],pathTime:0,stagger:0,hit:false,patrolTime:0,patrolTarget:null,lastX:x,lastY:y,flash:0,walk:0}))
  actionBuildGrid();actionBuildScene();actionVisionInit();act.bgKey='';actionCamera(1,true);$('#actionOverlay').hidden=true;actionHUD();actionMusicSync()
@@ -112,7 +112,7 @@ function actionPath(x,y,tx,ty){
  const out=[];for(let a=best;a!==start&&a>=0;a=prev[a])out.push({x:a%nx*A_CELL+A_CELL/2,y:Math.floor(a/nx)*A_CELL+A_CELL/2});return out.reverse()
 }
 function actionDir(){
- let k=act.keys,x=+(k.has('KeyD')||k.has('ArrowRight'))-(k.has('KeyA')||k.has('ArrowLeft'))+act.touch.x,y=+(k.has('KeyS')||k.has('ArrowDown'))-(k.has('KeyW')||k.has('ArrowUp'))+act.touch.y,d=Math.max(1,Math.hypot(x,y));return {x:x/d,y:y/d}
+ let k=act.keys,pad=padMovement('action'),x=+(k.has('KeyD')||k.has('ArrowRight'))-(k.has('KeyA')||k.has('ArrowLeft'))+act.touch.x+pad.x,y=+(k.has('KeyS')||k.has('ArrowDown'))-(k.has('KeyW')||k.has('ArrowUp'))+act.touch.y+pad.y,d=Math.max(1,Math.hypot(x,y));return {x:x/d,y:y/d}
 }
 const actionEnemyStats={
  hound:{r:14,speed:210,range:135,lunge:.20,burst:650,recover:.72,sight:415,patrol:92},
@@ -347,7 +347,7 @@ function actionUpdate(dt){
  // Solid bodies: dash can thread past a monster but normal walking cannot.
  if(act.dash<=0)for(const e of act.enemies){if(e.hp<=0)continue;let dx=act.x-e.x,dy=act.y-e.y,d=Math.hypot(dx,dy),r=act.playerR+(actionEnemyStats[e.type]?.r||16)-2;if(d<r&&d>.01){actionMove(act,dx/d*(r-d),dy/d*(r-d),act.playerR);}}
  act.lastVX=(act.x-xx)/Math.max(dt,.0001);act.lastVY=(act.y-yy)/Math.max(dt,.0001);actionCamera(dt)
- if(act.screenAim){act.aim={x:(act.screenAim.x-act.cam.x)/act.cam.s,y:(act.screenAim.y-act.cam.y)/act.cam.s};act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}else if(Math.hypot(v.x,v.y)>.1)act.angle=Math.atan2(v.y,v.x)
+ if(act.padAim&&padState.active){act.angle=act.padAngle}else if(act.screenAim){act.aim={x:(act.screenAim.x-act.cam.x)/act.cam.s,y:(act.screenAim.y-act.cam.y)/act.cam.s};act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}else if(Math.hypot(v.x,v.y)>.1)act.angle=Math.atan2(v.y,v.x)
  if(Math.abs(Math.cos(act.angle))>.17)act.facing=Math.cos(act.angle)>=0?1:-1
  act.step+=Math.hypot(act.x-xx,act.y-yy);if(act.step>95){act.step=0;effectsPlay('stone-'+(1+Math.floor(Math.random()*6)),.25,1.1)}
  if(sweepStart!==null)actionAdvanceSweep(sweepStart,sweepEnd,sweepU0,sweepU1,xx,yy,act.x,act.y)
@@ -556,6 +556,7 @@ function actionDraw(time){
  g.restore()
  }
  for(const q of act.particles){if(!vis(q.x,q.y)||!actionVisible(q.x,q.y))continue;g.globalAlpha=Math.min(1,q.life*4);g.fillStyle=q.color;g.fillRect(q.x,q.y,2.6,2.6)}g.globalAlpha=1
+ if(act.padAim&&padState.active&&act.mode==='play'){const a=act.angle,x=act.x+Math.cos(a)*92,y=act.y+Math.sin(a)*92;g.strokeStyle=act.cool>0?'#ab756c':'#efcf9b';g.lineWidth=1.6;g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.stroke();g.beginPath();g.moveTo(x-Math.cos(a)*10,y-Math.sin(a)*10);g.lineTo(x-Math.cos(a)*6,y-Math.sin(a)*6);g.stroke()}
  if(act.aim&&act.mode==='play'){const {x,y}=act.aim;g.strokeStyle=act.cool>0?'#ab756c':'#efcf9b';g.lineWidth=1.3;g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.moveTo(x-12,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(x+12,y);g.moveTo(x,y-12);g.lineTo(x,y-5);g.moveTo(x,y+5);g.lineTo(x,y+12);g.stroke()}
  // Fog is a cached world mask; current view opens only along wall-blocked rays.
 

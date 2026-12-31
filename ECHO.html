@@ -57,6 +57,37 @@ textarea,input[type=text]{width:100%;padding:12px;background:#1a0e17;color:wheat
 #actionFog{image-rendering:auto}
 #actionRadar{position:absolute;inset:auto;top:110px;right:15px;pointer-events:none}
 
+/* Controller-only focus is explicit and visible, without changing pointer styles. */
+.pad-focus{outline:2px solid #ffd58a!important;outline-offset:3px!important;box-shadow:0 0 0 3px #3a241c,0 0 16px #f4bc6d80!important}
+#board button.pad-focus{background:#ffbf6030!important;outline:3px solid #ffd58a!important;outline-offset:2px!important;box-shadow:0 0 20px #f9b85caa!important}
+#padUIToast{position:fixed;z-index:101;bottom:5vh;left:50%;transform:translateX(-50%);width:max-content;max-width:min(650px,92vw);padding:11px 18px;background:#241421fa;color:#ffe1b3;border:1px solid #cb986a;box-shadow:0 8px 26px #0e0716b0;font-size:15px;line-height:1.35;text-align:center;pointer-events:none}
+#padKeyboard{position:fixed;inset:auto 0 0;z-index:100;display:flex;justify-content:center;padding:8px;pointer-events:none;color:#f8d7ac}
+.pad-kb-shell{pointer-events:auto;width:min(760px,98vw);max-height:62vh;overflow:auto;padding:12px;border:1px solid #d5a071;outline:1px solid #623a47;outline-offset:2px;background:linear-gradient(145deg,#32202dee,#1b101cee);box-shadow:0 12px 50px #100a16dd}
+.pad-kb-shell header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 2px 6px}
+.pad-kb-shell header strong{font:600 clamp(12px,1.8vw,16px) Georgia,serif;color:#ffe4b9}
+.pad-kb-shell header small{font-size:clamp(9px,1.25vw,12px);letter-spacing:0;text-align:right}
+.pad-kb-preview{position:relative;white-space:pre-wrap;overflow-wrap:anywhere;min-height:28px;max-height:11vh;overflow:auto;padding:7px 10px;margin-bottom:8px;background:#170d19;color:#f0d7b4;border:1px solid #795549;font:16px/1.35 Georgia,serif}
+.pad-kb-preview mark{background:#9e684d;color:#fff4db}
+.pad-kb-caret{display:inline-block;width:2px;height:1.1em;background:#ffc578;vertical-align:text-bottom;box-shadow:0 0 8px #f4b65d}
+.pad-kb-rows{display:grid;gap:4px}
+.pad-kb-row{display:flex;justify-content:center;gap:4px;min-width:0}
+.pad-kb-row button{min-width:0;flex:0 1 43px;padding:5px 3px;font:clamp(13px,2.1vw,19px)/1.2 Georgia,serif;min-height:clamp(25px,4.7vh,38px);white-space:nowrap;border:1px solid #9a6b55;background:#55303b;color:#f9ddaf}
+.pad-kb-row button.wide{flex:1 1 95px;font-size:clamp(10px,1.6vw,15px)}
+.pad-kb-row button.space{flex:3 1 210px;font-size:clamp(12px,1.7vw,16px)}
+.pad-kb-row button.on{background:#896147;color:#fff0c7}
+.pad-kb-row button.prime{background:#ddad79;color:#2a1823}
+.pad-kb-row button.pad-key-focus{outline:2px solid #ffe4a3!important;outline-offset:1px;box-shadow:0 0 10px #eebe73aa;background:#f0c58e;color:#2e1724;position:relative;z-index:1}
+@media(max-height:520px){.pad-kb-shell{padding:7px;max-height:70vh}.pad-kb-preview{min-height:20px;max-height:8vh;padding:3px 6px;margin-bottom:4px;font-size:13px}.pad-kb-rows,.pad-kb-row{gap:3px}.pad-kb-row button{min-height:21px;padding:3px 2px}.pad-kb-shell header{margin-bottom:3px}}
+
+#padStatus,#padHints{position:fixed;z-index:42;pointer-events:none;color:#f5d5a5;background:#201323e8;border:1px solid #977358;font-size:clamp(10px,1.05vw,14px);padding:6px 11px;line-height:1.35;max-width:min(660px,94vw);text-shadow:0 1px 3px #100b10}
+#padStatus{right:1.8%;bottom:1.8%;border-radius:3px;max-width:min(460px,94vw)}
+#padHints{left:50%;bottom:.6%;transform:translateX(-50%);white-space:normal;text-align:center;border-radius:4px;max-width:95vw;width:max-content}
+body.pad-mode #padStatus{top:1.6%;bottom:auto;left:50%;right:auto;transform:translateX(-50%);max-width:min(360px,75vw)}
+body.pad-mode #actionHelp{display:none}
+#padConsent{position:fixed;inset:0;display:grid;place-items:center;z-index:65;background:#120a14d9;padding:16px;backdrop-filter:blur(4px)}
+#padConsent .action-card{color:#f5d5a5;font-family:Georgia,serif}
+@media(max-width:680px){#padStatus{max-width:82vw;font-size:10px}body.pad-mode #padStatus{top:6%}#padHints{font-size:10px}}
+
 </style>
 <nav id="quick" hidden></nav>
 <section id="menu"><div id="board">
@@ -116,6 +147,8 @@ onresize = resize
 onblur = () => keys.clear()
 onkeyup = (e) => {if(actionKey(e))return;keys.delete(e.code)}
 onkeydown = (e) => {
+  if(padState.consent&&e.code==='Escape'){e.preventDefault();padCloseMicConsent(false);return}
+  if(padUIActive()&&e.code==='Escape'){e.preventDefault();padUIBack();return}
   if(actionKey(e))return
   const editing = e.target instanceof Element && (e.target.matches('input,textarea,select') || e.target.isContentEditable)
   if (editing && e.code !== 'Escape') return
@@ -125,12 +158,12 @@ onkeydown = (e) => {
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 function update(dt) {
-  let dx = +keys.has('KeyD') - keys.has('KeyA'),
-    dy = +keys.has('KeyS') - keys.has('KeyW')
-  let dist = (dt * 300) / (Math.hypot(dx, dy) || 1),
+  let pad=padMovement('hub'),dx = (+keys.has('KeyD') - keys.has('KeyA'))+pad.x,
+    dy = (+keys.has('KeyS') - keys.has('KeyW'))+pad.y
+  let dist = (dt * 300) / Math.max(1,Math.hypot(dx, dy)),
     x = p.x,
     y = p.y
-  if (dx) p.face = dx
+  if (dx) p.face = dx>0?1:-1
   if (valid(x + dx * dist, y)) p.x += dx * dist
   if (valid(p.x, y + dy * dist)) p.y += dy * dist
   let delta = Math.hypot(x - p.x, y - p.y)
@@ -142,6 +175,7 @@ function update(dt) {
   cam.y += (roomCameraY() - cam.y) * k
 }
 function frame(ms) {
+  padPoll(ms)
   let dt = Math.min(.12, Math.max(0, (ms - last) / 1000))
   last = ms
   if (!paused) {
@@ -164,7 +198,7 @@ function paintHUD(){
   // HUD has an independent compositor layer. Canvas text/measureText can
   // otherwise force the large Retina world to finish rasterizing after
   // every frame. Static HUD stays untouched; only changes update it.
-  const now=performance.now(), o=near(), key=[floor(),state.xp,Math.round(p.x/9),Math.round(p.y/9),Math.round(cam.x/10),Math.round(cam.y/10),o?.id||''].join('|')
+  const now=performance.now(), o=near(), key=[floor(),state.xp,Math.round(p.x/9),Math.round(p.y/9),Math.round(cam.x/10),Math.round(cam.y/10),o?.id||'',padState.active?padState.family:'native'].join('|')
   if(key===lastHudState || now-lastHudAt<1000/30)return
   lastHudState=key;lastHudAt=now
   const previous=c;c=hudContext
@@ -953,8 +987,8 @@ function actionBoot(){
  root.innerHTML='<canvas id="actionBackground" aria-hidden="true"></canvas><canvas id="actionCanvas" aria-label="Пепельный архив"></canvas><canvas id="actionFog" aria-hidden="true"></canvas><canvas id="actionRadar" aria-hidden="true"></canvas><div id="actionHud"><div><span class="act-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ</span><strong id="actionRoom"></strong><small id="actionObjective"></small></div><div class="act-right"><strong id="actionScore"></strong><small id="actionCombo"></small><span id="actionHealth"></span></div></div><div id="actionMeters"><div><span id="bladeLabel">КАТАНА</span><i><b id="bladeMeter"></b></i></div><div><span id="dashLabel">РЫВОК</span><i><b id="dashMeter"></b></i></div></div><div id="actionHelp">WASD · курсор · ЛКМ / пробел — катана · Shift — рывок · Esc — пауза</div><div id="actionTouch"><div id="actionJoystick"><i></i></div><button id="actionDash">Рывок</button><button id="actionStrike">Удар</button><button id="actionPause">Ⅱ</button></div><div id="actionFade" hidden></div><div id="actionOverlay" hidden><div class="action-card"><span class="act-eyebrow">E C H O  /  ПЕПЕЛЬНЫЙ АРХИВ</span><h1 id="actionTitle"></h1><p id="actionText"></p><div class="row"><button id="actionPrimary" class="prime"></button><button id="actionLeave">В хаб</button></div><label class="action-motion"><input type="checkbox" id="actionLowMotion"> Меньше тряски камеры</label><label class="action-motion"><input type="checkbox" id="actionLessBlood"> Убрать следы крови</label></div></div>'
  document.body.append(root)
  const cv=$('#actionCanvas')
- cv.addEventListener('pointermove',e=>{if(act.active&&e.pointerType!=='touch'){act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}})
- cv.addEventListener('pointerdown',e=>{if(!act.active||act.mode!=='play'||e.button!==0)return;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x);actionSlash();e.preventDefault()})
+ cv.addEventListener('pointermove',e=>{if(act.active&&e.pointerType!=='touch'){padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}})
+ cv.addEventListener('pointerdown',e=>{if(!act.active||act.mode!=='play'||e.button!==0)return;padUseNative(e);act.padAim=false;act.screenAim={x:e.clientX,y:e.clientY};act.aim=actionPoint(e);act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x);actionSlash();e.preventDefault()})
  $('#actionPrimary').onclick=()=>{if(act.mode==='dead')actionRoom(act.room);else if(act.mode==='pause'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}else if(act.mode==='victory')actionLeave();else if(act.mode==='intro'){act.mode='play';$('#actionOverlay').hidden=true;actionMusicSync()}}
  $('#actionLeave').onclick=actionLeave
  const motion=$('#actionLowMotion');motion.checked=state.archiveLowMotion??matchMedia('(prefers-reduced-motion: reduce)').matches;motion.onchange=()=>{state.archiveLowMotion=motion.checked;save()}
@@ -980,7 +1014,7 @@ function actionEnter(startRoom=0){
  if(act.active)return
  save();closePanel();act.active=true;paused=true;keys.clear();quick.hidden=true;act.keys.clear();act.score=0;act.deaths=0;act.elapsed=0;act.combo=0;act.lastScore=startRoom===1?Number(state.archiveV13CheckpointScore)||0:0
  $('#actionScene').hidden=false;$('#actionFade').hidden=true;musicSync();effectsSync();effectsUnlock();actionResize();actionRoom(startRoom)
- act.mode='intro';actionMessage('Пепельный архив','Катана: прицелься и нажми ЛКМ / пробел. Следующий удар после восстановления. Shift — рывок. Тени убивают одним прямым попаданием; уходи с линии атаки. Ищи лестницу в темноте, стены скрывают комнаты. R — мгновенный повтор этажа.','Войти')
+ act.mode='intro';actionMessage('Пепельный архив','Катана: прицелься и нажми ЛКМ / пробел. Следующий удар после восстановления. Shift — рывок. Тени убивают одним прямым попаданием; уходи с линии атаки. Ищи лестницу в темноте, стены скрывают комнаты. R — мгновенный повтор этажа. Геймпад: левый стик — движение, правый — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор, Menu / Options — пауза.','Войти')
  act.last=performance.now();let token=act.frameToken=(act.frameToken||0)+1;requestAnimationFrame(ms=>actionFrame(ms,token))
 }
 function actionLeave(){
@@ -1014,7 +1048,7 @@ function actionKey(e){
 }
 function actionRoom(i){
  const room=actionRooms[i]
- act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
+ act.room=i;act.mode='play';[act.x,act.y]=room.spawn;act.angle=0;act.aim=null;act.screenAim=null;act.padAim=false;act.padAngle=0;act.cool=act.slash=act.wind=act.dash=act.dashCool=act.shake=act.combo=act.comboTime=act.redFlash=act.hitStop=0;act.attackPhase='ready';act.inv=0;act.hp=1;act.slow=0;act.grazeFlash=0;act.grazeCount=0;act.lastVX=act.lastVY=0;act.facing=1;act.entrySafe=true;act.blood=[];act.step=0;act.score=act.lastScore;act.attackCount=0;act.misses=0;act.sweepHits=0;act.sweepStep=[];act.sweepTrace=[];act.exitReady=false;act.noise=null
  act.keys.clear();act.touch={x:0,y:0};act.particles=[];act.projectiles=[];act.transition=0
  act.solids=[...room.walls,...room.cover];act.enemies=room.enemies.map(([x,y,type],id)=>({id,x,y,homeX:x,homeY:y,type,hp:1,phase:'patrol',timer:0,facing:id%2?1:-1,angle:(id*2.39)%6.28,alert:false,path:[],pathTime:0,stagger:0,hit:false,patrolTime:0,patrolTarget:null,lastX:x,lastY:y,flash:0,walk:0}))
  actionBuildGrid();actionBuildScene();actionVisionInit();act.bgKey='';actionCamera(1,true);$('#actionOverlay').hidden=true;actionHUD();actionMusicSync()
@@ -1059,7 +1093,7 @@ function actionPath(x,y,tx,ty){
  const out=[];for(let a=best;a!==start&&a>=0;a=prev[a])out.push({x:a%nx*A_CELL+A_CELL/2,y:Math.floor(a/nx)*A_CELL+A_CELL/2});return out.reverse()
 }
 function actionDir(){
- let k=act.keys,x=+(k.has('KeyD')||k.has('ArrowRight'))-(k.has('KeyA')||k.has('ArrowLeft'))+act.touch.x,y=+(k.has('KeyS')||k.has('ArrowDown'))-(k.has('KeyW')||k.has('ArrowUp'))+act.touch.y,d=Math.max(1,Math.hypot(x,y));return {x:x/d,y:y/d}
+ let k=act.keys,pad=padMovement('action'),x=+(k.has('KeyD')||k.has('ArrowRight'))-(k.has('KeyA')||k.has('ArrowLeft'))+act.touch.x+pad.x,y=+(k.has('KeyS')||k.has('ArrowDown'))-(k.has('KeyW')||k.has('ArrowUp'))+act.touch.y+pad.y,d=Math.max(1,Math.hypot(x,y));return {x:x/d,y:y/d}
 }
 const actionEnemyStats={
  hound:{r:14,speed:210,range:135,lunge:.20,burst:650,recover:.72,sight:415,patrol:92},
@@ -1294,7 +1328,7 @@ function actionUpdate(dt){
  // Solid bodies: dash can thread past a monster but normal walking cannot.
  if(act.dash<=0)for(const e of act.enemies){if(e.hp<=0)continue;let dx=act.x-e.x,dy=act.y-e.y,d=Math.hypot(dx,dy),r=act.playerR+(actionEnemyStats[e.type]?.r||16)-2;if(d<r&&d>.01){actionMove(act,dx/d*(r-d),dy/d*(r-d),act.playerR);}}
  act.lastVX=(act.x-xx)/Math.max(dt,.0001);act.lastVY=(act.y-yy)/Math.max(dt,.0001);actionCamera(dt)
- if(act.screenAim){act.aim={x:(act.screenAim.x-act.cam.x)/act.cam.s,y:(act.screenAim.y-act.cam.y)/act.cam.s};act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}else if(Math.hypot(v.x,v.y)>.1)act.angle=Math.atan2(v.y,v.x)
+ if(act.padAim&&padState.active){act.angle=act.padAngle}else if(act.screenAim){act.aim={x:(act.screenAim.x-act.cam.x)/act.cam.s,y:(act.screenAim.y-act.cam.y)/act.cam.s};act.angle=Math.atan2(act.aim.y-act.y,act.aim.x-act.x)}else if(Math.hypot(v.x,v.y)>.1)act.angle=Math.atan2(v.y,v.x)
  if(Math.abs(Math.cos(act.angle))>.17)act.facing=Math.cos(act.angle)>=0?1:-1
  act.step+=Math.hypot(act.x-xx,act.y-yy);if(act.step>95){act.step=0;effectsPlay('stone-'+(1+Math.floor(Math.random()*6)),.25,1.1)}
  if(sweepStart!==null)actionAdvanceSweep(sweepStart,sweepEnd,sweepU0,sweepU1,xx,yy,act.x,act.y)
@@ -1503,6 +1537,7 @@ function actionDraw(time){
  g.restore()
  }
  for(const q of act.particles){if(!vis(q.x,q.y)||!actionVisible(q.x,q.y))continue;g.globalAlpha=Math.min(1,q.life*4);g.fillStyle=q.color;g.fillRect(q.x,q.y,2.6,2.6)}g.globalAlpha=1
+ if(act.padAim&&padState.active&&act.mode==='play'){const a=act.angle,x=act.x+Math.cos(a)*92,y=act.y+Math.sin(a)*92;g.strokeStyle=act.cool>0?'#ab756c':'#efcf9b';g.lineWidth=1.6;g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.stroke();g.beginPath();g.moveTo(x-Math.cos(a)*10,y-Math.sin(a)*10);g.lineTo(x-Math.cos(a)*6,y-Math.sin(a)*6);g.stroke()}
  if(act.aim&&act.mode==='play'){const {x,y}=act.aim;g.strokeStyle=act.cool>0?'#ab756c':'#efcf9b';g.lineWidth=1.3;g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.moveTo(x-12,y);g.lineTo(x-5,y);g.moveTo(x+5,y);g.lineTo(x+12,y);g.moveTo(x,y-12);g.lineTo(x,y-5);g.moveTo(x,y+5);g.lineTo(x,y+12);g.stroke()}
  // Fog is a cached world mask; current view opens only along wall-blocked rays.
 
@@ -1585,6 +1620,7 @@ function boot() {
   musicBoot()
   effectsBoot()
   actionBoot()
+  padBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
   $('#continue').disabled = !state.position
   $('#continue').onclick = () => play(state.position)
@@ -1674,7 +1710,7 @@ function btn(title, fn, parent = main) {
 function settings() {
   panel(
     menu.hidden ? 'Пауза' : 'Настройки',
-    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><div class="row" id="settingsActions"></div>',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><fieldset class="music-settings"><legend>Геймпад</legend><p class="sub">Подключи Xbox / PlayStation / Switch Pro с раскладкой Standard, нажми кнопку на активной странице. Левый стик или крестовина — движение/выбор, A / × — подтвердить/действие, B / ○ — назад, X / □ — изученное, Y / △ — карта, Menu / Options — пауза. В бою правый стик — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор этажа. В меню выбери поле для экранной клавиатуры. Системный выбор файла, разрешение микрофона и первое включение звука могут потребовать мышь/клавиатуру.</p></fieldset><div class="row" id="settingsActions"></div>',
     'Escape',
   )
   renderMusicSettings($('#musicSettings'))
@@ -1708,7 +1744,7 @@ function guide(toggleKey = 'KeyB') {
     'Карта хаба',
     '<p>III　Библиотека · Книга у Архивариуса</p><p>II　Залы развития · Мастерская и класс</p><p>I　Центральный зал · Карта, бар и диван</p><p class="sub">Сейчас здесь · ' +
       names[floor()] +
-      '</p><p>Подойди к золотым ступеням в правой части зала. Иди вверх по W, вниз по S. В библиотеке подойди к книге слева от лестницы и нажми E.</p>',
+      '</p><p>Подойди к золотым ступеням в правой части зала. Иди вверх по W, вниз по S (на геймпаде — вверх/вниз). В библиотеке подойди к книге слева от лестницы и нажми E или A / ×.</p>',
     toggleKey,
   )
   btn('Учебные материалы', () => library(false))
@@ -1804,15 +1840,15 @@ function hud() {
       x = stairs - cam.x
     if (x < 110 || x > W - 110) continue
     if (y > 80 && y < H - 35)
-      plaque('W  ↑  ' + names[j - 1], x, x > W - 255 ? Math.max(y, 206) : y)
+      plaque((padState.active?'↑  ':'W  ↑  ') + names[j - 1], x, x > W - 255 ? Math.max(y, 206) : y)
     if (y - 540 > 170 && (x < W - 255 || y - 540 > 200) && y - 540 < H - 32)
-      plaque('S  ↓  ' + names[j], x, y - 540)
+      plaque((padState.active?'↓  ':'S  ↓  ') + names[j], x, y - 540)
   }
   let o = near()
-  if (o) plaque('E   ·   ' + labels[o.id], W / 2, H - 65)
+  if (o) plaque((padState.active?padLabels().a:'E')+'   ·   ' + labels[o.id], W / 2, H - 65)
   else if (local < 455 || local > 1015)
-    plaque('W  ↑     Лестница     ↓  S', W / 2, H - 65)
-  textAt('WASD   Ходьба     ·     E   Действие', 166, H - 32, 17)
+    plaque(padState.active?'↑     Лестница     ↓':'W  ↑     Лестница     ↓  S', W / 2, H - 65)
+  textAt(padState.active?'Стик / крестовина   ·   '+padLabels().a+'   Действие':'WASD   Ходьба     ·     E   Действие', 166, H - 32, 17)
 }
 
 /* Dependency-free DOCX / Word 97–2003 import. All document bytes stay local. */
@@ -2208,10 +2244,12 @@ function renderVoiceSettings(parent){
     }
   };update()
 }
-function ensureMicConsent(){
+function ensureMicConsent(retry){
   const key=voiceIsLocal()?'localMicConsent':voiceIsWeb()?'webMicConsent':'browserMicConsent'
   if(state[key])return true
-  const accepted=window.confirm(voiceIsWeb()?'Разрешить микрофон? Запись обрабатывается Whisper прямо в браузере и не отправляется на сервер. Можно ввести ответ вручную.':voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.')
+  const message=voiceIsWeb()?'Разрешить микрофон? Запись обрабатывается Whisper прямо в браузере и не отправляется на сервер. Можно ввести ответ вручную.':voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.'
+  if(padState.active){padAskMicConsent(key,message,retry);return false}
+  const accepted=window.confirm(message)
   if(accepted){state[key]=true;save()}return accepted
 }
 async function neuralSpeak(text,onend,onerror){
@@ -2648,7 +2686,7 @@ function lesson(o, auto = true) {
   }
   function listen() {
     if(settled)return
-    if (!ensureMicConsent()) {
+    if (!ensureMicConsent(()=>{if(answer.isConnected)listen()})) {
       status.textContent = 'Микрофон не включён. Можно напечатать ответ.'
       return
     }
@@ -2759,6 +2797,524 @@ function lesson(o, auto = true) {
     }else if (recall) listen()
     else speak()
   }
+}
+
+/* ECHO controller UI. Input polling and button mapping live in pad.js.
+   All DOM actions are routed through the existing controls/events. */
+const padUI={
+ root:null, mode:null, selected:null, selectedKey:null, rect:null,
+ keyboard:null, field:null, original:'', language:'ru', shift:false, symbols:false,
+ keySelected:null, keyId:'', previewKey:null, toast:null, toastTimer:null, keyboardHandler:false
+}
+const padUISelector='button,input:not([type="hidden"]),textarea,select,summary,a[href],[tabindex]'
+function padUIEligible(el,root=padUI.root){
+ if(!el||!el.isConnected||!root?.contains(el)||el.closest('[hidden],[inert],[aria-hidden="true"]'))return false
+ if(el.matches(':disabled,[aria-disabled="true"],[tabindex="-1"]'))return false
+ if(el.tagName==='INPUT'&&el.type==='hidden')return false
+ // Chromium can report client rectangles even for a closed details subtree.
+ for(let details=el.closest('details:not([open])');details;details=details.parentElement?.closest('details:not([open])')){
+  const summary=Array.from(details.children).find(e=>e.tagName==='SUMMARY')
+  if(!summary?.contains(el))return false
+ }
+ const css=getComputedStyle(el)
+ return css.visibility!=='hidden'&&css.visibility!=='collapse'&&css.display!=='none'&&el.getClientRects().length>0
+}
+function padUICandidates(root=padUI.root){
+ if(!root?.isConnected)return []
+ return Array.from(root.querySelectorAll(padUISelector)).filter(el=>padUIEligible(el,root))
+}
+function padUIKey(el){
+ return el?.id?'id:'+el.id:el?.dataset.padKey?'pad:'+el.dataset.padKey:
+  el?el.tagName+':'+(el.getAttribute('aria-label')||el.title||el.textContent||el.name||el.type||'').trim().replace(/\s+/gu,' ').slice(0,180):null
+}
+function padUIFocus(el,{scroll=true,native=true}={}){
+ if(!el)return false
+ if(padUI.selected!==el)padUI.selected?.classList.remove('pad-focus')
+ padUI.selected=el;padUI.selectedKey=padUIKey(el);el.classList.add('pad-focus')
+ if(native&&document.activeElement!==el){
+  try{el.focus({preventScroll:true})}catch{el.focus()}
+ }
+ if(scroll)try{el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'})}catch{}
+ const r=el.getBoundingClientRect();padUI.rect={left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}
+ return true
+}
+function padUIDefault(root,candidates){
+ if(!candidates.length)return null
+ const prefer=root.id==='menu'?['continue','new']:root.id==='actionOverlay'?['actionPrimary']:root.id==='end'?[]:[]
+ for(const id of prefer){const e=candidates.find(x=>x.id===id);if(e)return e}
+ return candidates.find(e=>e.id!=='close')||candidates[0]
+}
+function padUIUpdate(root,mode='ui'){
+ if(typeof root==='string')root=document.querySelector(root)
+ if(!root?.isConnected||root.closest('[hidden],[inert],[aria-hidden="true"]')){padUIReset();return false}
+ const changed=root!==padUI.root||mode!==padUI.mode
+ if(padUI.field&&(!padUIEligible(padUI.field,root)||root!==padUI.root))padUICloseKeyboard(false)
+ if(changed){
+  padUI.selected?.classList.remove('pad-focus');padUI.selected=null;padUI.selectedKey=null;padUI.rect=null
+  padUI.root=root;padUI.mode=mode
+ }
+ if(padUI.keyboard){padUIKeyboardPreview();return true}
+ const native=document.activeElement
+ // Mouse and physical keyboard are still authoritative if they focused an actual
+ // control after the gamepad. Do not steal focus on every polling tick.
+ if(native!==padUI.selected&&padUIEligible(native,root)&&native.matches(padUISelector)){
+  return padUIFocus(native,{scroll:false,native:false})
+ }
+ if(padUIEligible(padUI.selected,root))return true
+ const list=padUICandidates(root),key=padUI.selectedKey,old=padUI.rect
+ let next=key?list.find(el=>padUIKey(el)===key):null
+ if(!next&&old&&!changed&&list.length){
+  const cx=(old.left+old.right)/2,cy=(old.top+old.bottom)/2
+  next=list.reduce((best,e)=>{let r=e.getBoundingClientRect(),D=Math.hypot((r.left+r.right)/2-cx,(r.top+r.bottom)/2-cy);return !best||D<best.D?{e,D}:best},null)?.e
+ }
+ return padUIFocus(next||padUIDefault(root,list))
+}
+function padUISpatial(current,list,dx,dy){
+ if(!current)return list[0]||null
+ const r=current.getBoundingClientRect(),cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2,horizontal=Math.abs(dx)>=Math.abs(dy),dir=(horizontal?dx:dy)>=0?1:-1
+ let result=null,score=Infinity
+ for(const el of list){
+  if(el===current)continue
+  const b=el.getBoundingClientRect(),x=(b.left+b.right)/2,y=(b.top+b.bottom)/2
+  const along=(horizontal?x-cx:y-cy)*dir,side=Math.abs(horizontal?y-cy:x-cx)
+  if(along<2)continue
+  const overlap=horizontal?Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top):Math.min(r.right,b.right)-Math.max(r.left,b.left)
+  // Favor the same row/column first; allow diagonal continuation if it is the
+  // only natural direction (e.g. wrapped action buttons and keyboard rows).
+  const distance=along+side*(overlap>0?.25:2.6)+(overlap>0?0:34)
+  if(distance<score){score=distance;result=el}
+ }
+ return result
+}
+function padUIEmit(el,kind='change'){
+ if(kind==='input'){
+  try{el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));return}catch{}
+ }
+ el.dispatchEvent(new Event(kind,{bubbles:true}))
+}
+function padUIAdjust(el,dir){
+ if(el.tagName==='SELECT'){
+  let i=el.selectedIndex,opts=Array.from(el.options),step=dir>0?1:-1
+  if(i<0){i=step>0?-1:opts.length}
+  for(let n=i+step;n>=0&&n<opts.length;n+=step){
+   let o=opts[n];if(o.disabled||o.hidden||o.parentElement?.disabled)continue
+   el.selectedIndex=n;padUIEmit(el,'input');padUIEmit(el,'change');return true
+  }
+  return true
+ }
+ if(el.tagName==='INPUT'&&el.type==='range'){
+  let before=el.value
+  try{dir>0?el.stepUp():el.stepDown()}catch{
+   const min=Number(el.min)||0,max=el.max===''?100:Number(el.max),step=el.step==='any'?(max-min)/100:Number(el.step)||1
+   el.value=String(Math.max(min,Math.min(max,Number(el.value)+dir*step)))
+  }
+  if(el.value!==before){padUIEmit(el,'input');padUIEmit(el,'change')}
+  return true
+ }
+ return false
+}
+function padUIMove(dx,dy){
+ if(!padUI.root||(!dx&&!dy))return false
+ if(padUI.keyboard){
+  const list=Array.from(padUI.keyboard.querySelectorAll('button[data-key]')).filter(e=>e.isConnected&&!e.disabled&&e.getClientRects().length)
+  const next=padUISpatial(padUI.keySelected,list,dx,dy);if(next)padUISelectKey(next)
+  return true
+ }
+ if(!padUIEligible(padUI.selected)){if(!padUIUpdate(padUI.root,padUI.mode))return false}
+ const el=padUI.selected
+ if(Math.abs(dx)>=Math.abs(dy)&&dx&&padUIAdjust(el,Math.sign(dx)))return true
+ const next=padUISpatial(el,padUICandidates(),dx,dy)
+ if(next)return padUIFocus(next)
+ // If a long panel contains no other actionable item in this direction, let
+ // the player read the surrounding text by continuing to scroll.
+ if(dy){
+  let node=el?.parentElement
+  while(node&&padUI.root.contains(node)){
+   if(node.scrollHeight>node.clientHeight+6&&['auto','scroll'].includes(getComputedStyle(node).overflowY)){node.scrollTop+=Math.sign(dy)*96;break}
+   node=node.parentElement
+  }
+ }
+ return !!el
+}
+function padUIStatus(message){
+ if(typeof padNotice==='function'){padNotice(message);return}
+ if(!padUI.toast){const el=document.createElement('div');el.id='padUIToast';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.hidden=true;document.body.appendChild(el);padUI.toast=el}
+ padUI.toast.textContent=message;padUI.toast.hidden=false;clearTimeout(padUI.toastTimer);padUI.toastTimer=setTimeout(()=>{if(padUI.toast)padUI.toast.hidden=true},3800)
+}
+function padUITextField(el){
+ return el?.tagName==='TEXTAREA'||(el?.tagName==='INPUT'&&['text','search','email','url','tel','password'].includes(el.type))
+}
+function padUIFileControl(el){
+ return el?.matches('input[type="file"],[data-pad-file],#musicChoose')||/добавить из файла|выбрать аудиофайл|выбрать файл/i.test((el?.textContent||'').trim())
+}
+function padUIUserGesture(){return !!navigator.userActivation?.isActive}
+function padUIConfirm(){
+ if(padUI.keyboard){if(padUI.keySelected)padUIKeyPress(padUI.keySelected.dataset.key);return true}
+ if(!padUI.root)return false
+ if(!padUIEligible(padUI.selected)&&!padUIUpdate(padUI.root,padUI.mode))return false
+ const el=padUI.selected;if(!el)return false
+ if(padUITextField(el)){
+  if(el.readOnly){padUIStatus('Поле только для чтения. Можно прокручивать текст.');return true}
+  padUIOpenKeyboard(el);return true
+ }
+ if(el.tagName==='SELECT'){
+  // A advances to the next enabled value (loops to the first at the end).
+  const opts=Array.from(el.options),i=el.selectedIndex,n=opts.length
+  for(let k=1;k<=n;k++){let j=(i+k+n)%n,o=opts[j];if(o.disabled||o.hidden||o.parentElement?.disabled)continue;if(j!==i){el.selectedIndex=j;padUIEmit(el,'input');padUIEmit(el,'change')}break}
+  return true
+ }
+ if(el.tagName==='INPUT'&&el.type==='range'){padUIEmit(el,'change');return true}
+ if(padUIFileControl(el)&&!padUIUserGesture()){
+  padUIStatus('Браузер требует щелчок мышью, клавишу Enter или касание для выбора файла. Нажми выделенную кнопку.');return true
+ }
+ if(padUIFileControl(el))padUIStatus('Выбери файл в системном окне мышью или клавиатурой.')
+ if(el.tagName==='A'&&el.target==='_blank'&&!padUIUserGesture()){
+  padUIStatus('Для открытия внешней ссылки щёлкни мышью или коснись её.');return true
+ }
+ try{el.click()}catch{padUIStatus('Не удалось выполнить действие. Попробуй щелчок мышью.')}
+ return true
+}
+function padUIBack(){
+ if(padUI.keyboard){padUICloseKeyboard(true);return true}
+ // ECHO's overlay buttons already implement the real close/return handlers.
+ // The action game overlays are left to the parent mapping to distinguish
+ // pause, failure, victory and introduction from a generic panel.
+ if(!padUI.root)return false
+ if(padUI.root.id==='padConsent'||padUI.root.closest('#padConsent'))return false
+ if(padUI.root.id==='veil'||padUI.root.closest('#veil')){
+  const close=document.querySelector('#veil #close');if(close&&!close.closest('[hidden]')){close.click();return true}
+ }
+ if(padUI.root.id==='end'||padUI.root.closest('#end')){
+  const button=padUICandidates(padUI.root)[0];if(button){button.click();return true}
+ }
+ return false
+}
+function padUIReset(){
+ if(padUI.keyboard)padUICloseKeyboard(false)
+ padUI.selected?.classList.remove('pad-focus')
+ padUI.selected=null;padUI.selectedKey=null;padUI.rect=null;padUI.root=null;padUI.mode=null
+}
+function padUIActive(){return !!padUI.keyboard}
+function padUIOpenKeyboard(el){
+ if(padUI.keyboard)padUICloseKeyboard(false)
+ padUI.field=el;padUI.original=el.value;padUI.shift=false;padUI.symbols=false;padUI.keyId='';padUI.previewKey=null
+ const layer=document.createElement('div');layer.id='padKeyboard';layer.setAttribute('role','dialog');layer.setAttribute('aria-label','Экранная клавиатура')
+ layer.innerHTML='<div class="pad-kb-shell"><header><strong>Экранная клавиатура</strong><small>Крестовина · выбор　A / ✕ · ввод　B / ○ · назад</small></header><div class="pad-kb-preview" aria-hidden="true"></div><div class="pad-kb-rows"></div></div>'
+ const labels=typeof padLabels==='function'?padLabels():null
+ if(labels)layer.querySelector('header small').textContent='Крестовина · выбор　'+labels.a+' · ввод　'+labels.b+' · назад'
+ document.body.appendChild(layer);padUI.keyboard=layer
+ // Preserve native editing/caret and never focus virtual keys when navigating.
+ layer.addEventListener('pointerdown',e=>{if(e.target.closest('button[data-key]'))e.preventDefault()})
+ layer.addEventListener('click',e=>{const key=e.target.closest('button[data-key]');if(key){padUISelectKey(key);padUIKeyPress(key.dataset.key)}})
+ try{el.focus({preventScroll:true})}catch{el.focus()}
+ const start=el.selectionStart,end=el.selectionEnd
+ if(start===null||end===null){try{el.setSelectionRange(el.value.length,el.value.length)}catch{}}
+ el.addEventListener('input',padUIKeyboardPreview);document.addEventListener('selectionchange',padUIKeyboardPreview)
+ document.addEventListener('keydown',padUIKeyboardNative,true);document.addEventListener('pointerdown',padUIKeyboardOutside,true)
+ padUIKeyboardRender();padUIKeyboardPreview()
+}
+function padUIKeyboardNative(e){
+ if(!padUI.keyboard)return
+ if(e.key==='Escape'){
+  e.preventDefault();e.stopImmediatePropagation();padUICloseKeyboard(true)
+ }
+ // Other physical keys retain their native behavior on the underlying field.
+}
+function padUIKeyboardOutside(e){
+ if(!padUI.keyboard||padUI.keyboard.contains(e.target)||e.target===padUI.field)return
+ padUICloseKeyboard(false)
+}
+function padUICloseKeyboard(focus=true,emit=true){
+ const field=padUI.field,changed=field&&field.value!==padUI.original
+ field?.removeEventListener('input',padUIKeyboardPreview)
+ document.removeEventListener('selectionchange',padUIKeyboardPreview)
+ document.removeEventListener('keydown',padUIKeyboardNative,true);document.removeEventListener('pointerdown',padUIKeyboardOutside,true)
+ padUI.keyboard?.remove();padUI.keyboard=null;padUI.field=null;padUI.keySelected=null;padUI.keyId='';padUI.previewKey=null
+ if(emit&&field?.isConnected&&changed)padUIEmit(field,'change')
+ if(focus&&field?.isConnected&&padUIEligible(field))padUIFocus(field,{scroll:false})
+}
+function padUIKeyboardRender(){
+ const layer=padUI.keyboard;if(!layer)return
+ const rows=layer.querySelector('.pad-kb-rows'),old=padUI.keyId,upper=padUI.shift
+ const key=(value,label=value,style='')=>({value,label,style})
+ const chars=(s)=>Array.from(s,c=>key(c,upper&&!padUI.symbols?c.toUpperCase():c))
+ const top=[key('lang',padUI.language==='ru'?'RU / EN':'EN / RU','wide'),key('symbols',padUI.symbols?'АБВ / ABC':'123 / #','wide'),key('shift',upper?'⇧ ВКЛ':'⇧ Shift','wide'+(upper?' on':'')),key('left','← Курсор','wide'),key('right','Курсор →','wide'),key('backspace','⌫','wide')]
+ const letters=padUI.symbols?['1234567890','.,:;!?«»“”','+-=×÷*/\\|','()[]{}<>_%&@#']:padUI.language==='ru'?['йцукенгшщзхъ','фывапролджэ','ячсмитьбюё']:['qwertyuiop','asdfghjkl','zxcvbnm']
+ const bottom=[key('space','Пробел','space'),key('newline','↵ Строка','wide'),key('done','Готово','wide prime'), ...(padUI.field?.id==='answer'?[key('submit','Проверить','wide')]:padUI.field?.id==='wordPairs'?[key('submit','Добавить в книгу','wide')]:[])]
+ rows.replaceChildren()
+ for(const row of [top,...letters.map(chars),bottom]){
+  const line=document.createElement('div');line.className='pad-kb-row'
+  for(const item of row){
+   const b=document.createElement('button');b.type='button';b.tabIndex=-1;b.dataset.key=item.value;b.className=item.style;b.textContent=item.label;line.appendChild(b)
+  }
+  rows.appendChild(line)
+ }
+ const buttons=Array.from(rows.querySelectorAll('button[data-key]'))
+ padUISelectKey(buttons.find(b=>b.dataset.key===old)||buttons.find(b=>b.dataset.key===(padUI.language==='ru'?'й':'q'))||buttons[0])
+}
+function padUISelectKey(el){
+ if(!el)return
+ padUI.keySelected?.classList.remove('pad-key-focus')
+ padUI.keySelected=el;padUI.keyId=el.dataset.key;el.classList.add('pad-key-focus')
+}
+function padUIKeyboardPreview(){
+ const el=padUI.field,layer=padUI.keyboard
+ if(!el||!layer)return
+ const start=el.selectionStart??el.value.length,end=el.selectionEnd??start
+ const key=el.value+'\u0000'+start+'\u0000'+end
+ if(padUI.previewKey===key)return
+ padUI.previewKey=key
+ const prev=layer.querySelector('.pad-kb-preview');prev.replaceChildren()
+ // Do not mirror passwords into the overlay.
+ const val=el.type==='password'?'•'.repeat(el.value.length):el.value
+ const selected=document.createElement('mark');selected.textContent=val.slice(start,end)
+ const caret=document.createElement('i');caret.className='pad-kb-caret'
+ prev.append(document.createTextNode(val.slice(0,start)),selected,caret,document.createTextNode(val.slice(end)))
+ try{caret.scrollIntoView({block:'nearest',inline:'nearest'})}catch{}
+}
+function padUIEditText(text,backspace=false){
+ const el=padUI.field;if(!el||el.readOnly||!el.isConnected)return
+ let a=el.selectionStart??el.value.length,b=el.selectionEnd??a
+ if(backspace&&a===b&&a>0){const prev=Array.from(el.value.slice(0,a)).pop();a-=prev?.length||1}
+ if(backspace)text=''
+ if(el.maxLength>=0&&el.value.length-(b-a)+text.length>el.maxLength)return
+ const next=el.value.slice(0,a)+text+el.value.slice(b)
+ if(next===el.value){padUIKeyboardPreview();return}
+ try{el.setRangeText(text,a,b,'end')}catch{el.value=next;try{el.setSelectionRange(a+text.length,a+text.length)}catch{}}
+ try{el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:backspace?'deleteContentBackward':'insertText',data:backspace?null:text}))}catch{padUIEmit(el,'input')}
+ padUIKeyboardPreview()
+}
+function padUICaret(dir){
+ const el=padUI.field;if(!el)return
+ let a=el.selectionStart??el.value.length,b=el.selectionEnd??a,next=dir<0?a:b
+ if(a===b){
+  if(dir<0){let char=Array.from(el.value.slice(0,a)).pop();next=Math.max(0,a-(char?.length||0))}
+  else{let char=Array.from(el.value.slice(b))[0];next=Math.min(el.value.length,b+(char?.length||0))}
+ }
+ try{el.setSelectionRange(next,next)}catch{};padUIKeyboardPreview()
+}
+function padUIKeyPress(key){
+ if(!padUI.field)return
+ const el=padUI.field
+ if(key==='lang'){padUI.language=padUI.language==='ru'?'en':'ru';padUI.symbols=false;padUIKeyboardRender();return}
+ if(key==='symbols'){padUI.symbols=!padUI.symbols;padUIKeyboardRender();return}
+ if(key==='shift'){padUI.shift=!padUI.shift;padUIKeyboardRender();return}
+ if(key==='left'||key==='right'){padUICaret(key==='left'?-1:1);return}
+ if(key==='backspace'){padUIEditText('',true);return}
+ if(key==='space'){padUIEditText(' ');return}
+ if(key==='newline'){
+  if(el.tagName==='TEXTAREA'){padUIEditText('\n');return}
+  padUICloseKeyboard(true);return
+ }
+ if(key==='done'){padUICloseKeyboard(true);return}
+ if(key==='submit'){
+  const target=el.id==='answer'?document.querySelector('#controls button.prime'):el.id==='wordPairs'?document.querySelector('#wordBtns button.prime'):null
+  padUICloseKeyboard(true)
+  if(target&&!target.disabled&&!target.closest('[hidden]'))target.click()
+  else if(el.id==='answer')padUIStatus('Проверка сейчас недоступна. Дождись завершения записи.')
+  return
+ }
+ const value=padUI.shift&&!padUI.symbols?key.toUpperCase():key
+ padUIEditText(value)
+ if(padUI.shift&&!padUI.symbols){padUI.shift=false;padUIKeyboardRender()}
+}
+
+/* Standard browser Gamepad API, single player. No device-specific drivers or
+   synthetic keyboard events; existing gameplay methods are invoked directly. */
+const padState={index:null,id:'',mapping:'',family:'xbox',connected:false,active:false,armed:false,context:'',contextToken:null,prev:[],axes:[0,0,0,0],move:{x:0,y:0},nav:'',repeatAt:0,lastPoll:0,notice:'',noticeUntil:0,available:false,unsupported:false,blocked:false,consent:null}
+function padRadial(x,y,dead=.22){
+ x=Number.isFinite(x)?clamp(x,-1,1):0;y=Number.isFinite(y)?clamp(y,-1,1):0
+ const m=Math.hypot(x,y);if(m<=dead)return {x:0,y:0}
+ const mag=clamp((m-dead)/(1-dead),0,1)/m;return {x:x*mag,y:y*mag}
+}
+function padFamily(id){return /nintendo|switch|057e/i.test(id)?'nintendo':/playstation|dualshock|dualsense|054c|wireless controller/i.test(id)&&!/xbox|xinput/i.test(id)?'ps':'xbox'}
+function padLabels(){
+ if(padState.family==='ps')return {a:'×',b:'○',x:'□',y:'△',rt:'R2',lt:'L2',lb:'L1',rb:'R1',start:'Options'}
+ if(padState.family==='nintendo')return {a:'B',b:'A',x:'Y',y:'X',rt:'ZR',lt:'ZL',lb:'L',rb:'R',start:'+'}
+ return {a:'A',b:'B',x:'X',y:'Y',rt:'RT',lt:'LT',lb:'LB',rb:'RB',start:'Menu'}
+}
+function padNotice(message,duration=5500){
+ padState.notice=String(message);padState.noticeUntil=performance.now()+duration;padRefresh()
+}
+function padClearMotion(){padState.move={x:0,y:0};padState.nav='';padState.repeatAt=0}
+function padUseNative(e){
+ if(e&&e.isTrusted===false)return
+ if(e&&padUIActive()&&(e.target?.closest?.('#padKeyboard')||e.target===padUI.field))return
+ // A real keyboard or pointer action takes priority. A held stick must move
+ // again before it can reclaim ownership and cannot leave held movement.
+ if(padState.active){
+  padState.active=false;padClearMotion();act.padAim=false;padUIReset();padRefresh()
+ }
+}
+function padMovement(context){
+ return padState.active&&padState.armed&&padState.context===context?padState.move:{x:0,y:0}
+}
+function padContext(){
+ if(padState.consent&&!$('#padConsent')?.hidden)return {key:'consent',root:$('#padConsent')}
+ if(padUIActive())return {key:'keyboard',root:act.active?$('#actionOverlay'):(!veil.hidden?veil:menu)}
+ if(act.active){
+  if(act.mode==='play')return {key:'action',root:null}
+  if(act.mode==='transition')return {key:'transition',root:null}
+  return {key:'action-'+act.mode,root:$('#actionOverlay')}
+ }
+ if(!$('#end').hidden)return {key:'end',root:$('#end')}
+ if(!veil.hidden)return {key:'panel',root:veil,token:main.firstElementChild}
+ if(!menu.hidden)return {key:'menu',root:menu}
+ return {key:'hub',root:null}
+}
+function padRefresh(){
+ const status=$('#padStatus'),hints=$('#padHints');if(!status||!hints)return
+ const l=padLabels(),key=padContext().key
+ let message=''
+ if(padState.unsupported&&!padState.connected)message='Геймпад обнаружен, но нет стандартной раскладки. Проверь подключение через ОС/Chrome; клавиатура работает.'
+ else if(padState.notice&&performance.now()<padState.noticeUntil)message=padState.notice
+ else if(!padState.available)message='Геймпад: браузер не предоставляет Gamepad API. Используй Chrome или другой совместимый браузер.'
+ else if(!padState.connected)message='Геймпад: подключи Xbox / PlayStation / Switch и нажми кнопку на активной странице.'
+ else if(!padState.armed)message='Геймпад подключён · отпусти кнопки и стики.'
+ else if(!navigator.userActivation?.hasBeenActive)message='Геймпад подключён · для звука/микрофона браузер может потребовать один реальный клик или клавишу.'
+ else message='Геймпад подключён'+(padState.active?' · используется':' · клавиатура/мышь активны')
+ if(status.textContent!==message)status.textContent=message
+ if(status.hidden!==(!padState.connected&&menu.hidden&&(!padState.notice||performance.now()>=padState.noticeUntil)&&!padState.unsupported))status.hidden=!padState.connected&&menu.hidden&&(!padState.notice||performance.now()>=padState.noticeUntil)&&!padState.unsupported
+ let guide=''
+ if(padState.active){
+  if(key==='hub')guide='Левый стик / крестовина: движение · '+l.a+': действие · '+l.x+': изученное · '+l.y+': карта · '+l.start+': пауза'
+  else if(key==='action')guide='Левый стик: движение · правый: прицел · '+l.x+'/'+l.rt+': катана · '+l.b+'/'+l.lt+': рывок · '+l.y+': повтор · '+l.start+': пауза'
+  else if(key==='keyboard')guide='Крестовина / левый стик: клавиши · '+l.a+': ввод · '+l.b+': закрыть'
+  else if(key==='transition')guide='Переход между этажами…'
+  else guide='Крестовина / левый стик: выбор · '+l.a+': подтвердить · '+l.b+': назад · '+l.start+': пауза / назад'
+ }
+ if(hints.textContent!==guide)hints.textContent=guide
+ hints.hidden=!guide
+ document.body.classList.toggle('pad-mode',padState.active)
+ const help=$('#actionHelp');if(help)help.hidden=padState.active
+}
+function padBack(context){
+ if(padUIBack())return
+ if(context.key==='consent'){padCloseMicConsent(false);return}
+ if(act.active){
+  if(act.mode==='play'||act.mode==='pause')actionPause()
+  else if(['intro','dead','victory'].includes(act.mode))actionLeave()
+  return
+ }
+ if(!$('#end').hidden){$('#end').hidden=true;return}
+ if(!veil.hidden){closePanel();return}
+}
+function padAskMicConsent(key,text,retry){
+ if(padState.consent||!padState.active)return false
+ padState.consent={key,retry}
+ let root=$('#padConsent')
+ root.querySelector('p').textContent=text
+ root.hidden=false
+ padClearMotion()
+ return true
+}
+function padCloseMicConsent(accept){
+ const pending=padState.consent
+ if(!pending)return
+ padState.consent=null;$('#padConsent').hidden=true;padClearMotion();padUIReset()
+ if(accept){
+  state[pending.key]=true;save()
+  if(!navigator.userActivation?.hasBeenActive)padNotice('Если браузер запросит доступ к микрофону, подтверди системное окно мышью/клавиатурой.')
+  pending.retry?.()
+ }else if($('#status'))$('#status').textContent='Микрофон не включён. Можно напечатать ответ.'
+}
+function padDisconnect(){
+ const wasActive=padState.active,wasCombat=padState.context==='action'
+ padState.index=null;padState.id='';padState.connected=false;padState.active=false;padState.mapping='';padState.armed=false;padState.prev=[];padState.axes=[0,0,0,0];padState.context='';padState.contextToken=null;padClearMotion();act.padAim=false;padUIReset()
+ if(padState.consent)padCloseMicConsent(false)
+ if(wasActive&&wasCombat&&act.active&&act.mode==='play')actionPause()
+ if(wasActive)padNotice('Геймпад отключён. Движение остановлено; клавиатура и мышь доступны.')
+ padRefresh()
+}
+function padBoot(){
+ padState.available=typeof navigator.getGamepads==='function'&&window.isSecureContext!==false
+ const status=document.createElement('div');status.id='padStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');document.body.append(status)
+ const hints=document.createElement('div');hints.id='padHints';hints.hidden=true;document.body.append(hints)
+ const consent=document.createElement('section');consent.id='padConsent';consent.hidden=true;consent.setAttribute('role','dialog');consent.setAttribute('aria-modal','true');consent.setAttribute('aria-label','Разрешение микрофона');consent.innerHTML='<div class="action-card"><span class="act-eyebrow">E C H O / МИКРОФОН</span><h2>Разрешить микрофон?</h2><p></p><div class="row"><button id="padMicAllow" class="prime">Разрешить</button><button id="padMicDeny">Не разрешать</button></div><small>Системный запрос браузера может потребовать мышь или клавиатуру.</small></div>';document.body.append(consent)
+ $('#padMicAllow').onclick=()=>padCloseMicConsent(true);$('#padMicDeny').onclick=()=>padCloseMicConsent(false)
+ addEventListener('gamepaddisconnected',e=>{if(e.gamepad?.index===padState.index)padDisconnect()})
+ addEventListener('gamepadconnected',()=>{padState.lastPoll=0})
+ addEventListener('blur',()=>{padClearMotion();padState.armed=false;act.padAim=false})
+ addEventListener('visibilitychange',()=>{if(document.hidden){padClearMotion();padState.armed=false;act.padAim=false}})
+ document.addEventListener('pointerdown',padUseNative,true)
+ document.addEventListener('keydown',e=>{
+  if(!e.isTrusted)return
+  padUseNative(e)
+  // Keyboard activation is real browser activation, unlike a polled gamepad
+  // button. Let the existing audio code retry from this trusted gesture.
+  if(!menu.hidden)return
+  if(act.active){actionMusicSync();effectsUnlock()}else{musicSync(true);effectsUnlock();effectsSync()}
+ },true)
+ padRefresh()
+}
+function padButton(g,i,previous){
+ const b=g.buttons?.[i];return !!(b&&(b.pressed||b.value>(previous?.[i] ? .40 : .55)))
+}
+function padPoll(ms){
+ if(!padState.available||document.hidden){padClearMotion();return}
+ if(!document.hasFocus()){padState.armed=false;padClearMotion();return}
+ let list
+ try{list=Array.from(navigator.getGamepads()||[]).filter(g=>g&&g.connected!==false)}catch{padState.available=false;padClearMotion();padRefresh();return}
+ const good=list.filter(g=>g.mapping==='standard'&&g.buttons?.length>=16&&g.axes?.length>=4)
+ padState.unsupported=list.length>0&&good.length===0
+ let g=good.find(g=>g.index===padState.index)||good[0]
+ if(!g){if(padState.connected)padDisconnect();else if(ms-padState.lastPoll>500){padState.lastPoll=ms;padRefresh()}return}
+ const changed=!padState.connected||g.index!==padState.index||g.id!==padState.id
+ const axes=Array.from({length:4},(_,i)=>Number.isFinite(g.axes[i])?clamp(g.axes[i],-1,1):0)
+ const buttons=Array.from({length:17},(_,i)=>padButton(g,i,padState.prev))
+ const l=padRadial(axes[0],axes[1]),r=padRadial(axes[2],axes[3],.24)
+ const digital={x:+buttons[15]-+buttons[14],y:+buttons[13]-+buttons[12]}
+ const neutral=!buttons.some(Boolean)&&Math.hypot(l.x,l.y)<.05&&Math.hypot(r.x,r.y)<.05
+ const context=padContext()
+ if(changed){
+  if(padState.connected)padDisconnect()
+  padState.index=g.index;padState.id=g.id||'';padState.family=padFamily(padState.id);padState.mapping=g.mapping;padState.connected=true;padState.active=true;padState.armed=neutral;padState.context=context.key;padState.contextToken=context.token||null;padState.prev=buttons;padState.axes=axes;padClearMotion()
+  if(context.root)padUIUpdate(context.root,context.key);padRefresh();return
+ }
+ const edges=buttons.map((b,i)=>b&&!padState.prev[i]),axisChanged=axes.some((a,i)=>Math.abs(a-padState.axes[i])>.08)
+ const meaningful=edges.some(Boolean)||(axisChanged&&(Math.hypot(l.x,l.y)>.07||Math.hypot(r.x,r.y)>.07))
+ padState.prev=buttons;padState.axes=axes
+ if(context.key!==padState.context||(context.token||null)!==padState.contextToken){
+  padState.context=context.key;padState.contextToken=context.token||null;padState.armed=neutral;padClearMotion()
+  if(padState.active){if(context.root)padUIUpdate(context.root,context.key);else padUIReset()}
+  padRefresh();return
+ }
+ if(!padState.armed){if(neutral)padState.armed=true;padClearMotion();padRefresh();return}
+ if(meaningful&&!padState.active){padState.active=true;padRefresh()}
+ if(!padState.active){padClearMotion();return}
+ if(context.root){
+  padState.move={x:0,y:0};padUIUpdate(context.root,context.key)
+  // Digital and analog navigation are single-direction with deliberate menu repeat.
+  let x=digital.x||l.x,y=digital.y||l.y,nav=''
+  if(Math.max(Math.abs(x),Math.abs(y))>.48)nav=Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up')
+  if(nav&&(nav!==padState.nav||ms>=padState.repeatAt)){
+   const first=nav!==padState.nav;padState.nav=nav;padState.repeatAt=ms+(first?320:115)
+   padUIMove(nav==='right'?1:nav==='left'?-1:0,nav==='down'?1:nav==='up'?-1:0)
+  }else if(!nav){padState.nav='';padState.repeatAt=0}
+  if(edges[1])padBack(context)
+  else if(edges[0])padUIConfirm()
+  else if(edges[9]){if(context.key==='action-pause')actionPause();else padBack(context)}
+  else if(context.key==='action-dead'&&edges[3])$('#actionPrimary').click()
+  else if(context.key==='panel'&&((edges[2]&&panelKey==='KeyI')||(edges[3]&&panelKey==='KeyB')))closePanel()
+  else if(edges[4]||edges[5]){const article=context.root.querySelector('article')||context.root;article.scrollBy?.({top:edges[4]?-Math.min(460,innerHeight*.65):Math.min(460,innerHeight*.65),behavior:'smooth'})}
+ }else if(context.key==='hub'||context.key==='action'){
+  const x=digital.x||l.x,y=digital.y||l.y,m=Math.max(1,Math.hypot(x,y));padState.move={x:x/m,y:y/m}
+  if(context.key==='hub'){
+   if(edges[9])action({code:'Escape'})
+   else if(edges[0])action({code:'KeyE',preventDefault(){}})
+   else if(edges[2])action({code:'KeyI',preventDefault(){}})
+   else if(edges[3])action({code:'KeyB',preventDefault(){}})
+  }else{
+   if(Math.hypot(r.x,r.y)>.08){act.screenAim=null;act.aim=null;act.padAim=true;act.padAngle=Math.atan2(r.y,r.x);act.angle=act.padAngle}
+   if(edges[9])actionPause()
+   else if(edges[3]){act.deaths++;actionRoom(act.room)}
+   else if(edges[1]||edges[6]||edges[4])actionDash()
+   else if(edges[2]||edges[7]||edges[5])actionSlash()
+  }
+ }else padClearMotion()
+ // One context-changing press cannot activate the next panel until released.
+ const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
+ padRefresh()
 }
 
 start()

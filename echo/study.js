@@ -317,7 +317,7 @@ function lesson(o, auto = true) {
   }
   function listen() {
     if(settled)return
-    if (!ensureMicConsent()) {
+    if (!ensureMicConsent(()=>{if(answer.isConnected)listen()})) {
       status.textContent = 'Микрофон не включён. Можно напечатать ответ.'
       return
     }

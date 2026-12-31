@@ -33,10 +33,12 @@ function renderVoiceSettings(parent){
     }
   };update()
 }
-function ensureMicConsent(){
+function ensureMicConsent(retry){
   const key=voiceIsLocal()?'localMicConsent':voiceIsWeb()?'webMicConsent':'browserMicConsent'
   if(state[key])return true
-  const accepted=window.confirm(voiceIsWeb()?'Разрешить микрофон? Запись обрабатывается Whisper прямо в браузере и не отправляется на сервер. Можно ввести ответ вручную.':voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.')
+  const message=voiceIsWeb()?'Разрешить микрофон? Запись обрабатывается Whisper прямо в браузере и не отправляется на сервер. Можно ввести ответ вручную.':voiceIsLocal()?'Разрешить использовать микрофон и отправлять запись только локальной нейросети на твоём компьютере?':'Разрешить микрофон? Браузерное распознавание может отправлять запись своему сетевому сервису. Можно отказаться и ввести ответ вручную.'
+  if(padState.active){padAskMicConsent(key,message,retry);return false}
+  const accepted=window.confirm(message)
   if(accepted){state[key]=true;save()}return accepted
 }
 async function neuralSpeak(text,onend,onerror){

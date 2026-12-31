@@ -54,6 +54,7 @@ function boot() {
   musicBoot()
   effectsBoot()
   actionBoot()
+  padBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
   $('#continue').disabled = !state.position
   $('#continue').onclick = () => play(state.position)
@@ -143,7 +144,7 @@ function btn(title, fn, parent = main) {
 function settings() {
   panel(
     menu.hidden ? 'Пауза' : 'Настройки',
-    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><div class="row" id="settingsActions"></div>',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><fieldset class="music-settings"><legend>Геймпад</legend><p class="sub">Подключи Xbox / PlayStation / Switch Pro с раскладкой Standard, нажми кнопку на активной странице. Левый стик или крестовина — движение/выбор, A / × — подтвердить/действие, B / ○ — назад, X / □ — изученное, Y / △ — карта, Menu / Options — пауза. В бою правый стик — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор этажа. В меню выбери поле для экранной клавиатуры. Системный выбор файла, разрешение микрофона и первое включение звука могут потребовать мышь/клавиатуру.</p></fieldset><div class="row" id="settingsActions"></div>',
     'Escape',
   )
   renderMusicSettings($('#musicSettings'))
@@ -177,7 +178,7 @@ function guide(toggleKey = 'KeyB') {
     'Карта хаба',
     '<p>III　Библиотека · Книга у Архивариуса</p><p>II　Залы развития · Мастерская и класс</p><p>I　Центральный зал · Карта, бар и диван</p><p class="sub">Сейчас здесь · ' +
       names[floor()] +
-      '</p><p>Подойди к золотым ступеням в правой части зала. Иди вверх по W, вниз по S. В библиотеке подойди к книге слева от лестницы и нажми E.</p>',
+      '</p><p>Подойди к золотым ступеням в правой части зала. Иди вверх по W, вниз по S (на геймпаде — вверх/вниз). В библиотеке подойди к книге слева от лестницы и нажми E или A / ×.</p>',
     toggleKey,
   )
   btn('Учебные материалы', () => library(false))
@@ -273,13 +274,13 @@ function hud() {
       x = stairs - cam.x
     if (x < 110 || x > W - 110) continue
     if (y > 80 && y < H - 35)
-      plaque('W  ↑  ' + names[j - 1], x, x > W - 255 ? Math.max(y, 206) : y)
+      plaque((padState.active?'↑  ':'W  ↑  ') + names[j - 1], x, x > W - 255 ? Math.max(y, 206) : y)
     if (y - 540 > 170 && (x < W - 255 || y - 540 > 200) && y - 540 < H - 32)
-      plaque('S  ↓  ' + names[j], x, y - 540)
+      plaque((padState.active?'↓  ':'S  ↓  ') + names[j], x, y - 540)
   }
   let o = near()
-  if (o) plaque('E   ·   ' + labels[o.id], W / 2, H - 65)
+  if (o) plaque((padState.active?padLabels().a:'E')+'   ·   ' + labels[o.id], W / 2, H - 65)
   else if (local < 455 || local > 1015)
-    plaque('W  ↑     Лестница     ↓  S', W / 2, H - 65)
-  textAt('WASD   Ходьба     ·     E   Действие', 166, H - 32, 17)
+    plaque(padState.active?'↑     Лестница     ↓':'W  ↑     Лестница     ↓  S', W / 2, H - 65)
+  textAt(padState.active?'Стик / крестовина   ·   '+padLabels().a+'   Действие':'WASD   Ходьба     ·     E   Действие', 166, H - 32, 17)
 }
