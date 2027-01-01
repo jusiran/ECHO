@@ -133,3 +133,41 @@ function paintAtmosphere(){
   for(let i=0;i<25;i++){c.fillStyle=`rgba(255,215,136,${.13+.13*Math.sin(i+t)})`;c.beginPath();c.arc(((i*197+Math.sin(t*.5+i)*14-cam.x*.4)%W+W)%W,((i*53-t*6-cam.y*.45)%H+H)%H,1.0,0,Math.PI*2);c.fill()}
   c.restore()
 }
+
+/* Mouth cel overlays use the original sprite's source-pixel coordinates.
+   The rest of the approved model stays inside the immutable room cache.
+   Draw before the player layer, so a player walking in front masks it. */
+function paintDialogueMouth(){
+ const d=dialogue,now=performance.now()
+ if(!d?.typing||now>=d.mouthUntil||document.hidden)return
+ const o=objects.find(o=>o.id===d.id)
+ if(!o)return
+ const s=spriteInfo(o)
+ if(!s||s.x+s.w<cam.x||s.x>cam.x+W||s.y+s.h<cam.y||s.y>cam.y+H)return
+ const progress=clamp((now-d.mouthFrom)/Math.max(1,d.mouthUntil-d.mouthFrom),0,1)
+ // Brief opening, sustained vowel, soft closing; no head/body rotation.
+ const open=Math.min(1,progress*7,(1-progress)*5)
+ if(open<.13)return
+ const nav=d.id==='navigator',shape=d.mouthShape
+ const gape=(shape==='open'?9:shape==='round'?7:4.7)*open
+ c.save();c.translate(s.x+s.w/2,s.y);c.scale(s.flip,1);c.translate(-s.w/2,0);c.scale(s.w/s.img.width,s.h/s.img.height)
+ c.lineJoin='round';c.lineCap='round';c.lineWidth=.85
+ // Exact lip contour of each approved sprite, with a different lower
+ // silhouette for each vowel. The resting line remains unaltered.
+ c.beginPath()
+ if(nav){
+  c.moveTo(116.3,80.1);c.bezierCurveTo(121.5,81.7,130.3,79.4,136.6,77.2)
+  c.bezierCurveTo(132.4,80.7+gape*.58,123.1,82.0+gape,116.3,80.1)
+ }else{
+  c.moveTo(105.4,79.0);c.bezierCurveTo(109.8,75.5,115.5,75.0,119.7,76.8)
+  c.bezierCurveTo(118.2,79.1+gape*.58,110.7,79.0+gape,105.4,79.0)
+ }
+ c.closePath();c.fillStyle='#321e24';c.fill();c.strokeStyle=nav?'#63352e':'#49302c';c.stroke()
+ if(gape>4.5){
+  c.beginPath()
+  if(nav){c.moveTo(121,81.6+gape*.43);c.quadraticCurveTo(125.1,82.3+gape*.65,130,80.7+gape*.26)}
+  else{c.moveTo(109.4,79.2+gape*.46);c.quadraticCurveTo(112.6,79.8+gape*.67,116.0,78.4+gape*.23)}
+  c.strokeStyle=nav?'#ab6259':'#8c5550';c.lineWidth=1.2;c.stroke()
+ }
+ c.restore()
+}

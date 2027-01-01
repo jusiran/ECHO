@@ -60,7 +60,7 @@ const npcDialogues={
 const dialogueVisits={navigator:0,archivist:0}
 let dialogue=null,dialogueTimer=null
 function dialogueReset(){
- clearTimeout(dialogueTimer);dialogueTimer=null;dialogue=null
+ clearTimeout(dialogueTimer);dialogueTimer=null;effectsSpeechStop();dialogue=null
  veil.classList.remove('dialogue-mode')
  veil.removeAttribute('role');veil.removeAttribute('aria-modal');veil.removeAttribute('aria-label')
 }
@@ -69,7 +69,10 @@ function dialogueStart(id){
  panel(npcDialogues[id].name,'','KeyE')
  veil.classList.add('dialogue-mode')
  veil.setAttribute('role','dialog');veil.setAttribute('aria-modal','true');veil.setAttribute('aria-label','Разговор: '+npcDialogues[id].name)
- dialogue={id,node:null,typing:false,finish:null}
+ dialogue={id,node:null,typing:false,finish:null,mouthUntil:0,mouthFrom:0,mouthShape:'open',nextVoice:0,syllables:0}
+ const npc=objects.find(o=>o.id===id)
+ if(npc&&Math.abs(npc.x-p.x)>12)p.face=npc.x>p.x?1:-1
+ moving=false;stride=0;effectsUnlock();effectsSync()
  dialogueShow(dialogueVisits[id]++?'again':'start')
 }
 function dialogueGo(target){
@@ -80,10 +83,10 @@ function dialogueGo(target){
  dialogueShow(target)
 }
 function dialogueShow(nodeId){
- clearTimeout(dialogueTimer);dialogueTimer=null
+ clearTimeout(dialogueTimer);dialogueTimer=null;effectsSpeechStop()
  const ctx=dialogue, npc=npcDialogues[ctx.id], node=npc.nodes[nodeId]
  if(!node)return closePanel()
- ctx.node=nodeId
+ ctx.node=nodeId;ctx.mouthUntil=0;ctx.nextVoice=0;ctx.syllables=0
  const line=document.createElement('section')
  line.className='dialogue-line'
  line.dataset.npc=ctx.id
@@ -102,7 +105,7 @@ function dialogueShow(nodeId){
  // Screen readers receive the complete sentence once, not every character.
  const finish=()=>{
   if(dialogue!==ctx||ctx.node!==nodeId||!line.isConnected||!ctx.typing)return
-  clearTimeout(dialogueTimer);dialogueTimer=null;ctx.typing=false
+  clearTimeout(dialogueTimer);dialogueTimer=null;ctx.typing=false;ctx.mouthUntil=0;effectsSpeechStop()
   visible.textContent=node.text;accessible.textContent=node.text
   skip.hidden=true
   answers.classList.add('revealed')
@@ -124,7 +127,8 @@ function dialogueShow(nodeId){
   visible.textContent=letters.slice(0,++i).join('')
   if(i>=letters.length)return finish()
   const char=letters[i-1]
-  dialogueTimer=setTimeout(tick,/[,;:!?…\.]/.test(char)?65:17)
+  dialogueTalk(ctx,char,letters[i]||'')
+  dialogueTimer=setTimeout(tick,/[,;:!?…\.]/.test(char)?95:21)
  }
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish()
  else tick()
@@ -141,4 +145,19 @@ function dialogueKey(e){
   return true
  }
  return false
+}
+
+// The fictional voices are short, vowel-like murmurs, not spoken words.
+// One syllable drives both its mouth shape and its little vocal sound.
+function dialogueTalk(ctx,char,next){
+ if(!ctx.typing||document.hidden)return
+ const now=performance.now()
+ if(/[.,;:!?…]/.test(char)){ctx.mouthUntil=0;ctx.nextVoice=now+95;return}
+ if(!/[а-яёa-z]/i.test(char)||now<ctx.nextVoice)return
+ const vowel=(/[аоуыеэюяёиёaeiou]/i.test(char)?char:next).toLowerCase()
+ const shape=/[оуёюou]/.test(vowel)?'round':/[иеыэиei]/.test(vowel)?'wide':'open'
+ const index=ctx.syllables++,length=ctx.id==='navigator'?91+(index%3)*7:108+(index%3)*9
+ ctx.mouthShape=shape;ctx.mouthFrom=now;ctx.mouthUntil=now+length
+ ctx.nextVoice=now+length+22+(index%3)*8
+ effectsSpeech(ctx.id,shape,index,length/1000)
 }

@@ -34,3 +34,5 @@ body.pad-mode .dialogue-hint{visibility:hidden}
 @media(max-width:600px){#veil.dialogue-mode{padding:0 4px 20px}.dialogue-line{padding:4px 5px 8px;max-height:84vh}.dialogue-answers{grid-template-columns:1fr;gap:4px}.dialogue-paper{padding:23px 19px 10px}.dialogue-hint{font-size:10px}.dialogue-role{font-size:9px}#veil.dialogue-mode .dialogue-choice{min-height:39px;padding:7px 10px}}
 @media(max-height:540px){#veil.dialogue-mode{padding-bottom:10px}.dialogue-line{max-height:91vh}.dialogue-paper{padding-top:22px;padding-bottom:8px}.dialogue-text{min-height:0;font-size:17px}.dialogue-footer{margin-top:3px}.dialogue-hint{font-size:10px}}
 @media(prefers-reduced-motion:reduce){#veil.dialogue-mode article,.dialogue-name,.dialogue-paper,#veil.dialogue-mode .dialogue-skip,#veil.dialogue-mode .dialogue-answers.revealed .dialogue-choice{animation:none;transition:none}}
+/* Keep keyboard focus visible in the paper palette, not the browser's blue. */
+#veil.dialogue-mode .dialogue-skip:focus-visible{outline:2px solid #735040;outline-offset:2px;border-radius:1px}

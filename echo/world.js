@@ -78,6 +78,13 @@ function frame(ms) {
     // slowing to half speed whenever a frame exceeds 34 ms.
     const n=Math.max(1,Math.ceil(dt/.025));for(let i=0;i<n;i++)update(dt/n)
     draw()
+  } else if (dialogue && !veil.hidden && menu.hidden) {
+    // Conversations lock locomotion, not the hub's visual clock or ambience.
+    t += dt
+    moving = false
+    stride = 0
+    effectsTravel(0,dt)
+    draw()
   }
   requestAnimationFrame(frame)
 }
@@ -85,7 +92,7 @@ function glow(x,y,r,a=.25){cachedGlow(x,y,r,a)}
 function actor(o){paintInfo(spriteInfo(o))}
 function draw(){
   paintSceneLayer();c.clearRect(0,0,W,H);c.save();c.translate(-cam.x,-cam.y)
-  paintPlayer();paintAtmosphere();c.restore();paintHUD()
+  paintDialogueMouth();paintPlayer();paintAtmosphere();c.restore();paintHUD()
 }
 
 function paintHUD(){

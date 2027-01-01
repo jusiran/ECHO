@@ -1,12 +1,12 @@
 /* Local, CC0 foley. No remote requests at runtime. */
-const sfx={ctx:null,bus:null,buffers:{},loading:null,live:new Set(),fire:null,fireGain:null,distance:0,walking:false,lastStep:{},lastCue:-Infinity,ambientElapsed:0}
+const sfx={ctx:null,bus:null,buffers:{},loading:null,live:new Set(),fire:null,fireGain:null,distance:0,walking:false,lastStep:{},lastCue:-Infinity,ambientElapsed:0,speech:new Map(),speechBuffers:new Map()}
 function effectsVolume(){const n=Number(state.effectsVolume);return Number.isFinite(n)?clamp(n,0,1):.32}
 function effectsBlocked(){return !!(document.hidden||state.effectsMuted||effectsVolume()===0||musicState.lesson||musicState.preview)}
 function effectsSync(){
   if(!sfx.ctx)return
   sfx.bus.gain.setTargetAtTime(effectsBlocked()?0:effectsVolume(),sfx.ctx.currentTime,.015)
-  if(effectsBlocked()){for(const source of sfx.live){try{source.stop()}catch{}}sfx.live.clear()}
-  if(menu.hidden&&!paused&&!effectsBlocked())effectsAmbient(true)
+  if(effectsBlocked()){for(const source of sfx.live){try{source.stop()}catch{}}sfx.live.clear();effectsSpeechStop()}
+  if(menu.hidden&&(!paused||dialogue)&&!effectsBlocked())effectsAmbient(true)
   else effectsStopFire()
 }
 function effectsUnlock(){
@@ -72,7 +72,7 @@ function effectsStopFire(){
   try{source.stop()}catch{}source.onended=()=>{source.disconnect();gain.disconnect()}
 }
 function effectsAmbient(force=false){
-  if(sfx.ctx?.state!=='running'||paused||!menu.hidden||effectsBlocked()||!sfx.buffers.campfire){effectsStopFire();return}
+  if(sfx.ctx?.state!=='running'||(paused&&!dialogue)||!menu.hidden||effectsBlocked()||!sfx.buffers.campfire){effectsStopFire();return}
   const level=effectsFireLevel()
   if(!sfx.fire&&level>.001){
     const source=sfx.ctx.createBufferSource(),gain=sfx.ctx.createGain();source.buffer=sfx.buffers.campfire;source.loop=true;gain.gain.value=0;source.connect(gain);gain.connect(sfx.bus);source.start(0,Math.random()*source.buffer.duration);sfx.fire=source;sfx.fireGain=gain
@@ -90,9 +90,52 @@ function effectsBoot(){
   window.addEventListener('pagehide',()=>{effectsStopFire();try{sfx.ctx?.suspend()}catch{}})
 }
 function renderEffectsSettings(parent){
-  parent.innerHTML='<fieldset class="music-settings"><legend>Звуки игры</legend><p><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="1" aria-label="Громкость эффектов"><span id="effectsVolumeLabel"></span></label></p><label><input id="effectsMute" type="checkbox"> Отключить эффекты</label><p class="sub">Шаги, тихий огонь, страницы, меню и контакт катаны. Во время занятия и проверки голоса эффекты отключаются. Независимо от музыки.</p></fieldset>'
+  parent.innerHTML='<fieldset class="music-settings"><legend>Звуки игры</legend><p><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="1" aria-label="Громкость эффектов"><span id="effectsVolumeLabel"></span></label></p><label><input id="effectsMute" type="checkbox"> Отключить эффекты</label><p class="sub">Шаги, тихий огонь, страницы, голоса персонажей, меню и контакт катаны. Во время занятия и проверки голоса эффекты отключаются. Независимо от музыки.</p></fieldset>'
   const volume=$('#effectsVolume'),label=$('#effectsVolumeLabel'),mute=$('#effectsMute')
   volume.value=Math.round(effectsVolume()*100);label.textContent=' '+volume.value+'%';mute.checked=!!state.effectsMuted
   volume.oninput=()=>{state.effectsVolume=Number(volume.value)/100;label.textContent=' '+volume.value+'%';save();effectsUnlock();effectsSync()}
   mute.onchange=()=>{state.effectsMuted=mute.checked;save();effectsUnlock();effectsSync()}
+}
+
+// Original formant-synthesized fictional character murmurs. No speech API,
+// samples, downloads or music; they use the same local game effects bus.
+function speechBuffer(id,shape,variant,duration){
+ const ctx=sfx.ctx,key=id+'|'+shape+'|'+variant
+ if(sfx.speechBuffers.has(key))return sfx.speechBuffers.get(key)
+ const nav=id==='navigator',rate=22050,n=Math.ceil(duration*rate),buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0)
+ const base=(nav?187:112)*[.96,1.04,1][variant]
+ const f=shape==='round'?[420,960]:shape==='wide'?[380,2240]:[770,1370]
+ const formants=f.map(v=>v*(nav?1.07:.91)),harmonics=[]
+ for(let h=1;h*base<3800;h++){
+  let hz=h*base,weight=(.27*Math.exp(-(((hz-formants[0])/270)**2))+.18*Math.exp(-(((hz-formants[1])/440)**2))+.08*Math.exp(-(((hz-2700)/530)**2))+.09)/Math.pow(h,.62)
+  harmonics.push({h,weight,phase:h*.21})
+ }
+ let peak=0
+ for(let i=0;i<n;i++){
+  const t=i/rate,x=i/n,phase=2*Math.PI*base*(t+(.07-.03*variant)*t*(1-x))
+  let v=0
+  for(const {h,weight,phase:offset} of harmonics)v+=Math.sin(phase*h+offset)*weight
+  const env=Math.min(1,x/.09)*Math.pow(Math.max(0,1-x),.85)*(.90+.10*Math.sin(x*11))
+  out[i]=v*env;peak=Math.max(peak,Math.abs(out[i]))
+ }
+ for(let i=0;i<n;i++)out[i]*=.74/Math.max(.001,peak)
+ sfx.speechBuffers.set(key,buffer);return buffer
+}
+function effectsSpeech(id,shape,index,duration){
+ if(effectsBlocked()||sfx.ctx?.state!=='running'||sfx.speech.size>=2)return false
+ try{
+  const ctx=sfx.ctx,source=ctx.createBufferSource(),gain=ctx.createGain()
+  source.buffer=speechBuffer(id,shape,index%3,duration)
+  gain.gain.value=id==='navigator'?.27:.31
+  source.connect(gain);gain.connect(sfx.bus)
+  sfx.speech.set(source,gain)
+  source.onended=()=>{sfx.speech.delete(source);source.disconnect();gain.disconnect()}
+  source.start();return true
+ }catch{return false}
+}
+function effectsSpeechStop(){
+ for(const [source,gain] of sfx.speech){
+  try{const now=sfx.ctx.currentTime;gain.gain.cancelScheduledValues(now);gain.gain.setTargetAtTime(0,now,.004);source.stop(now+.018)}catch{}
+ }
+ sfx.speech.clear()
 }

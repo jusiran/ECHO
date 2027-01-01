@@ -216,6 +216,8 @@ body.pad-mode .dialogue-hint{visibility:hidden}
 @media(max-width:600px){#veil.dialogue-mode{padding:0 4px 20px}.dialogue-line{padding:4px 5px 8px;max-height:84vh}.dialogue-answers{grid-template-columns:1fr;gap:4px}.dialogue-paper{padding:23px 19px 10px}.dialogue-hint{font-size:10px}.dialogue-role{font-size:9px}#veil.dialogue-mode .dialogue-choice{min-height:39px;padding:7px 10px}}
 @media(max-height:540px){#veil.dialogue-mode{padding-bottom:10px}.dialogue-line{max-height:91vh}.dialogue-paper{padding-top:22px;padding-bottom:8px}.dialogue-text{min-height:0;font-size:17px}.dialogue-footer{margin-top:3px}.dialogue-hint{font-size:10px}}
 @media(prefers-reduced-motion:reduce){#veil.dialogue-mode article,.dialogue-name,.dialogue-paper,#veil.dialogue-mode .dialogue-skip,#veil.dialogue-mode .dialogue-answers.revealed .dialogue-choice{animation:none;transition:none}}
+/* Keep keyboard focus visible in the paper palette, not the browser's blue. */
+#veil.dialogue-mode .dialogue-skip:focus-visible{outline:2px solid #735040;outline-offset:2px;border-radius:1px}
 
 </style>
 <nav id="quick" hidden></nav>
@@ -317,6 +319,13 @@ function frame(ms) {
     // slowing to half speed whenever a frame exceeds 34 ms.
     const n=Math.max(1,Math.ceil(dt/.025));for(let i=0;i<n;i++)update(dt/n)
     draw()
+  } else if (dialogue && !veil.hidden && menu.hidden) {
+    // Conversations lock locomotion, not the hub's visual clock or ambience.
+    t += dt
+    moving = false
+    stride = 0
+    effectsTravel(0,dt)
+    draw()
   }
   requestAnimationFrame(frame)
 }
@@ -324,7 +333,7 @@ function glow(x,y,r,a=.25){cachedGlow(x,y,r,a)}
 function actor(o){paintInfo(spriteInfo(o))}
 function draw(){
   paintSceneLayer();c.clearRect(0,0,W,H);c.save();c.translate(-cam.x,-cam.y)
-  paintPlayer();paintAtmosphere();c.restore();paintHUD()
+  paintDialogueMouth();paintPlayer();paintAtmosphere();c.restore();paintHUD()
 }
 
 function paintHUD(){
@@ -708,6 +717,44 @@ function paintAtmosphere(){
   c.restore()
 }
 
+/* Mouth cel overlays use the original sprite's source-pixel coordinates.
+   The rest of the approved model stays inside the immutable room cache.
+   Draw before the player layer, so a player walking in front masks it. */
+function paintDialogueMouth(){
+ const d=dialogue,now=performance.now()
+ if(!d?.typing||now>=d.mouthUntil||document.hidden)return
+ const o=objects.find(o=>o.id===d.id)
+ if(!o)return
+ const s=spriteInfo(o)
+ if(!s||s.x+s.w<cam.x||s.x>cam.x+W||s.y+s.h<cam.y||s.y>cam.y+H)return
+ const progress=clamp((now-d.mouthFrom)/Math.max(1,d.mouthUntil-d.mouthFrom),0,1)
+ // Brief opening, sustained vowel, soft closing; no head/body rotation.
+ const open=Math.min(1,progress*7,(1-progress)*5)
+ if(open<.13)return
+ const nav=d.id==='navigator',shape=d.mouthShape
+ const gape=(shape==='open'?9:shape==='round'?7:4.7)*open
+ c.save();c.translate(s.x+s.w/2,s.y);c.scale(s.flip,1);c.translate(-s.w/2,0);c.scale(s.w/s.img.width,s.h/s.img.height)
+ c.lineJoin='round';c.lineCap='round';c.lineWidth=.85
+ // Exact lip contour of each approved sprite, with a different lower
+ // silhouette for each vowel. The resting line remains unaltered.
+ c.beginPath()
+ if(nav){
+  c.moveTo(116.3,80.1);c.bezierCurveTo(121.5,81.7,130.3,79.4,136.6,77.2)
+  c.bezierCurveTo(132.4,80.7+gape*.58,123.1,82.0+gape,116.3,80.1)
+ }else{
+  c.moveTo(105.4,79.0);c.bezierCurveTo(109.8,75.5,115.5,75.0,119.7,76.8)
+  c.bezierCurveTo(118.2,79.1+gape*.58,110.7,79.0+gape,105.4,79.0)
+ }
+ c.closePath();c.fillStyle='#321e24';c.fill();c.strokeStyle=nav?'#63352e':'#49302c';c.stroke()
+ if(gape>4.5){
+  c.beginPath()
+  if(nav){c.moveTo(121,81.6+gape*.43);c.quadraticCurveTo(125.1,82.3+gape*.65,130,80.7+gape*.26)}
+  else{c.moveTo(109.4,79.2+gape*.46);c.quadraticCurveTo(112.6,79.8+gape*.67,116.0,78.4+gape*.23)}
+  c.strokeStyle=nav?'#ab6259':'#8c5550';c.lineWidth=1.2;c.stroke()
+ }
+ c.restore()
+}
+
 /* Optional hub soundtrack. No streaming links, tracking, or external audio calls. */
 const musicCredit = {
   title:'Quiet Village 1', artist:'HoliznaCC0', duration:'3:33', license:'CC0 1.0 Universal',
@@ -789,14 +836,14 @@ function renderMusicSettings(parent){
 }
 
 /* Local, CC0 foley. No remote requests at runtime. */
-const sfx={ctx:null,bus:null,buffers:{},loading:null,live:new Set(),fire:null,fireGain:null,distance:0,walking:false,lastStep:{},lastCue:-Infinity,ambientElapsed:0}
+const sfx={ctx:null,bus:null,buffers:{},loading:null,live:new Set(),fire:null,fireGain:null,distance:0,walking:false,lastStep:{},lastCue:-Infinity,ambientElapsed:0,speech:new Map(),speechBuffers:new Map()}
 function effectsVolume(){const n=Number(state.effectsVolume);return Number.isFinite(n)?clamp(n,0,1):.32}
 function effectsBlocked(){return !!(document.hidden||state.effectsMuted||effectsVolume()===0||musicState.lesson||musicState.preview)}
 function effectsSync(){
   if(!sfx.ctx)return
   sfx.bus.gain.setTargetAtTime(effectsBlocked()?0:effectsVolume(),sfx.ctx.currentTime,.015)
-  if(effectsBlocked()){for(const source of sfx.live){try{source.stop()}catch{}}sfx.live.clear()}
-  if(menu.hidden&&!paused&&!effectsBlocked())effectsAmbient(true)
+  if(effectsBlocked()){for(const source of sfx.live){try{source.stop()}catch{}}sfx.live.clear();effectsSpeechStop()}
+  if(menu.hidden&&(!paused||dialogue)&&!effectsBlocked())effectsAmbient(true)
   else effectsStopFire()
 }
 function effectsUnlock(){
@@ -862,7 +909,7 @@ function effectsStopFire(){
   try{source.stop()}catch{}source.onended=()=>{source.disconnect();gain.disconnect()}
 }
 function effectsAmbient(force=false){
-  if(sfx.ctx?.state!=='running'||paused||!menu.hidden||effectsBlocked()||!sfx.buffers.campfire){effectsStopFire();return}
+  if(sfx.ctx?.state!=='running'||(paused&&!dialogue)||!menu.hidden||effectsBlocked()||!sfx.buffers.campfire){effectsStopFire();return}
   const level=effectsFireLevel()
   if(!sfx.fire&&level>.001){
     const source=sfx.ctx.createBufferSource(),gain=sfx.ctx.createGain();source.buffer=sfx.buffers.campfire;source.loop=true;gain.gain.value=0;source.connect(gain);gain.connect(sfx.bus);source.start(0,Math.random()*source.buffer.duration);sfx.fire=source;sfx.fireGain=gain
@@ -880,11 +927,54 @@ function effectsBoot(){
   window.addEventListener('pagehide',()=>{effectsStopFire();try{sfx.ctx?.suspend()}catch{}})
 }
 function renderEffectsSettings(parent){
-  parent.innerHTML='<fieldset class="music-settings"><legend>Звуки игры</legend><p><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="1" aria-label="Громкость эффектов"><span id="effectsVolumeLabel"></span></label></p><label><input id="effectsMute" type="checkbox"> Отключить эффекты</label><p class="sub">Шаги, тихий огонь, страницы, меню и контакт катаны. Во время занятия и проверки голоса эффекты отключаются. Независимо от музыки.</p></fieldset>'
+  parent.innerHTML='<fieldset class="music-settings"><legend>Звуки игры</legend><p><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="1" aria-label="Громкость эффектов"><span id="effectsVolumeLabel"></span></label></p><label><input id="effectsMute" type="checkbox"> Отключить эффекты</label><p class="sub">Шаги, тихий огонь, страницы, голоса персонажей, меню и контакт катаны. Во время занятия и проверки голоса эффекты отключаются. Независимо от музыки.</p></fieldset>'
   const volume=$('#effectsVolume'),label=$('#effectsVolumeLabel'),mute=$('#effectsMute')
   volume.value=Math.round(effectsVolume()*100);label.textContent=' '+volume.value+'%';mute.checked=!!state.effectsMuted
   volume.oninput=()=>{state.effectsVolume=Number(volume.value)/100;label.textContent=' '+volume.value+'%';save();effectsUnlock();effectsSync()}
   mute.onchange=()=>{state.effectsMuted=mute.checked;save();effectsUnlock();effectsSync()}
+}
+
+// Original formant-synthesized fictional character murmurs. No speech API,
+// samples, downloads or music; they use the same local game effects bus.
+function speechBuffer(id,shape,variant,duration){
+ const ctx=sfx.ctx,key=id+'|'+shape+'|'+variant
+ if(sfx.speechBuffers.has(key))return sfx.speechBuffers.get(key)
+ const nav=id==='navigator',rate=22050,n=Math.ceil(duration*rate),buffer=ctx.createBuffer(1,n,rate),out=buffer.getChannelData(0)
+ const base=(nav?187:112)*[.96,1.04,1][variant]
+ const f=shape==='round'?[420,960]:shape==='wide'?[380,2240]:[770,1370]
+ const formants=f.map(v=>v*(nav?1.07:.91)),harmonics=[]
+ for(let h=1;h*base<3800;h++){
+  let hz=h*base,weight=(.27*Math.exp(-(((hz-formants[0])/270)**2))+.18*Math.exp(-(((hz-formants[1])/440)**2))+.08*Math.exp(-(((hz-2700)/530)**2))+.09)/Math.pow(h,.62)
+  harmonics.push({h,weight,phase:h*.21})
+ }
+ let peak=0
+ for(let i=0;i<n;i++){
+  const t=i/rate,x=i/n,phase=2*Math.PI*base*(t+(.07-.03*variant)*t*(1-x))
+  let v=0
+  for(const {h,weight,phase:offset} of harmonics)v+=Math.sin(phase*h+offset)*weight
+  const env=Math.min(1,x/.09)*Math.pow(Math.max(0,1-x),.85)*(.90+.10*Math.sin(x*11))
+  out[i]=v*env;peak=Math.max(peak,Math.abs(out[i]))
+ }
+ for(let i=0;i<n;i++)out[i]*=.74/Math.max(.001,peak)
+ sfx.speechBuffers.set(key,buffer);return buffer
+}
+function effectsSpeech(id,shape,index,duration){
+ if(effectsBlocked()||sfx.ctx?.state!=='running'||sfx.speech.size>=2)return false
+ try{
+  const ctx=sfx.ctx,source=ctx.createBufferSource(),gain=ctx.createGain()
+  source.buffer=speechBuffer(id,shape,index%3,duration)
+  gain.gain.value=id==='navigator'?.27:.31
+  source.connect(gain);gain.connect(sfx.bus)
+  sfx.speech.set(source,gain)
+  source.onended=()=>{sfx.speech.delete(source);source.disconnect();gain.disconnect()}
+  source.start();return true
+ }catch{return false}
+}
+function effectsSpeechStop(){
+ for(const [source,gain] of sfx.speech){
+  try{const now=sfx.ctx.currentTime;gain.gain.cancelScheduledValues(now);gain.gain.setTargetAtTime(0,now,.004);source.stop(now+.018)}catch{}
+ }
+ sfx.speech.clear()
 }
 
 /* ECHO v12: original archive and sanctum floorplans, no external artwork required.
@@ -3558,7 +3648,7 @@ const npcDialogues={
 const dialogueVisits={navigator:0,archivist:0}
 let dialogue=null,dialogueTimer=null
 function dialogueReset(){
- clearTimeout(dialogueTimer);dialogueTimer=null;dialogue=null
+ clearTimeout(dialogueTimer);dialogueTimer=null;effectsSpeechStop();dialogue=null
  veil.classList.remove('dialogue-mode')
  veil.removeAttribute('role');veil.removeAttribute('aria-modal');veil.removeAttribute('aria-label')
 }
@@ -3567,7 +3657,10 @@ function dialogueStart(id){
  panel(npcDialogues[id].name,'','KeyE')
  veil.classList.add('dialogue-mode')
  veil.setAttribute('role','dialog');veil.setAttribute('aria-modal','true');veil.setAttribute('aria-label','Разговор: '+npcDialogues[id].name)
- dialogue={id,node:null,typing:false,finish:null}
+ dialogue={id,node:null,typing:false,finish:null,mouthUntil:0,mouthFrom:0,mouthShape:'open',nextVoice:0,syllables:0}
+ const npc=objects.find(o=>o.id===id)
+ if(npc&&Math.abs(npc.x-p.x)>12)p.face=npc.x>p.x?1:-1
+ moving=false;stride=0;effectsUnlock();effectsSync()
  dialogueShow(dialogueVisits[id]++?'again':'start')
 }
 function dialogueGo(target){
@@ -3578,10 +3671,10 @@ function dialogueGo(target){
  dialogueShow(target)
 }
 function dialogueShow(nodeId){
- clearTimeout(dialogueTimer);dialogueTimer=null
+ clearTimeout(dialogueTimer);dialogueTimer=null;effectsSpeechStop()
  const ctx=dialogue, npc=npcDialogues[ctx.id], node=npc.nodes[nodeId]
  if(!node)return closePanel()
- ctx.node=nodeId
+ ctx.node=nodeId;ctx.mouthUntil=0;ctx.nextVoice=0;ctx.syllables=0
  const line=document.createElement('section')
  line.className='dialogue-line'
  line.dataset.npc=ctx.id
@@ -3600,7 +3693,7 @@ function dialogueShow(nodeId){
  // Screen readers receive the complete sentence once, not every character.
  const finish=()=>{
   if(dialogue!==ctx||ctx.node!==nodeId||!line.isConnected||!ctx.typing)return
-  clearTimeout(dialogueTimer);dialogueTimer=null;ctx.typing=false
+  clearTimeout(dialogueTimer);dialogueTimer=null;ctx.typing=false;ctx.mouthUntil=0;effectsSpeechStop()
   visible.textContent=node.text;accessible.textContent=node.text
   skip.hidden=true
   answers.classList.add('revealed')
@@ -3622,7 +3715,8 @@ function dialogueShow(nodeId){
   visible.textContent=letters.slice(0,++i).join('')
   if(i>=letters.length)return finish()
   const char=letters[i-1]
-  dialogueTimer=setTimeout(tick,/[,;:!?…\.]/.test(char)?65:17)
+  dialogueTalk(ctx,char,letters[i]||'')
+  dialogueTimer=setTimeout(tick,/[,;:!?…\.]/.test(char)?95:21)
  }
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish()
  else tick()
@@ -3639,6 +3733,21 @@ function dialogueKey(e){
   return true
  }
  return false
+}
+
+// The fictional voices are short, vowel-like murmurs, not spoken words.
+// One syllable drives both its mouth shape and its little vocal sound.
+function dialogueTalk(ctx,char,next){
+ if(!ctx.typing||document.hidden)return
+ const now=performance.now()
+ if(/[.,;:!?…]/.test(char)){ctx.mouthUntil=0;ctx.nextVoice=now+95;return}
+ if(!/[а-яёa-z]/i.test(char)||now<ctx.nextVoice)return
+ const vowel=(/[аоуыеэюяёиёaeiou]/i.test(char)?char:next).toLowerCase()
+ const shape=/[оуёюou]/.test(vowel)?'round':/[иеыэиei]/.test(vowel)?'wide':'open'
+ const index=ctx.syllables++,length=ctx.id==='navigator'?91+(index%3)*7:108+(index%3)*9
+ ctx.mouthShape=shape;ctx.mouthFrom=now;ctx.mouthUntil=now+length
+ ctx.nextVoice=now+length+22+(index%3)*8
+ effectsSpeech(ctx.id,shape,index,length/1000)
 }
 
 const menu = $('#menu'),
@@ -3758,6 +3867,8 @@ function panel(title, html = '', toggleKey, isLesson=false) {
   stopVoice()
   $('#toast').hidden = true
   paused = true
+  moving = false
+  stride = 0
   keys.clear()
   save()
   veil.hidden = false

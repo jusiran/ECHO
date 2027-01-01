@@ -115,6 +115,8 @@ function panel(title, html = '', toggleKey, isLesson=false) {
   stopVoice()
   $('#toast').hidden = true
   paused = true
+  moving = false
+  stride = 0
   keys.clear()
   save()
   veil.hidden = false
