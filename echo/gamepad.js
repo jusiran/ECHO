@@ -77,9 +77,10 @@ function padStopRumble(){
  padRumbleReset(a,method,padRumble.token)
  if(hadTest&&key){padRumble.result='Проверка прервана.';padRefreshRumbleDiagnostics(true)}
 }
+function padCombatPlaying(){return (act.active&&act.mode==='play')||(typeof fpsGame!=='undefined'&&fpsGame.active&&fpsGame.mode==='play')}
 function padRumbleAllowed(g,kind,token){
  if(token!==padRumble.token||document.hidden||!document.hasFocus()||state.padRumble===false)return false
- if(kind==='hit'&&(!padState.active||!act.active||act.mode!=='play'))return false
+ if(kind==='hit'&&(!padState.active||!padCombatPlaying()))return false
  return padRumblePads().some(p=>padRumbleKey(p)===padRumbleKey(g))
 }
 function padRumbleStart(g,kind,forcedType="auto"){
@@ -135,7 +136,7 @@ function padImpactRumble(){
  // A hit is committed several frames after controller input. The poller's
  // armed/context fields can lag behind; the live scene and input ownership
  // are authoritative here. Never pulse on keyboard/mouse-only play.
- if(state.padRumble===false||!padState.active||!act.active||act.mode!=='play'||document.hidden||!document.hasFocus())return false
+ if(state.padRumble===false||!padState.active||!padCombatPlaying()||document.hidden||!document.hasFocus())return false
  return padRumbleStart(padRumbleController(), 'hit')
 }
 function padTestRumble(type='auto'){return padRumbleStart(padRumbleController(true),'test',type)}
@@ -209,7 +210,7 @@ function padLabels(){
 function padNotice(message,duration=5500){
  padState.notice=String(message);padState.noticeUntil=performance.now()+duration;padRefresh()
 }
-function padClearMotion(){padState.move={x:0,y:0};padState.nav='';padState.repeatAt=0}
+function padClearMotion(){padState.move={x:0,y:0};padState.nav='';padState.repeatAt=0;if(typeof fpsClearPad==='function')fpsClearPad()}
 function padUseNative(e){
  if(e&&e.isTrusted===false)return
  if(e&&padUIActive()&&(e.target?.closest?.('#padKeyboard')||e.target===padUI.field))return
@@ -225,7 +226,8 @@ function padMovement(context){
 }
 function padContext(){
  if(padState.consent&&!$('#padConsent')?.hidden)return {key:'consent',root:$('#padConsent')}
- if(padUIActive())return {key:'keyboard',root:act.active?$('#actionOverlay'):(!veil.hidden?veil:menu)}
+ if(padUIActive())return {key:'keyboard',root:fpsModeActive()?$('#fpsOverlay'):act.active?$('#actionOverlay'):(!veil.hidden?veil:menu)}
+ if(fpsModeActive()){if(fpsGame.mode==='play')return {key:'fps',root:null};return {key:'fps-'+fpsGame.mode,root:$('#fpsOverlay')}}
  if(act.active){
   if(act.mode==='play')return {key:'action',root:null}
   if(act.mode==='transition')return {key:'transition',root:null}
@@ -253,6 +255,7 @@ function padRefresh(){
  let guide=''
  if(padState.active){
   if(key==='hub')guide='Левый стик / крестовина: движение · '+l.a+': действие · '+l.x+': изученное · '+l.y+': карта · '+l.start+': пауза'
+  else if(key==='fps')guide='Левый стик: движение · правый: обзор · '+l.rt+'/'+l.rb+': атака · '+l.a+': прыжок · '+l.b+'/'+l.lt+': рывок · '+l.x+'/'+l.lb+': скольжение · '+l.y+': оружие · '+l.start+': пауза'
   else if(key==='action')guide='Левый стик: движение · правый: прицел · '+l.x+'/'+l.rt+': катана · '+l.b+'/'+l.lt+': рывок · '+l.y+': повтор · '+l.start+': пауза'
   else if(key==='keyboard')guide='Крестовина / левый стик: клавиши · '+l.a+': ввод · '+l.b+': закрыть'
   else if(key==='transition')guide='Переход между этажами…'
@@ -261,11 +264,12 @@ function padRefresh(){
  if(hints.textContent!==guide)hints.textContent=guide
  hints.hidden=!guide
  document.body.classList.toggle('pad-mode',padState.active)
- const help=$('#actionHelp');if(help)help.hidden=padState.active
+ const help=$('#actionHelp');if(help)help.hidden=padState.active;const fHelp=$('#fpsControls');if(fHelp)fHelp.hidden=padState.active
 }
 function padBack(context){
  if(padUIBack())return
  if(context.key==='consent'){padCloseMicConsent(false);return}
+ if(fpsModeActive()){if(['play','pause'].includes(fpsGame.mode))fpsPause();else fpsLeave();return}
  if(act.active){
   if(act.mode==='play'||act.mode==='pause')actionPause()
   else if(['intro','dead','victory'].includes(act.mode))actionLeave()
@@ -295,10 +299,11 @@ function padCloseMicConsent(accept){
 }
 function padDisconnect(){
  padStopRumble()
- const wasActive=padState.active,wasCombat=padState.context==='action'
+ const wasActive=padState.active,wasCombat=padState.context==='action',wasFPS=padState.context==='fps'
  padState.index=null;padState.id='';padState.connected=false;padState.active=false;padState.mapping='';padState.armed=false;padState.prev=[];padState.axes=[0,0,0,0];padState.context='';padState.contextToken=null;padClearMotion();act.padAim=false;padUIReset()
  if(padState.consent)padCloseMicConsent(false)
  if(wasActive&&wasCombat&&act.active&&act.mode==='play')actionPause()
+ if(wasActive&&wasFPS&&fpsPlaying())fpsPause()
  if(wasActive)padNotice('Геймпад отключён. Движение остановлено; клавиатура и мышь доступны.')
  padRefresh()
 }
@@ -319,7 +324,7 @@ function padBoot(){
   // Keyboard activation is real browser activation, unlike a polled gamepad
   // button. Let the existing audio code retry from this trusted gesture.
   if(!menu.hidden)return
-  if(act.active){actionMusicSync();effectsUnlock()}else{musicSync(true);effectsUnlock();effectsSync()}
+  if(fpsModeActive()){fpsMusicSync();effectsUnlock()}else if(act.active){actionMusicSync();effectsUnlock()}else{musicSync(true);effectsUnlock();effectsSync()}
  },true)
  padRefresh()
 }
@@ -346,20 +351,20 @@ function padPoll(ms){
  const context=padContext()
  if(changed){
   if(padState.connected)padDisconnect()
-  padState.index=g.index;padState.id=g.id||'';padState.family=padFamily(padState.id);padState.mapping=g.mapping;padState.connected=true;padState.active=true;padState.armed=neutral;padState.context=context.key;padState.contextToken=context.token||null;padState.prev=buttons;padState.axes=axes;padClearMotion()
+  padState.index=g.index;padState.id=g.id||'';padState.family=padFamily(padState.id);padState.mapping=g.mapping;padState.connected=true;padState.active=true;padState.armed=neutral;padState.context=context.key;padState.contextToken=context.token||null;padState.prev=buttons;padState.axes=axes;padClearMotion();if(typeof fpsOnPadActive==='function')fpsOnPadActive()
   if(context.root)padUIUpdate(context.root,context.key);padRefresh();return
  }
  const edges=buttons.map((b,i)=>b&&!padState.prev[i]),axisChanged=axes.some((a,i)=>Math.abs(a-padState.axes[i])>.08)
  const meaningful=edges.some(Boolean)||(axisChanged&&(Math.hypot(l.x,l.y)>.07||Math.hypot(r.x,r.y)>.07))
  padState.prev=buttons;padState.axes=axes
  if(context.key!==padState.context||(context.token||null)!==padState.contextToken){
-  if(context.key!=='action'||padRumble.kind==='test')padStopRumble()
+  if(!['action','fps'].includes(context.key)||padRumble.kind==='test')padStopRumble()
   padState.context=context.key;padState.contextToken=context.token||null;padState.armed=neutral;padClearMotion()
   if(padState.active){if(context.root)padUIUpdate(context.root,context.key);else padUIReset()}
   padRefresh();return
  }
  if(!padState.armed){if(neutral)padState.armed=true;padClearMotion();padRefresh();return}
- if(meaningful&&!padState.active){padState.active=true;padRefresh()}
+ if(meaningful&&!padState.active){padState.active=true;if(typeof fpsOnPadActive==='function')fpsOnPadActive();padRefresh()}
  if(!padState.active){padClearMotion();return}
  if(context.root){
   padState.move={x:0,y:0};padUIUpdate(context.root,context.key)
@@ -372,11 +377,12 @@ function padPoll(ms){
   }else if(!nav){padState.nav='';padState.repeatAt=0}
   if(edges[1])padBack(context)
   else if(edges[0])padUIConfirm()
-  else if(edges[9]){if(context.key==='action-pause')actionPause();else padBack(context)}
+  else if(edges[9]){if(context.key==='action-pause')actionPause();else if(context.key==='fps-pause')fpsPause();else padBack(context)}
   else if(context.key==='action-dead'&&edges[3])$('#actionPrimary').click()
+  else if(context.key==='fps-dead'&&edges[3])fpsRestart()
   else if(context.key==='panel'&&((edges[2]&&panelKey==='KeyI')||(edges[3]&&panelKey==='KeyB')))closePanel()
   else if(edges[4]||edges[5]){const article=context.root.querySelector('article')||context.root;article.scrollBy?.({top:edges[4]?-Math.min(460,innerHeight*.65):Math.min(460,innerHeight*.65),behavior:'smooth'})}
- }else if(context.key==='hub'||context.key==='action'){
+ }else if(context.key==='fps'){fpsPadInput(l,r,digital,buttons,edges)}else if(context.key==='hub'||context.key==='action'){
   const x=digital.x||l.x,y=digital.y||l.y,m=Math.max(1,Math.hypot(x,y));padState.move={x:x/m,y:y/m}
   if(context.key==='hub'){
    if(edges[9])action({code:'Escape'})
@@ -392,6 +398,6 @@ function padPoll(ms){
   }
  }else padClearMotion()
  // One context-changing press cannot activate the next panel until released.
- const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){if(next.key!=='action'||padRumble.kind==='test')padStopRumble();padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
+ const next=padContext();if(next.key!==context.key||(next.token||null)!==(context.token||null)){if(!['action','fps'].includes(next.key)||padRumble.kind==='test')padStopRumble();padState.context=next.key;padState.contextToken=next.token||null;padState.armed=false;padClearMotion();if(next.root)padUIUpdate(next.root,next.key);else padUIReset()}
  padRefresh()
 }

@@ -1,0 +1,12 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pathToFileURL}=require('url')
+;(async()=>{const b=await chromium.launch({executablePath:process.env.ECHO_CHROMIUM||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});const p=await b.newPage({viewport:{width:960,height:600}}),errors=[];p.on('pageerror',e=>errors.push(String(e)))
+await p.addInitScript(()=>{window.mockPads=[];window.mockPad={id:'Xbox Wireless Controller',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0,touched:false}))};Object.defineProperty(navigator,'getGamepads',{value:()=>mockPads})})
+await p.goto(process.env.ECHO_TEST_URL||pathToFileURL(process.cwd()+'/ECHO.html').href);await p.waitForFunction(()=>$('#new').onclick);await p.click('#new');await p.keyboard.down('d');await p.waitForTimeout(875);await p.keyboard.up('d');await p.keyboard.press('e');await p.getByRole('button',{name:'Войти в Собор резонанса'}).click();await p.locator('#fpsLowResolution').check();await p.waitForFunction(()=>state.fpsLowResolution&&fpsR.quality.manual)
+assert.ok(await p.evaluate(()=>fpsR.canvas.width<=innerWidth*.65+1))
+await p.click('#fpsPrimary');await p.waitForFunction(()=>fpsGame.mode==='play')
+await p.evaluate(()=>{mockPads=[mockPad]});await p.waitForFunction(()=>padState.active&&padState.armed&&padState.context==='fps')
+await p.evaluate(()=>{mockPads=[]});try{await p.waitForFunction(()=>fpsGame.mode==='pause',{}, {timeout:8000})}catch(e){console.error(await p.evaluate(()=>({mode:fpsGame.mode,padActive:padState.active,connected:padState.connected,context:padState.context,focus:document.hasFocus(),lock:!!document.pointerLockElement,hp:fpsGame.player.hp,errors:fpsSession.rendererFailed})));throw e}
+assert.ok(await p.locator('#fpsRetryButton').isVisible())
+await p.click('#fpsLeave');await p.waitForFunction(()=>!fpsGame.active&&!document.body.classList.contains('fps-mode')&&!musicState.audio.paused)
+assert.deepEqual(errors,[]);await b.close();console.log('PASS standalone manual low resolution, FPS controller disconnect pauses and return restores hub')
+})().catch(e=>{console.error(e);process.exit(1)})

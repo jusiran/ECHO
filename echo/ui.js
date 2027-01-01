@@ -54,6 +54,7 @@ function boot() {
   musicBoot()
   effectsBoot()
   actionBoot()
+  fpsBoot()
   padBoot()
   $('#board').style.backgroundImage = 'url(' + sources.menu + ')'
   $('#board').style.setProperty('--menu-image', 'url(' + sources.menu + ')')
@@ -145,7 +146,7 @@ function btn(title, fn, parent = main) {
 function settings() {
   panel(
     menu.hidden ? 'Пауза' : 'Настройки',
-    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><fieldset class="music-settings"><legend>Геймпад</legend><p class="sub">Подключи Xbox / PlayStation / Switch Pro с раскладкой Standard, нажми кнопку на активной странице. Левый стик или крестовина — движение/выбор, A / × — подтвердить/действие, B / ○ — назад, X / □ — изученное, Y / △ — карта, Menu / Options — пауза. В бою правый стик — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор этажа. В меню выбери поле для экранной клавиатуры. Системный выбор файла, разрешение микрофона и первое включение звука могут потребовать мышь/клавиатуру.</p></fieldset><div class="row" id="settingsActions"></div>',
+    '<label><input id="sound" type="checkbox"> Озвучивать определения</label><p>Темп речи　<input id="speed" type="range" min=".6" max="1.5" step=".1"></p><p>WASD — движение · E — действие<br>I — изученное · B — путеводитель · Esc — пауза<br>Повторное нажатие E / I / B закрывает открытое окно.</p><div id="musicSettings"></div><div id="effectsSettings"></div><div id="voiceSettings"></div><fieldset class="music-settings"><legend>Геймпад</legend><p class="sub">Подключи Xbox / PlayStation / Switch Pro с раскладкой Standard, нажми кнопку на активной странице. Левый стик или крестовина — движение/выбор, A / × — подтвердить/действие, B / ○ — назад, X / □ — изученное, Y / △ — карта, Menu / Options — пауза. В бою правый стик — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор этажа. В 3D Соборе правый стик — обзор, RT/RB — атака, A — прыжок, B/LT — рывок, X/LB — скольжение, Y — смена орудия. В меню выбери поле для экранной клавиатуры. Системный выбор файла, разрешение микрофона и первое включение звука могут потребовать мышь/клавиатуру.</p></fieldset><div class="row" id="settingsActions"></div>',
     'Escape',
   )
   renderMusicSettings($('#musicSettings'))

@@ -24,14 +24,19 @@ function actionBoot(){
 }
 function actionMap(){
  guide('KeyE')
- const card=document.createElement('div');card.className='action-map-card';card.innerHTML='<span class="act-eyebrow">ДОСТУПНАЯ ЭКСПЕДИЦИЯ　✦</span><h2>Пепельный архив</h2><p>Спустись по лестнице в подземное святилище и очисти оба этажа. Все противники видны на карте этажа. Стены блокируют атаки. Один прямой удар смертелен.</p><small>Одна экспедиция · два этажа · без потери учебного прогресса</small>'
+ const card=document.createElement('div');card.className='action-map-card';card.dataset.expedition='archive';card.innerHTML='<span class="act-eyebrow">ДОСТУПНАЯ ЭКСПЕДИЦИЯ　✦</span><h2>Пепельный архив</h2><p>Спустись по лестнице в подземное святилище и очисти оба этажа. Все противники видны на карте этажа. Стены блокируют атаки. Один прямой удар смертелен.</p><small>Одна экспедиция · два этажа · без потери учебного прогресса</small>'
  main.append(card);const resume=state.archiveV13Checkpoint===1
  const b=btn(resume?'Продолжить экспедицию':'Отправиться в архив',()=>actionEnter(resume?1:0),card);b.classList.add('prime')
  if(resume)btn('Начать заново',()=>{state.archiveV13Checkpoint=0;state.archiveV13CheckpointScore=0;save();actionEnter(0)},card)
  if(state.archiveV13Best)card.insertAdjacentHTML('beforeend','<small>Лучший результат: '+Number(state.archiveV13Best)+' очков</small>')
+ fpsMapCard()
+ // Both excursions are visible immediately, with the original hub guide below.
+ const grid=document.createElement('div');grid.className='expedition-grid';grid.setAttribute('aria-label','Выбор экспедиции')
+ main.insertBefore(grid,main.children[1]||null);for(const item of Array.from(main.querySelectorAll(':scope > .action-map-card')))grid.append(item)
+ main.querySelector('h1').textContent='Карта Навигатора'
 }
 function actionEnter(startRoom=0){
- if(act.active)return
+ if(act.active||fpsModeActive())return
  save();closePanel();act.active=true;paused=true;keys.clear();quick.hidden=true;act.keys.clear();act.score=0;act.deaths=0;act.elapsed=0;act.combo=0;act.lastScore=startRoom===1?Number(state.archiveV13CheckpointScore)||0:0
  $('#actionScene').hidden=false;$('#actionFade').hidden=true;musicSync();effectsSync();effectsUnlock();actionResize();actionRoom(startRoom,'intro')
  act.mode='intro';actionMessage('Пепельный архив','Катана: прицелься и нажми ЛКМ / пробел. Следующий удар после восстановления. Shift — рывок. Тени убивают одним прямым попаданием; уходи с линии атаки. Красные точки на мини-карте — все живые тени этажа. Найди лестницу после зачистки. R — мгновенный повтор этажа. Геймпад: левый стик — движение, правый — прицел, X / □ или RT / R2 — катана, B / ○ или LT / L2 — рывок, Y / △ — повтор, Menu / Options — пауза.','Войти')
