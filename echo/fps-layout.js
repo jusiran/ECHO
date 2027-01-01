@@ -14,9 +14,10 @@ function fpsMakeArena(name,theme,bounds,spawn,gate,opt){
  return {name,theme,bounds,spawn,gate,solids,ramps:opt.ramps,floors:opt.floors,enemies:opt.enemies,decorations:opt.decorations||[],lights:opt.lights||[],height:wallH}
 }
 const fpsArenas=[
- fpsMakeArena('I / Сумеречный литейный двор','foundry',[-11,11,-14,14],[0,0,11.6,0],{x:0,y:0,z:-12.25,r:1.55},{
+ fpsMakeArena('I / Литейная','foundry',[-11,11,-14,14],[0,0,11.6,0],{x:0,y:0,z:-12.25,r:1.55},{
   height:8.7,
   floors:[
+   {x:0,y:2.05,z:-3,w:11.96,d:2.25},
    {x:-8.05,y:2.05,z:-4,w:4.15,d:10},{x:8.05,y:2.05,z:-4,w:4.15,d:10}
   ],
   ramps:[
@@ -49,7 +50,7 @@ const fpsArenas=[
   ],
   lights:[[-6.3,3.8,8.5],[6.3,3.8,8.5],[-8.3,4.0,-5.7],[8.3,4.0,-5.7],[0,5.3,-10.9],[0,5.2,0]]
  }),
- fpsMakeArena('II / Палата часовых машин','machinery',[-13,13,-15,15],[0,0,12.7,0],{x:0,y:0,z:-13.2,r:1.6},{
+ fpsMakeArena('II / Колокольня','machinery',[-13,13,-15,15],[0,0,12.7,0],{x:0,y:0,z:-13.2,r:1.6},{
   height:9.5,
   floors:[
    {x:0,y:2.6,z:-1.9,w:7.2,d:8.6},
@@ -89,7 +90,7 @@ const fpsArenas=[
   ],
   lights:[[-6.8,4.0,8.4],[6.8,4.0,8.4],[-7.6,4.8,-7.2],[7.6,4.8,-7.2],[0,6.1,-2.1],[0,5.1,-13]]
  }),
- fpsMakeArena('III / Собор безмолвия','sanctum',[-12,12,-16,16],[0,0,13.4,0],{x:0,y:2.8,z:-10.3,r:1.45},{
+ fpsMakeArena('III / Регент безмолвия','sanctum',[-12,12,-16,16],[0,0,13.4,0],{x:0,y:2.8,z:-10.3,r:1.45},{
   height:10.0,
   floors:[{x:0,y:2.8,z:-7,w:10,d:9}],
   ramps:[

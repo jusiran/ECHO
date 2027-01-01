@@ -54,3 +54,17 @@ body.fps-mode #world,body.fps-mode #sceneCanvas,body.fps-mode #worldShade,body.f
 .expedition-grid .action-map-card button.prime{margin-top:auto;transform:none}
 .expedition-grid .action-map-card small+button{margin-top:12px}
 @media(max-width:590px){.expedition-grid{grid-template-columns:1fr}}
+#choirPanel,#choirAlert{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;text-align:center;white-space:nowrap;font:bold clamp(11px,1vw,16px) monospace;letter-spacing:1px;color:#fff4db}
+#choirPanel{top:3%;background:#100915e8;border-top:3px solid #ff3a27;padding:9px 22px;clip-path:polygon(0 0,100% 0,100% 80%,94% 100%,6% 100%,0 80%)}
+#choirCode{display:flex;align-items:center;justify-content:center;gap:12px;font-size:30px}
+#choirCode b{position:relative;min-width:24px}
+#choirCode i{height:2px;background:currentColor;position:absolute;bottom:0;left:0;right:0}
+#choirCode em{font: bold 16px monospace;color:#fcddae}
+#choirAlert{top:61%;background:#bc1513;color:white;padding:8px 24px;font-size:21px}
+#fpsHud header,#fpsHud aside{border-color:#ff4028;background:#100812cf;max-width:33%}
+#fpsHud strong,#fpsEvent,#fpsStyle{font-family:Impact,'Arial Narrow',sans-serif;font-weight:900;text-transform:uppercase;font-style:italic;color:#fff4df}
+#fpsEvent{top:26%;font-size:13px;border-color:#ff4327;text-align:center}
+#fpsLockNotice{top:auto;bottom:19%;font:12px sans-serif}
+#fpsCanvas{filter:contrast(1.12) saturate(1.16)}
+#fpsHud small{color:#ffd2af}
+@media(max-width:850px){#choirPanel{top:16%;padding:4px 10px}#choirCode{font-size:21px}#fpsHud header{max-width:60%}#fpsHud strong{font-size:14px}#fpsEvent{top:34%;font-size:10px;padding:4px}#fpsHud .fps-eyebrow{display:none}#fpsObjective{font-size:10px}}

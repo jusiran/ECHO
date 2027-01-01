@@ -135,6 +135,20 @@ body.fps-mode #world,body.fps-mode #sceneCanvas,body.fps-mode #worldShade,body.f
 .expedition-grid .action-map-card button.prime{margin-top:auto;transform:none}
 .expedition-grid .action-map-card small+button{margin-top:12px}
 @media(max-width:590px){.expedition-grid{grid-template-columns:1fr}}
+#choirPanel,#choirAlert{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;text-align:center;white-space:nowrap;font:bold clamp(11px,1vw,16px) monospace;letter-spacing:1px;color:#fff4db}
+#choirPanel{top:3%;background:#100915e8;border-top:3px solid #ff3a27;padding:9px 22px;clip-path:polygon(0 0,100% 0,100% 80%,94% 100%,6% 100%,0 80%)}
+#choirCode{display:flex;align-items:center;justify-content:center;gap:12px;font-size:30px}
+#choirCode b{position:relative;min-width:24px}
+#choirCode i{height:2px;background:currentColor;position:absolute;bottom:0;left:0;right:0}
+#choirCode em{font: bold 16px monospace;color:#fcddae}
+#choirAlert{top:61%;background:#bc1513;color:white;padding:8px 24px;font-size:21px}
+#fpsHud header,#fpsHud aside{border-color:#ff4028;background:#100812cf;max-width:33%}
+#fpsHud strong,#fpsEvent,#fpsStyle{font-family:Impact,'Arial Narrow',sans-serif;font-weight:900;text-transform:uppercase;font-style:italic;color:#fff4df}
+#fpsEvent{top:26%;font-size:13px;border-color:#ff4327;text-align:center}
+#fpsLockNotice{top:auto;bottom:19%;font:12px sans-serif}
+#fpsCanvas{filter:contrast(1.12) saturate(1.16)}
+#fpsHud small{color:#ffd2af}
+@media(max-width:850px){#choirPanel{top:16%;padding:4px 10px}#choirCode{font-size:21px}#fpsHud header{max-width:60%}#fpsHud strong{font-size:14px}#fpsEvent{top:34%;font-size:10px;padding:4px}#fpsHud .fps-eyebrow{display:none}#fpsObjective{font-size:10px}}
 
 /* Controller-only focus is explicit and visible, without changing pointer styles. */
 .pad-focus{outline:2px solid #ffd58a!important;outline-offset:3px!important;box-shadow:0 0 0 3px #3a241c,0 0 16px #f4bc6d80!important}
@@ -181,7 +195,7 @@ body.pad-mode #actionHelp{display:none}
 <script>
 'use strict'
 const webVoiceWorkerSource="/* ECHO browser-local neural speech. Runs inside dedicated workers.\n * Only model/runtime files are fetched. Neither PCM nor definitions enter fetch.\n */\nconst WHISPER_MODELS={tiny:['onnx-community/whisper-tiny','ff4177021cc41f7db950912b73ea4fdf7d01d8e7'],small:['onnx-community/whisper-small','36050c46d777d46dc4b5f43f6d90574fc38f8732'],base:['onnx-community/whisper-base','27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c']}\nlet modelSize='base',preferredDevice='wasm'\nconst TRANSFORMERS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js'\nconst PIPER_BASE='https://huggingface.co/diffusionstudio/piper-voices/resolve/840e38a7e26d813bd6221b78cfbaefa3585b3f71/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx'\nconst PHONEMIZER='https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-o91UDS6e.js'\nconst PHONEMIZER_WASM='https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/'\nconst ORT_ROOT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'\nlet whisper=null,piper=null,current=0\nconst progress=(message,phase)=>postMessage({id:current,progress:message,phase})\nconst mb=n=>(n/1048576).toFixed(1)+' МБ'\nfunction modelProgress(x){\n  if(x.status==='progress')progress('Whisper · '+String(x.file||'модель').split('/').pop()+' · '+mb(x.loaded)+(x.total>x.loaded?' / '+mb(x.total):''))\n  else if(x.status==='initiate')progress('Whisper · загружаю '+String(x.file||'модель').split('/').pop())\n}\nasync function loadWhisper(){\n  if(whisper)return whisper\n  const [WHISPER,WHISPER_REV]=WHISPER_MODELS[modelSize]\n  progress('Whisper · загружаю библиотеку')\n  const {pipeline,env}=await import(TRANSFORMERS)\n  env.allowLocalModels=false\n  env.useBrowserCache=true\n  // Pages has no COOP/COEP headers. One WASM thread avoids need for SharedArrayBuffer.\n  env.backends.onnx.wasm.numThreads=1\n  // Only test the GPU path if a usable GPU advertises fp16; WASM is portable.\n  let gpu=false\n  try{const a=preferredDevice==='webgpu'?await navigator.gpu?.requestAdapter():null;gpu=!!a&&!a.isFallbackAdapter&&a.features.has('shader-f16')}catch{}\n  const opts={revision:WHISPER_REV,progress_callback:modelProgress}\n  if(gpu){\n    try{\n      progress('Whisper · инициализирую WebGPU')\n      whisper=await pipeline('automatic-speech-recognition',WHISPER,{...opts,device:'webgpu',dtype:'q8'})\n      whisper.echoDevice='WebGPU'\n      return whisper\n    }catch{progress('WebGPU недоступен · переключаюсь на WASM')}\n  }\n  whisper=await pipeline('automatic-speech-recognition',WHISPER,{...opts,device:'wasm',dtype:'q8'})\n  whisper.echoDevice='WASM'\n  return whisper\n}\nasync function modelFile(url,label){\n  let cache=null\n  try{cache=await caches.open('echo-neural-piper-v1');const hit=await cache.match(url);if(hit)return await hit.arrayBuffer()}catch{}\n  const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'})\n  if(!r.ok||r.type==='opaque')throw Error('Не удалось загрузить '+label+' (HTTP '+r.status+')')\n  const total=Number(r.headers.get('content-length'))||0\n  if(!r.body)return await r.arrayBuffer()\n  const chunks=[];let loaded=0;const reader=r.body.getReader()\n  while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);loaded+=value.length\n    progress(label+' · '+mb(loaded)+(total?' / '+mb(total)+' ('+Math.round(100*loaded/total)+'%)':''))}\n  const blob=new Blob(chunks,{type:r.headers.get('content-type')||'application/octet-stream'})\n  // Cache only model artifacts, not player audio or text.\n  if(cache){try{await cache.put(url,new Response(blob))}catch{}}\n  return await blob.arrayBuffer()\n}\nasync function loadPiper(){\n  if(piper)return piper\n  progress('Piper · загружаю библиотеку')\n  const [{createPiperPhonemize},ortModule,configRaw,model]=await Promise.all([\n    import(PHONEMIZER),import(ORT_ROOT+'ort.wasm.min.mjs'),\n    modelFile(PIPER_BASE+'.json','Piper · настройки'),modelFile(PIPER_BASE,'Piper · русский голос')\n  ])\n  const config=JSON.parse(new TextDecoder().decode(configRaw)),ort=ortModule.default||ortModule\n  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=ORT_ROOT\n  progress('Piper · запускаю модель')\n  const runtime=await ort.InferenceSession.create(model,{executionProviders:['wasm']})\n  piper={createPiperPhonemize,config,ort,runtime};return piper\n}\nfunction wav(pcm,rate){\n  const buf=new ArrayBuffer(44+pcm.length*2),v=new DataView(buf)\n  function s(at,x){for(let i=0;i<x.length;i++)v.setUint8(at+i,x.charCodeAt(i))}\n  s(0,'RIFF');v.setUint32(4,buf.byteLength-8,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true)\n  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true)\n  v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,pcm.length*2,true)\n  for(let i=0;i<pcm.length;i++)v.setInt16(44+2*i,Math.round(Math.max(-1,Math.min(1,pcm[i]))*32767),true)\n  return buf\n}\nasync function phonemes(p,text){\n  let ids=[],errors=[]\n  const module=await p.createPiperPhonemize({\n    print:data=>{try{const x=JSON.parse(data);if(Array.isArray(x.phoneme_ids))ids.push(...x.phoneme_ids)}catch{}},\n    printErr:message=>errors.push(String(message)),locateFile:url=>PHONEMIZER_WASM+url\n  })\n  module.callMain(['-l',p.config.espeak.voice,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data'])\n  if(!ids.length)throw Error('Piper не смог разобрать текст'+(errors.length?': '+errors[0]:''))\n  return ids\n}\nfunction chunks(text){\n  const words=text.trim().split(/\\s+/),out=[];let part=''\n  for(const word of words){\n    if(part&&part.length+word.length>280){out.push(part);part=''}\n    part+=(part?' ':'')+word\n  }\n  if(part)out.push(part);return out\n}\nasync function speak(text,rate){\n  const p=await loadPiper(),{config,ort,runtime}=p,pcm=[]\n  const pieces=chunks(text)\n  for(let i=0;i<pieces.length;i++){\n    progress('Piper · озвучиваю '+(i+1)+' / '+pieces.length)\n    const ids=await phonemes(p,pieces[i])\n    const feeds={input:new ort.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),input_lengths:new ort.Tensor('int64',BigInt64Array.of(BigInt(ids.length)),[1]),\n      scales:new ort.Tensor('float32',Float32Array.of(config.inference.noise_scale,config.inference.length_scale/rate,config.inference.noise_w),[3])}\n    if(runtime.inputNames.includes('sid'))feeds.sid=new ort.Tensor('int64',BigInt64Array.of(0n),[1])\n    const result=await runtime.run(feeds),data=result.output?.data||result[runtime.outputNames[0]].data\n    pcm.push(data,new Float32Array(Math.round(config.audio.sample_rate*.12)))\n  }\n  let out=new Float32Array(pcm.reduce((s,x)=>s+x.length,0)),at=0\n  for(const x of pcm){out.set(x,at);at+=x.length}\n  if(!out.length)throw Error('Piper вернул пустое аудио.')\n  return wav(out,config.audio.sample_rate)\n}\nasync function transcribe(audio){\n  let asr=await loadWhisper()\n  const [WHISPER,WHISPER_REV]=WHISPER_MODELS[modelSize]\n  const opts={language:'russian',task:'transcribe',chunk_length_s:25,stride_length_s:4,return_timestamps:false,num_beams:modelSize==='small'?2:1,do_sample:false}\n  progress('Whisper · распознаю запись','inference')\n  let result\n  try{result=await asr(audio,opts)}catch(e){\n    if(asr.echoDevice!=='WebGPU')throw e\n    // A compatible adapter can still fail an ONNX kernel at inference.\n    // The main thread owns the hard deadline and can terminate a stuck worker,\n    // then retry the original recording on the CPU without uploading it.\n    throw Error('WebGPU не справился: '+String(e?.message||e))\n  }\n  if(typeof result?.text!=='string')throw Error('Whisper не вернул текст')\n  return result.text.trim()\n}\nself.onmessage=async({data})=>{\n  current=data.id\n  try{\n    if(data.op==='loadWhisper'||data.op==='transcribe'){const wanted=['tiny','base','small'].includes(data.model)?data.model:'base',device=data.device==='webgpu'?'webgpu':'wasm';if((wanted!==modelSize||device!==preferredDevice)&&whisper){await whisper.dispose?.();whisper=null}modelSize=wanted;preferredDevice=device}\n    if(data.op==='loadWhisper'){const a=await loadWhisper();postMessage({id:current,result:a.echoDevice});return}\n    if(data.op==='loadPiper'){await loadPiper();postMessage({id:current,result:'WASM'});return}\n    if(data.op==='transcribe'){const text=await transcribe(new Float32Array(data.audio));postMessage({id:current,result:text});return}\n    if(data.op==='speak'){const audio=await speak(data.text,Math.max(.6,Math.min(1.5,Number(data.rate)||1)));postMessage({id:current,result:audio},[audio]);return}\n    throw Error('Неизвестная команда')\n  }catch(e){postMessage({id:current,error:String(e?.message||e).slice(0,350)})}\n}\n"
-const sources={"action_altar":"echo/art/action_altar.webp","action_books":"echo/art/action_books.webp","action_broken_shelf":"echo/art/action_broken_shelf.webp","action_brute":"echo/art/action_brute.webp","action_chair":"echo/art/action_chair.webp","action_coffin":"echo/art/action_coffin.webp","action_crate":"echo/art/action_crate.webp","action_desk":"echo/art/action_desk.webp","action_hero":"echo/art/action_hero.webp","action_hero_down":"echo/art/action_hero_down.webp","action_hero_up":"echo/art/action_hero_up.webp","action_hound":"echo/art/action_hound.webp","action_lantern":"echo/art/action_lantern.webp","action_ranged":"echo/art/action_ranged.webp","action_rubble":"echo/art/action_rubble.webp","action_shade":"echo/art/action_shade.webp","action_shelf":"echo/art/action_shelf.webp","action_statue":"echo/art/action_statue.webp","action_wrecked_chair":"echo/art/action_wrecked_chair.webp","archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, bundledEffects={"archive-contact-1":"echo/audio/sfx/archive-contact-1.ogg","archive-contact-2":"echo/audio/sfx/archive-contact-2.ogg","archive-contact-3":"echo/audio/sfx/archive-contact-3.ogg","archive-dash":"echo/audio/sfx/archive-dash.ogg","archive-hit":"echo/audio/sfx/archive-hit.ogg","archive-slash":"echo/audio/sfx/archive-slash.ogg","campfire":"echo/audio/sfx/campfire.ogg","click":"echo/audio/sfx/click.ogg","fps-dash":"echo/audio/sfx/fps-dash.ogg","fps-death":"echo/audio/sfx/fps-death.ogg","fps-hit":"echo/audio/sfx/fps-hit.ogg","fps-hurt":"echo/audio/sfx/fps-hurt.ogg","fps-pickup":"echo/audio/sfx/fps-pickup.ogg","fps-shot-pulse":"echo/audio/sfx/fps-shot-pulse.ogg","fps-shot-scatter":"echo/audio/sfx/fps-shot-scatter.ogg","fps-switch":"echo/audio/sfx/fps-switch.ogg","menu-close":"echo/audio/sfx/menu-close.ogg","menu-open":"echo/audio/sfx/menu-open.ogg","page-turn":"echo/audio/sfx/page-turn.ogg","stone-1":"echo/audio/sfx/stone-1.ogg","stone-2":"echo/audio/sfx/stone-2.ogg","stone-3":"echo/audio/sfx/stone-3.ogg","stone-4":"echo/audio/sfx/stone-4.ogg","stone-5":"echo/audio/sfx/stone-5.ogg","stone-6":"echo/audio/sfx/stone-6.ogg","wood-1":"echo/audio/sfx/wood-1.ogg","wood-2":"echo/audio/sfx/wood-2.ogg","wood-3":"echo/audio/sfx/wood-3.ogg","wood-4":"echo/audio/sfx/wood-4.ogg"}, bundledActionMusic=["echo/audio/black-relay.mp3","echo/audio/second-floor.mp3"], art={}, $=s=>document.querySelector(s)
+const sources={"action_altar":"echo/art/action_altar.webp","action_books":"echo/art/action_books.webp","action_broken_shelf":"echo/art/action_broken_shelf.webp","action_brute":"echo/art/action_brute.webp","action_chair":"echo/art/action_chair.webp","action_coffin":"echo/art/action_coffin.webp","action_crate":"echo/art/action_crate.webp","action_desk":"echo/art/action_desk.webp","action_hero":"echo/art/action_hero.webp","action_hero_down":"echo/art/action_hero_down.webp","action_hero_up":"echo/art/action_hero_up.webp","action_hound":"echo/art/action_hound.webp","action_lantern":"echo/art/action_lantern.webp","action_ranged":"echo/art/action_ranged.webp","action_rubble":"echo/art/action_rubble.webp","action_shade":"echo/art/action_shade.webp","action_shelf":"echo/art/action_shelf.webp","action_statue":"echo/art/action_statue.webp","action_wrecked_chair":"echo/art/action_wrecked_chair.webp","archivist":"echo/art/archivist.webp","back":"echo/art/back.webp","bar":"echo/art/bar.webp","bench":"echo/art/bench.webp","board":"echo/art/board.webp","book":"echo/art/book.webp","cabinet":"echo/art/cabinet.webp","chair":"echo/art/chair.webp","chandelier":"echo/art/chandelier.webp","crate":"echo/art/crate.webp","globe":"echo/art/globe.webp","hall":"echo/art/hall.webp","hero":"echo/art/hero.webp","hud":"echo/art/hud.webp","lantern":"echo/art/lantern.webp","map":"echo/art/map.webp","menu":"echo/art/menu.webp","navigator":"echo/art/navigator.webp","plant":"echo/art/plant.webp","reading":"echo/art/reading.webp","shelf":"echo/art/shelf.webp","sofa":"echo/art/sofa.webp","step0":"echo/art/step0.webp","step1":"echo/art/step1.webp","step2":"echo/art/step2.webp","step3":"echo/art/step3.webp","stool":"echo/art/stool.webp","tea":"echo/art/tea.webp","wall_hall":"echo/art/wall_hall.webp","wall_library":"echo/art/wall_library.webp","wall_workshop":"echo/art/wall_workshop.webp"}, bundledMusic={"url":"echo/audio/quiet-village-1.mp3"}, bundledEffects={"archive-contact-1":"echo/audio/sfx/archive-contact-1.ogg","archive-contact-2":"echo/audio/sfx/archive-contact-2.ogg","archive-contact-3":"echo/audio/sfx/archive-contact-3.ogg","archive-dash":"echo/audio/sfx/archive-dash.ogg","archive-hit":"echo/audio/sfx/archive-hit.ogg","archive-slash":"echo/audio/sfx/archive-slash.ogg","campfire":"echo/audio/sfx/campfire.ogg","click":"echo/audio/sfx/click.ogg","fps-dash":"echo/audio/sfx/fps-dash.ogg","fps-death":"echo/audio/sfx/fps-death.ogg","fps-hit":"echo/audio/sfx/fps-hit.ogg","fps-hurt":"echo/audio/sfx/fps-hurt.ogg","fps-pickup":"echo/audio/sfx/fps-pickup.ogg","fps-shot-pulse":"echo/audio/sfx/fps-shot-pulse.ogg","fps-shot-scatter":"echo/audio/sfx/fps-shot-scatter.ogg","fps-switch":"echo/audio/sfx/fps-switch.ogg","menu-close":"echo/audio/sfx/menu-close.ogg","menu-open":"echo/audio/sfx/menu-open.ogg","page-turn":"echo/audio/sfx/page-turn.ogg","stone-1":"echo/audio/sfx/stone-1.ogg","stone-2":"echo/audio/sfx/stone-2.ogg","stone-3":"echo/audio/sfx/stone-3.ogg","stone-4":"echo/audio/sfx/stone-4.ogg","stone-5":"echo/audio/sfx/stone-5.ogg","stone-6":"echo/audio/sfx/stone-6.ogg","wood-1":"echo/audio/sfx/wood-1.ogg","wood-2":"echo/audio/sfx/wood-2.ogg","wood-3":"echo/audio/sfx/wood-3.ogg","wood-4":"echo/audio/sfx/wood-4.ogg"}, bundledActionMusic=["echo/audio/black-relay.mp3","echo/audio/second-floor.mp3","echo/audio/choir-breaker.mp3"], art={}, $=s=>document.querySelector(s)
 async function start(){
  await Promise.all(Object.entries(sources).map(async([key,url])=>{let img=art[key]=new Image;img.src=url;await img.decode()}))
  init();boot();requestAnimationFrame(frame)
@@ -1683,9 +1697,10 @@ function fpsMakeArena(name,theme,bounds,spawn,gate,opt){
  return {name,theme,bounds,spawn,gate,solids,ramps:opt.ramps,floors:opt.floors,enemies:opt.enemies,decorations:opt.decorations||[],lights:opt.lights||[],height:wallH}
 }
 const fpsArenas=[
- fpsMakeArena('I / Сумеречный литейный двор','foundry',[-11,11,-14,14],[0,0,11.6,0],{x:0,y:0,z:-12.25,r:1.55},{
+ fpsMakeArena('I / Литейная','foundry',[-11,11,-14,14],[0,0,11.6,0],{x:0,y:0,z:-12.25,r:1.55},{
   height:8.7,
   floors:[
+   {x:0,y:2.05,z:-3,w:11.96,d:2.25},
    {x:-8.05,y:2.05,z:-4,w:4.15,d:10},{x:8.05,y:2.05,z:-4,w:4.15,d:10}
   ],
   ramps:[
@@ -1718,7 +1733,7 @@ const fpsArenas=[
   ],
   lights:[[-6.3,3.8,8.5],[6.3,3.8,8.5],[-8.3,4.0,-5.7],[8.3,4.0,-5.7],[0,5.3,-10.9],[0,5.2,0]]
  }),
- fpsMakeArena('II / Палата часовых машин','machinery',[-13,13,-15,15],[0,0,12.7,0],{x:0,y:0,z:-13.2,r:1.6},{
+ fpsMakeArena('II / Колокольня','machinery',[-13,13,-15,15],[0,0,12.7,0],{x:0,y:0,z:-13.2,r:1.6},{
   height:9.5,
   floors:[
    {x:0,y:2.6,z:-1.9,w:7.2,d:8.6},
@@ -1758,7 +1773,7 @@ const fpsArenas=[
   ],
   lights:[[-6.8,4.0,8.4],[6.8,4.0,8.4],[-7.6,4.8,-7.2],[7.6,4.8,-7.2],[0,6.1,-2.1],[0,5.1,-13]]
  }),
- fpsMakeArena('III / Собор безмолвия','sanctum',[-12,12,-16,16],[0,0,13.4,0],{x:0,y:2.8,z:-10.3,r:1.45},{
+ fpsMakeArena('III / Регент безмолвия','sanctum',[-12,12,-16,16],[0,0,13.4,0],{x:0,y:2.8,z:-10.3,r:1.45},{
   height:10.0,
   floors:[{x:0,y:2.8,z:-7,w:10,d:9}],
   ramps:[
@@ -2432,7 +2447,7 @@ function fpsBakeArenaLighting(data,arena,index){
   const x=data[i],y=data[i+1],z=data[i+2],nn=Math.hypot(data[i+3],data[i+4],data[i+5])||1,nx=data[i+3]/nn,ny=data[i+4]/nn,nz=data[i+5]/nn
   const diffuse=Math.max(0,(nx*sun[0]+ny*sun[1]+nz*sun[2])/sn),rgb=[.36+diffuse*.30,.34+diffuse*.27,.43+diffuse*.25]
   for(const lamp of arena.lights){const dx=lamp[0]-x,dy=lamp[1]-y,dz=lamp[2]-z,dd=dx*dx+dy*dy+dz*dz,dist=Math.sqrt(dd),att=1/(1+.08*dist+.075*dd),f=Math.max(.17,(nx*dx+ny*dy+nz*dz)/Math.max(dist,.001)),k=f*att*2.15;for(let j=0;j<3;j++)rgb[j]+=lightColor[j]*k}
-  for(let j=0;j<3;j++)data[i+6+j]*=rgb[j]
+  for(let j=0;j<3;j++)data[i+6+j]*=rgb[j]*(index===1?[.87,1.18,1.6]:[1.28,.92,.93])[j]
  }
  return data
 }
@@ -2527,7 +2542,7 @@ function fpsRendererDraw(state){
  if(!fpsR.ready||!state.player||fpsR.gl.isContextLost())return false
  const gl=fpsR.gl,l=fpsR.loc,p=state.player,arena=state.arena||fpsArenas[state.arenaIndex||0],index=state.arenaIndex||0
  if(fpsR.quality)fpsR.quality.manual=!!state.lowResolution;fpsAdaptResolution(state);fpsResizeRender();gl.useProgram(fpsR.program);gl.uniform1f(l.uSimple,fpsR.quality?.software?1:0)
- const fog=fpsC(index===0?'#211a23':index===1?'#20202d':'#291a25')
+ const fog=fpsC(index===0?'#42151b':index===1?'#152b42':'#290b1a')
  gl.clearColor(...fog,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
  const now=Number(state.elapsed??state.time)||0,low=!!state.lowMotion,moving=Math.hypot(p.vx||0,p.vz||0)
  const bob=low?0:Math.min(.045,moving*.007)*Math.sin((p.walk||now*6)*1.6)
@@ -2537,7 +2552,7 @@ function fpsRendererDraw(state){
  gl.uniformMatrix4fv(l.uVP,false,vp);gl.uniform3fv(l.uEye,eye);gl.uniform3fv(l.uFogColor,fog);gl.uniform1f(l.uFog,1)
  let lights=[];for(let i=0;i<6;i++)lights.push(...(arena.lights?.[i]||[0,99,0]));gl.uniform3fv(l['uLights[0]'],new Float32Array(lights));gl.uniform3fv(l.uLampColor,index===1?[.76,.70,.65]:index===2?[1.0,.60,.38]:[1.0,.73,.43])
  if(!fpsR.arenas[index]){const mesh=fpsMakeGLMesh(fpsBakeArenaLighting(fpsArenaGeometry(arena,index),arena,index));mesh.baked=true;fpsR.arenas[index]=mesh}
- fpsDrawMesh(fpsR.arenas[index])
+ fpsDrawMesh(fpsR.arenas[index]);choirDraw(state,now)
  const gate=arena.gate
  if(gate){const open=!!state.gateOpen
   fpsDrawMesh(fpsR.meshes.get(open?'gateOpen':'gateLocked'),fpsModel(gate.x,gate.y||0,gate.z-.60),open?[.92,.74,.48]:[.42,.25,.32],open?.17:0,open?.44:.1)
@@ -2545,7 +2560,7 @@ function fpsRendererDraw(state){
  }
  // Monsters use one cached mesh per original design. No per-frame vertex build.
  for(const e of state.enemies||[]){
-  if(e.hp<=0)continue
+  if(e.hp<=0||state.gateOpen)continue
   const mesh=fpsR.meshes.get(e.type)||fpsR.meshes.get('shade'),isHound=e.type==='hound'
   if(!mesh)continue
   const walk=Math.hypot(e.vx||0,e.vz||0),phase=e.phase||'idle'
@@ -2591,6 +2606,61 @@ function fpsRendererDraw(state){
  return true
 }
 
+// Emissive wire sigils are real world geometry, occluded by walls.
+function choirDraw(g,now){
+ const r=g.choir
+ if(!r||g.gateOpen)return
+ const p=g.player,mesh=k=>fpsR.meshes.get(k)
+ function line(a,b,w,col){fpsDrawMesh(mesh('beam'),fpsLineModel(a,b,w),col,1,1)}
+ function ring(n,size,col,sides,phase,w){
+  const u=Math.atan2(p.x-n.x,p.z-n.z)
+  const pos=i=>{
+   const a=phase+i*2*Math.PI/sides,h=size*Math.sin(a)
+   return [n.x+h*Math.cos(u),n.y+size*Math.cos(a),n.z-h*Math.sin(u)]
+  }
+  for(let i=0;i<sides;i++)line(pos(i),pos(i+1),w,col)
+ }
+ if(r.relay){
+  fpsDrawMesh(mesh('floorRing'),fpsModel(0,2.65,.65,0,1.9,1,1.9),[.25,1,.76],1,1)
+  line([0,2.63,.65],[0,8,.65],.17,[.25,1,.76])
+  return
+ }
+ for(const n of r.notes){
+  if(!g.arenaIndex&&g.phrase.includes(n.i))continue
+  let col=fpsC(choirColors[n.i])
+  let pulse=r.preview&&choirOrder(g)[r.played]===n.i
+  if(r.exposed||r.charged)col=[.24,.14,.18]
+  const size=pulse?1.32:1
+  ring(n,size,col,[3,4,16][n.i],0,.115)
+  ring(n,size*.82,col,[3,4,16][n.i],0,.035)
+  if(!g.arenaIndex){
+   fpsDrawMesh(mesh('floorRing'),fpsModel(n.x,n.y-1.31,n.z,0,1.63,1,1.63),col,1,1)
+   line([n.x,n.y+1.24,n.z],[n.x,8,n.z],.055,col)
+  }else{
+   line([n.x,n.y+1.4,n.z],[n.x,9,n.z],.045,col)
+   fpsDrawMesh(mesh('beam'),fpsModel(n.x,n.y,n.z,now,.28,.28,.28,now),col,1,1)
+  }
+ }
+ if(g.arenaIndex!==2)return
+ const n=r.core,t=g.lowMotion?0:now,open=r.exposed>0
+ const hot=r.flash?[1,1,1]:open?[1,.92,.35]:[1,.07,.07]
+ ring(n,1.53,hot,8,t*.7,.09);ring(n,1.29,[1,.52,.18],6,-t,.045)
+ fpsDrawMesh(mesh('beam'),fpsModel(n.x,n.y,n.z,t,1.48,1.48,1.48,.78),hot,.84,.48)
+ const face={...n,z:n.z+1.17}
+ ring(face,.89,[1,.97,.8],4,0,.13)
+ ring(face,.45,[.05,.02,.08],12,0,.27)
+ line([0,4.52,face.z+.12],[0,5.18,face.z+.12],.18,[1,1,.82])
+ for(let s of [-1,1])for(let i=0;i<6;i++){
+  const x=s*(1.55+i*.42),y=4.5+.27*i+.13*Math.cos(t*3+i)
+  line([x,y-1.3,-7],[x,y+1.9,-7.5],.32,[.31,.04,.055])
+  line([x,y-1,-6.8],[x,y+1.8,-7.3],.06,hot)
+ }
+ if(!open&&!r.preview&&r.wave<1.6){
+  const radius=r.wave*5+.35
+  fpsDrawMesh(mesh('floorRing'),fpsModel(p.x,p.y+.04,p.z,0,radius,1,radius),[1,.05,.03],1,1)
+ }
+}
+
 /* ECHO — Dark Relay. Original, dependency-free 3D expedition simulation.
  * Axis convention: y is up, player x/z are horizontal, y is feet height,
  * yaw=0 faces -z. All physics are performed in world metres. */
@@ -2629,11 +2699,12 @@ function fpsInitArena(index,score){
   return {id:fpsGame.nextId++,type:kind,x,y:y||0,z,hp:spec.hp,maxHp:spec.hp,radius:spec.radius,height:spec.height,yaw:0,phase:'idle',awake:false,windup:0,windTime:0,recover:0,attackTime:0,attackX:0,attackZ:0,attackY:0,struck:false,flash:0,walk:0,path:[],pathDelay:0,stuck:0,vx:0,vz:0}
  })
  fpsGame.player.y=fpsFloorAt(fpsGame.player.x,fpsGame.player.z,fpsGame.player.y,.5)
- fpsGame.grid=fpsBuildGrid()
+ fpsGame.grid=fpsBuildGrid();choirInit(fpsGame)
 }
-function fpsStart(index=0,score=0){
+function fpsStart(index=0,score=0,phrase=[]){
+ fpsGame.phrase=Array.isArray(phrase)&&phrase.length===3&&[0,1,2].every(i=>phrase.includes(i))?phrase.slice():[0,1,2]
  index=fpsClamp(Math.floor(fpsNum(index)),0,fpsArenas.length-1)
- Object.assign(fpsGame,{active:true,mode:'play',elapsed:0,deaths:0,totalKilled:fpsArenas.slice(0,index).reduce((n,a)=>n+(a.enemies||a.enemySpawns||[]).length,0),shots:0,hits:0,nextId:1,events:[]})
+ Object.assign(fpsGame,{active:true,mode:'play',elapsed:0,deaths:0,totalKilled:0,shots:0,hits:0,nextId:1,events:[]})
  fpsInitArena(index,Math.max(0,Math.floor(fpsNum(score))))
  fpsEvent('arena',{index,score:fpsGame.score,retry:false,start:true})
  return fpsGame
@@ -2779,7 +2850,7 @@ function fpsHurtEnemy(e,damage,weapon,point){
  if(dist<=4&&p.hp<p.maxHp){const n=Math.min(8,p.maxHp-p.hp);p.hp+=n;fpsEvent('pickup',{amount:n,hp:p.hp});fpsEffect('ring',p.x,p.y+.1,p.z,.35,{radius:1,color:'#b1b092'})}
 }
 function fpsShoot(){
- if(fpsGame.cooldown>0||fpsGame.mode!=='play')return false
+ if(fpsGame.gateOpen||fpsGame.cooldown>0||fpsGame.mode!=='play')return false
  const p=fpsGame.player,w=FPS_WEAPONS[fpsGame.weapon];if(!w)return false
  const origin={x:p.x,y:p.y+p.eyeHeight,z:p.z}
  const hits=new Map()
@@ -2788,6 +2859,7 @@ function fpsShoot(){
   if(n>0){const a=(n-1)*Math.PI*2/(w.pellets-1);yaw+=Math.cos(a)*w.spread;pitch+=Math.sin(a)*w.spread*.78}
   const d=fpsAim(yaw,pitch);let t=fpsRayWalls(origin,d,w.range),target=null
   for(const e of fpsGame.enemies)if(e.hp>0){const hit=fpsRayEnemy(origin,d,e,t);if(hit<t){t=hit;target=e}}
+  if(!n){const hit=choirShot(fpsGame,origin,d,t);if(hit){t=hit;target=null}}
   const point={x:origin.x+d.x*t,y:origin.y+d.y*t,z:origin.z+d.z*t}
   if(n===0||fpsGame.weapon==='scatter')fpsEffect('beam',origin.x,origin.y-.08,origin.z,.10,{tx:point.x,ty:point.y,tz:point.z,weapon:fpsGame.weapon,hit:!!target})
   if(target){
@@ -2805,7 +2877,7 @@ function fpsShoot(){
 }
 function fpsHurt(amount,source){
  const p=fpsGame.player;if(p.inv>0||fpsGame.mode!=='play')return false
- p.hp=Math.max(0,p.hp-amount);p.inv=.43;fpsGame.hurtFlash=.35;fpsGame.combo=0;fpsGame.comboTime=0
+ p.hp=Math.max(0,p.hp-Math.ceil(amount*(fpsGame.deaths>=2?.65:.85)));p.inv=.65;fpsGame.hurtFlash=.35;fpsGame.combo=0;fpsGame.comboTime=0
  fpsEvent('hurt',{amount,hp:p.hp,source})
  if(p.hp<=0){fpsGame.mode='dead';fpsEvent('dead',{index:fpsGame.arenaIndex,score:fpsGame.score,deaths:fpsGame.deaths})}
  return true
@@ -2978,7 +3050,7 @@ function fpsPlayerStep(dt,input,edges){
  fpsMoveHorizontal(p,p.vx*dt,p.vz*dt,FPS_PLAYER_R,p.height)
  // Living monsters occupy physical space; the dash is the deliberate
  // exception, allowing an evasive slide-through without collision damage.
- if(p.dashTime<=0&&p.inv<=.05)for(const e of fpsGame.enemies){
+ if(!fpsGame.gateOpen&&p.dashTime<=0&&p.inv<=.05)for(const e of fpsGame.enemies){
   if(e.hp<=0||p.y>=e.y+e.height-.08||p.y+p.height<=e.y+.05)continue
   let dx=p.x-e.x,dz=p.z-e.z,dist=Math.hypot(dx,dz),min=FPS_PLAYER_R+e.radius
   if(dist>=min)continue
@@ -3009,13 +3081,14 @@ function fpsUpdate(dt,input={}){
   if(fpsGame.comboTime<=0)fpsGame.combo=0
   if(fpsGame.styleTime<=0)fpsGame.style=''
   fpsPlayerStep(step,input,i===0?edges:{})
-  if(input.fire)fpsShoot()
-  for(const e of fpsGame.enemies){if(fpsGame.mode!=='play')break;fpsEnemyUpdate(e,step)}
-  fpsProjectiles(step);fpsGame.effects=fpsGame.effects.filter(e=>(e.ttl-=step)>0)
+  choirTick(fpsGame,step)
   if(fpsGame.mode!=='play')break
-  if(!fpsGame.gateOpen&&fpsGame.enemies.every(e=>e.hp<=0)){
-   fpsGame.gateOpen=true;fpsEvent('gate',{index:fpsGame.arenaIndex,x:fpsGame.arena.gate.x,y:fpsGame.arena.gate.y,z:fpsGame.arena.gate.z})
-  }
+  if(input.fire)fpsShoot();else fpsGame.choir.held=null
+  const still=fpsGame.gateOpen||fpsGame.choir.preview||fpsGame.choir.stun||fpsGame.choir.age<2.5
+  if(!still)for(const e of fpsGame.enemies){if(fpsGame.mode!=='play')break;fpsEnemyUpdate(e,step)}
+  if(!still)fpsProjectiles(step);fpsGame.effects=fpsGame.effects.filter(e=>(e.ttl-=step)>0)
+  if(fpsGame.mode!=='play')break
+
   const gate=fpsGame.arena.gate
   if(fpsGame.gateOpen&&Math.hypot(p.x-gate.x,p.z-gate.z)<(gate.r||1.5)&&Math.abs(p.y-(gate.y||0))<1.0){
    if(fpsGame.arenaIndex+1<fpsArenas.length){
@@ -3028,6 +3101,136 @@ function fpsUpdate(dt,input={}){
  return fpsGame
 }
 
+// The route through the foundry is also the musical phrase for this run.
+const choirMarks=['△','◇','○']
+const choirColors=['#45f9ed','#ffbd41','#f590ff']
+function choirInit(g){
+ const rooms=[
+  [[-8,3.35,-3],[0,1.35,6.4],[8,3.35,-3]],
+  [[-9,4.2,-7],[0,5.25,-3],[9,4.2,-7]],
+  [[-4.1,5.1,-4],[0,7.2,-6],[4.1,5.1,-4]]
+ ]
+ g.choir={notes:rooms[g.arenaIndex].map(([x,y,z],i)=>({x,y,z,i})),core:{x:0,y:4.85,z:-5.5,i:3},
+  round:0,step:0,age:0,preview:g.arenaIndex?4:0,quiet:0,faults:0,lock:0,
+  exposed:0,life:360,wave:3.2,stun:0,clean:true,show:0,last:-10,charged:false}
+ if(!g.arenaIndex)g.phrase=[]
+}
+function choirOrder(g){
+ const [a,b,c]=g.phrase
+ if(!g.arenaIndex)return g.phrase
+ if(g.arenaIndex===1)return g.choir.round?[b,c,a,b]:[a,b,c]
+ return [[c,b,a],[a,c,b],[b,a,c,b]][g.choir.round]
+}
+function choirFinish(g){
+ let r=g.choir
+ g.gateOpen=true;g.projectiles.length=0
+ g.score+=Math.max(0,600-Math.floor(r.age*8))+(r.faults?0:250)
+ fpsEvent('gate',{index:g.arenaIndex,...g.arena.gate})
+}
+function choirBurst(g,n){
+ const r=g.choir
+ g.player.hp=Math.min(100,g.player.hp+10)
+ g.dashCooldown=0;r.stun=1.1;g.projectiles.length=0
+ fpsEffect('ring',n.x,n.y,n.z,.45,{radius:3,color:choirColors[n.i]||'#fff3cb'})
+ fpsEvent('note',{note:n.i})
+}
+function choirNote(g,n){
+ const r=g.choir
+ if(!g.arenaIndex){
+  if(g.phrase.includes(n.i))return
+  g.phrase.push(n.i)
+  const fast=r.age-r.last<3.6
+  fpsStyle(fast?'БЫСТРАЯ СВЯЗКА +350':'ПЕЧАТЬ +200',fast?350:200)
+  r.last=r.age;choirBurst(g,n)
+  if(g.phrase.length===3)choirFinish(g)
+  return
+ }
+ const order=choirOrder(g)
+ if(order[r.step]!==n.i){
+  r.faults++;r.clean=false;r.show=2.4;r.lock=.55
+  fpsEvent('dissonance');fpsHurt(6,'discord')
+  return
+ }
+ r.step++;r.lock=.32;r.quiet=0
+ fpsStyle('В ТОН +120',120);choirBurst(g,n)
+ if(r.step!==order.length)return
+ if(r.clean&&g.arenaIndex===1)g.score+=250
+ r.held=null
+ if(g.arenaIndex===1)r.clean=true
+ r.step=0;r.show=0
+ if(g.arenaIndex===2){r.charged=true;r.wave=1.55;r.stun=1.6;return}
+ if(++r.round===2)choirFinish(g)
+ else r.relay={x:0,y:2.6,z:.65}
+}
+// Use the central ray only. The scatter cone must never trigger two bells.
+function choirShot(g,o,d,limit){
+ const r=g.choir
+ if(!g.arenaIndex||g.gateOpen||r.lock||r.preview||r.relay||r.charged)return
+ let best=limit,pick=null
+ for(const n of r.exposed?[r.core]:r.notes){
+  let x=n.x-o.x,y=n.y-o.y,z=n.z-o.z,t=x*d.x+y*d.y+z*d.z
+  const rad=n.i===3?1.32:1.04
+  if(t>0&&t<best&&x*x+y*y+z*z-t*t<rad*rad){best=t;pick=n}
+ }
+ if(!pick){r.held=null;return}
+ if(pick.i!==3){if(r.held===pick.i)return best;r.held=pick.i;choirNote(g,pick)}
+ else{
+  const cap=240-r.round*120
+  r.life=Math.max(cap,r.life-(g.weapon==='pulse'?24:best<12?75:44))
+  fpsEvent('hit');r.flash=.12
+  if(r.life===cap){
+   if(r.clean)g.score+=250;choirBurst(g,pick);r.exposed=0;r.round++;r.clean=true;g.score+=450
+   if(!r.life)choirFinish(g)
+   else {r.preview=4;r.wave=3.2}
+  }
+ }
+ return best
+}
+function choirTick(g,dt){
+ const r=g.choir,p=g.player
+ if(g.gateOpen)return
+ r.age+=dt
+ for(const k of ['lock','stun','show','flash'])r[k]=Math.max(0,(r[k]||0)-dt)
+ if(!g.arenaIndex){
+  for(const n of r.notes)if(Math.hypot(n.x-p.x,n.z-p.z)<1.65&&Math.abs(n.y-p.y-1.3)<1.45)choirNote(g,n)
+  return
+ }
+ if(r.relay){
+  if(Math.abs(p.y-2.6)<.8&&Math.hypot(p.x,p.z-.65)<1.9){
+   choirBurst(g,r.relay);r.relay=null;r.preview=4;r.quiet=0
+   fpsStyle('КАМЕРТОН +300',300)
+  }
+  return
+ }
+ if(r.preview){
+  const idx=Math.floor((4-r.preview)/.94)
+  const note=choirOrder(g)[idx]
+  if(note!=null&&idx!==r.played){r.played=idx;fpsEvent('tone',{note})}
+  r.preview=Math.max(0,r.preview-dt)
+  if(!r.preview)r.played=-1
+  return
+ }
+ r.quiet+=dt
+ if(g.arenaIndex!==2)return
+ if(r.exposed){
+  r.exposed=Math.max(0,r.exposed-dt)
+  if(!r.exposed){r.life=360-120*r.round;r.preview=4;r.quiet=0;r.wave=3.2;r.faults++;r.clean=false;g.score-=choirOrder(g).length*120}
+  return
+ }
+ // The conductor strikes the whole nave. Timing works on balconies as well.
+ r.wave-=dt
+ if(r.wave<=0){
+  if(p.dashTime>0||p.vy!==0&&p.y-fpsFloorAt(p.x,p.z,p.y,.1)>.38){
+   if(r.charged){r.life-=24;fpsStyle('ПАРИРОВАНИЕ',0)}else fpsStyle('В ТАКТ',0)
+  }else fpsHurt(13,'wave')
+  if(r.charged&&g.mode==='play'){
+   r.charged=false;r.exposed=6;r.stun=1.3
+   fpsEvent('tone',{note:2})
+  }
+  r.wave=4.8-.65*r.round
+ }
+}
+
 /* Сable-bound expedition UI, input and game lifecycle. The simulation and
    WebGL renderer are independent from the hub and the top-down archive. */
 const fpsSession={keys:new Set(),fire:false,drag:null,lookX:0,lookY:0,mouseLocked:false,lockPending:false,pad:{},touchMove:{x:0,y:0},touchLook:null,touchButtons:{},last:0,token:0,audio:null,rendererReady:false,drawDirty:true,lastRenderedMode:'',lastViewport:'',hudKey:'',lastEvent:'',eventUntil:0,hitUntil:0,damageUntil:0,rendererFailed:false}
@@ -3035,7 +3238,7 @@ const fpsModeActive=()=>typeof fpsGame!=='undefined'&&fpsGame.active
 const fpsPlaying=()=>fpsModeActive()&&fpsGame.mode==='play'
 function fpsBoot(){
  const root=document.createElement('section');root.id='fpsScene';root.hidden=true
- root.innerHTML=`<canvas id="fpsCanvas" aria-label="Трёхмерная экспедиция Собор резонанса"></canvas><div id="fpsVignette"></div><div id="fpsHit" aria-hidden="true"></div><div id="fpsCross" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div id="fpsHud"><header><span class="fps-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ   •   3D</span><strong id="fpsArenaName"></strong><small id="fpsObjective"></small></header><aside><span class="fps-eyebrow">РЕЗОНАНС</span><strong id="fpsStyle"></strong><small id="fpsScore"></small></aside></div><div id="fpsEvent" hidden></div><div id="fpsMeters"><div class="fps-meter hp"><span>ЦЕЛОСТНОСТЬ <b id="fpsHealth"></b></span><i><em id="fpsHealthBar"></em></i></div><div class="fps-meter movement"><span>ИМПУЛЬС <b id="fpsDashValue"></b></span><i><em id="fpsDashBar"></em></i></div><div class="fps-meter weapon"><span id="fpsWeapon"></span><i><em id="fpsWeaponBar"></em></i><small id="fpsWeaponHint"></small></div></div><div id="fpsControls">WASD · мышь / стрелки — обзор · ЛКМ / F — атака · пробел — прыжок · Shift — рывок · C — скольжение · Q / 1 / 2 — оружие · R — повтор · Esc — пауза</div><div id="fpsLockNotice" hidden>Нажми на сцену для захвата мыши, либо веди мышью с зажатой кнопкой / используй стрелки.</div><div id="fpsTouch"><div id="fpsMoveTouch"><i></i></div><div id="fpsLookTouch"></div><button data-fps-button="fire" id="fpsFireTouch">Атака</button><button data-fps-button="jump" id="fpsJumpTouch">↑</button><button data-fps-button="dash" id="fpsDashTouch">Рывок</button><button data-fps-button="slide" id="fpsSlideTouch">Скольж.</button><button data-fps-button="switch" id="fpsSwitchTouch">↔</button><button id="fpsPauseTouch">Ⅱ</button></div><div id="fpsOverlay" hidden><div class="fps-card"><span class="fps-eyebrow">E C H O   /   СОБОР РЕЗОНАНСА</span><h1 id="fpsTitle"></h1><p id="fpsMessage"></p><div class="row"><button id="fpsPrimary" class="prime"></button><button id="fpsLeave">В хаб</button><button id="fpsRetryButton" hidden>Повторить арену</button></div><div id="fpsOptions"><label><input id="fpsLowMotion" type="checkbox"> Меньше движения камеры и вспышек</label><label><input id="fpsRumble" type="checkbox"> Вибрация при попадании</label><label><input id="fpsLowResolution" type="checkbox"> Низкое разрешение 3D (быстрее)</label><div id="fpsRumbleDiagnostics" hidden></div></div></div></div>`
+ root.innerHTML=`<canvas id="fpsCanvas" aria-label="Трёхмерная экспедиция Собор резонанса"></canvas><div id="fpsVignette"></div><div id="fpsHit" aria-hidden="true"></div><div id="fpsCross" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div id="fpsHud"><header><span class="fps-eyebrow">E C H O  /  ЭКСПЕДИЦИЯ   •   3D</span><strong id="fpsArenaName"></strong><small id="fpsObjective"></small></header><aside><span class="fps-eyebrow">РЕЗОНАНС</span><strong id="fpsStyle"></strong><small id="fpsScore"></small></aside></div><div id="choirPanel"><div id="choirHint"></div><div id="choirCode"></div></div><div id="choirAlert" hidden></div><div id="fpsEvent" hidden></div><div id="fpsMeters"><div class="fps-meter hp"><span>ЦЕЛОСТНОСТЬ <b id="fpsHealth"></b></span><i><em id="fpsHealthBar"></em></i></div><div class="fps-meter movement"><span>ИМПУЛЬС <b id="fpsDashValue"></b></span><i><em id="fpsDashBar"></em></i></div><div class="fps-meter weapon"><span id="fpsWeapon"></span><i><em id="fpsWeaponBar"></em></i><small id="fpsWeaponHint"></small></div></div><div id="fpsControls">WASD · мышь / стрелки — обзор · ЛКМ / F — атака · пробел — прыжок · Shift — рывок · C — скольжение · Q / 1 / 2 — оружие · R — повтор · Esc — пауза</div><div id="fpsLockNotice" hidden>Нажми на сцену для захвата мыши, либо веди мышью с зажатой кнопкой / используй стрелки.</div><div id="fpsTouch"><div id="fpsMoveTouch"><i></i></div><div id="fpsLookTouch"></div><button data-fps-button="fire" id="fpsFireTouch">Атака</button><button data-fps-button="jump" id="fpsJumpTouch">↑</button><button data-fps-button="dash" id="fpsDashTouch">Рывок</button><button data-fps-button="slide" id="fpsSlideTouch">Скольж.</button><button data-fps-button="switch" id="fpsSwitchTouch">↔</button><button id="fpsPauseTouch">Ⅱ</button></div><div id="fpsOverlay" hidden><div class="fps-card"><span class="fps-eyebrow">E C H O   /   СОБОР РЕЗОНАНСА</span><h1 id="fpsTitle"></h1><p id="fpsMessage"></p><div class="row"><button id="fpsPrimary" class="prime"></button><button id="fpsLeave">В хаб</button><button id="fpsRetryButton" hidden>Повторить арену</button></div><div id="fpsOptions"><label><input id="fpsLowMotion" type="checkbox"> Меньше движения камеры и вспышек</label><label><input id="fpsRumble" type="checkbox"> Вибрация при попадании</label><label><input id="fpsLowResolution" type="checkbox"> Низкое разрешение 3D (быстрее)</label><div id="fpsRumbleDiagnostics" hidden></div></div></div></div>`
  document.body.append(root)
  const cv=$('#fpsCanvas')
  $('#fpsPrimary').onclick=()=>{if(fpsGame.mode==='win')fpsLeave();else if(fpsGame.mode==='dead'){fpsRetry();fpsResume()}else fpsResume()}
@@ -3078,7 +3281,7 @@ function fpsBoot(){
  addEventListener('pagehide',()=>{fpsSession.audio?.pause()})
 }
 function fpsMapCard(){
- const card=document.createElement('div');card.className='action-map-card fps-map-card';card.dataset.expedition='fps';card.innerHTML='<span class="act-eyebrow">НОВАЯ ЭКСПЕДИЦИЯ　✦ 3D</span><h2>Собор резонанса</h2><p>Спустись в гулкие недра собора. Бой от первого лица, прыжки, скольжение, рывки и два резонансных орудия. Три арены; уничтожь хранителей и открой врата.</p><small>3D · динамичный бой · контрольные точки · учебный прогресс сохраняется</small>'
+ const card=document.createElement('div');card.className='action-map-card fps-map-card';card.dataset.expedition='fps';card.innerHTML='<span class="act-eyebrow">НОВАЯ ЭКСПЕДИЦИЯ　✦ 3D</span><h2>Собор резонанса</h2><p>Собери три печати в своём порядке. Повтори их мелодию выстрелами и разбей механическое сердце Регента. Тени можно обойти.</p><small>3D · динамичный бой · контрольные точки · учебный прогресс сохраняется</small>'
  main.append(card);const checkpoint=clamp(Number(state.fpsCheckpoint)||0,0,fpsArenas.length-1)
  const b=btn(checkpoint?'Продолжить Собор резонанса':'Войти в Собор резонанса',()=>fpsEnter(checkpoint),card);b.classList.add('prime')
  if(checkpoint)btn('Начать Собор заново',()=>{state.fpsCheckpoint=0;state.fpsCheckpointScore=0;save();fpsEnter(0)},card)
@@ -3090,9 +3293,9 @@ function fpsEnter(index=0){
  try{if(!fpsSession.rendererReady){const ready=fpsRendererInit(cv);if(ready===false||ready===null)throw Error('WebGL недоступен');fpsSession.rendererReady=true;fpsSession.rendererFailed=false}}
  catch(e){root.hidden=true;notice('3D требует WebGL. Проверь аппаратное ускорение браузера; Пепельный архив по-прежнему доступен.');return}
  save();closePanel();document.body.classList.add('fps-mode');paused=true;quick.hidden=true;keys.clear();fpsClearInput();fpsSession.hudKey='';fpsSession.drawDirty=true;fpsSession.lastEvent='';fpsSession.eventUntil=0;fpsSession.hitUntil=0;fpsSession.damageUntil=0
- fpsStart(index,index?Number(state.fpsCheckpointScore)||0:0);fpsGame.mode='intro'
+ fpsStart(index,index?Number(state.fpsCheckpointScore)||0:0,state.fpsPhrase);fpsGame.mode='intro'
  fpsMusicSync();musicSync();effectsSync();effectsUnlock()
- fpsShowOverlay('Собор резонанса','Держи темп. Прыжки и рывки помогают уйти от атак; уничтожение тени вблизи восстанавливает целостность. Импульсное орудие — точный дальний удар, веерное — мощное вблизи. После зачистки ищи открытые врата.','Войти')
+ fpsShowOverlay('Собор резонанса','I. Пробеги через три знака. К боковым ведут пандусы. II. Запомни порядок и попади по знакам одиночными выстрелами. III. Сними щит и стреляй в сердце. Перепрыгивай удары на красный сигнал. Каждый верный знак лечит и возвращает рывок.','Войти')
  fpsSession.last=performance.now();const token=++fpsSession.token;requestAnimationFrame(ms=>fpsFrame(ms,token))
 }
 function fpsShowOverlay(title,msg,button){
@@ -3119,7 +3322,7 @@ function fpsLeave(){
  fpsMusicSync();document.body.classList.remove('fps-mode');paused=false;quick.hidden=false;keys.clear();snap();musicSync(true);effectsSync();save()
 }
 function fpsMusicSync(){
- if(fpsModeActive()&&!fpsSession.audio&&bundledActionMusic?.[1]){const a=fpsSession.audio=new Audio(bundledActionMusic[1]);a.loop=true;a.preload='auto'}
+ if(fpsModeActive()&&!fpsSession.audio&&bundledActionMusic?.[2]){const a=fpsSession.audio=new Audio(bundledActionMusic[2]);a.loop=true;a.preload='auto'}
  const a=fpsSession.audio;if(!a)return
  a.volume=musicVolume();a.muted=!!state.musicMuted
  if(fpsPlaying()&&!document.hidden&&!state.musicMuted&&musicVolume()>0){if(a.paused)a.play().catch(()=>{})}
@@ -3175,15 +3378,18 @@ function fpsEvents(){
   if(e.type==='pickup'){fpsCue('pickup',.56);fpsSession.lastEvent='ЦЕЛОСТНОСТЬ +'+Math.round(e.amount||0);fpsSession.eventUntil=t+850}
   if(e.type==='combo'){fpsSession.lastEvent=e.style;fpsSession.eventUntil=t+850}
   if(e.type==='gate'){fpsCue('pickup',.62);fpsSession.lastEvent='ВРАТА ОТКРЫТЫ';fpsSession.eventUntil=t+1600}
-  if(e.type==='arena'){state.fpsCheckpoint=e.index;state.fpsCheckpointScore=e.score;save();if(!e.start&&!e.retry){fpsSession.lastEvent='КОНТРОЛЬНАЯ ТОЧКА';fpsSession.eventUntil=t+1800}}
+  if(e.type==='tone')fpsCue('pickup',.85,[.74,1,1.34][e.note])
+  if(e.type==='note'){padImpactRumble();fpsCue('pickup',.76,[.74,1,1.34,1.6][e.note]||1.14);fpsSession.hitUntil=t+150}
+  if(e.type==='dissonance'){fpsCue('hurt',.6);fpsSession.lastEvent='ФАЛЬШЬ · ПОВТОРИ ЗНАК';fpsSession.eventUntil=t+1150}
+  if(e.type==='arena'){state.fpsPhrase=fpsGame.phrase.slice();state.fpsCheckpoint=e.index;state.fpsCheckpointScore=e.score;save();if(!e.start&&!e.retry){fpsSession.lastEvent='КОНТРОЛЬНАЯ ТОЧКА';fpsSession.eventUntil=t+1800}}
   if(e.type==='dead'){fpsCue('death',.78);fpsShowOverlay('Резонанс оборвался','Ты не выдержала натиска теней. Повтори текущую арену с контрольной точки.','Повторить арену')}
-  if(e.type==='win'){state.fpsBest=Math.max(Number(state.fpsBest)||0,Number(e.score)||0);state.fpsClears=(Number(state.fpsClears)||0)+1;state.fpsCheckpoint=state.fpsCheckpointScore=0;save();fpsShowOverlay('Собор очищен','Счёт: '+Math.round(e.score||fpsGame.score||0)+' · Падений: '+(e.deaths||fpsGame.deaths||0)+'. Странница может вернуться в Дом странников.','Вернуться к Навигатору')}
+  if(e.type==='win'){state.fpsBest=Math.max(Number(state.fpsBest)||0,Number(e.score)||0);state.fpsClears=(Number(state.fpsClears)||0)+1;state.fpsCheckpoint=state.fpsCheckpointScore=0;save();fpsShowOverlay('Регент повержен','Счёт: '+Math.round(e.score||fpsGame.score||0)+' · Падений: '+(e.deaths||fpsGame.deaths||0)+' · Время сессии: '+Math.round(fpsGame.elapsed)+' с · Теней побеждено: '+fpsGame.totalKilled+'.','Вернуться к Навигатору')}
  }
 }
 function fpsHUD(ms){
  const g=fpsGame,p=g.player,arena=g.arena,weapon=g.weapon,live=g.enemies.filter(e=>e.hp>0).length
  const health=clamp((p.hp||0)/(p.maxHp||100),0,1),dash=clamp(1-(Number(g.dashCooldown)||0)/1.15,0,1),cool=clamp(1-(Number(g.cooldown)||0)/(FPS_WEAPONS[weapon]?.cd||.25),0,1)
- const vals=[arena.name||'Собор резонанса',g.gateOpen?'Врата открыты — найди выход':'Нейтрализуй хранителей · осталось '+live,g.style||'ТЕМП',String(Math.round(g.score||0)).padStart(6,'0')+' очков'+(g.combo>1?' · ×'+g.combo:''),Math.ceil(p.hp||0)+' / '+(p.maxHp||100),Math.round(dash*100)+'%',weapon==='scatter'?'РАЗЛОМ • ВЕЕР':'РЕЗОНАТОР • ИМПУЛЬС',weapon==='scatter'?'Сильнее на близкой дистанции':'Точный импульс · дальняя дистанция']
+ const vals=[arena.name||'Собор резонанса',choirHUD(g),g.style||'ТЕМП',String(Math.round(g.score||0)).padStart(6,'0')+' очков'+(g.combo>1?' · ×'+g.combo:''),Math.ceil(p.hp||0)+' / '+(p.maxHp||100),Math.round(dash*100)+'%',weapon==='scatter'?'РАЗЛОМ • ВЕЕР':'РЕЗОНАТОР • ИМПУЛЬС',weapon==='scatter'?'Сильнее на близкой дистанции':'Точный импульс · дальняя дистанция']
  const ids=['fpsArenaName','fpsObjective','fpsStyle','fpsScore','fpsHealth','fpsDashValue','fpsWeapon','fpsWeaponHint'];for(let i=0;i<ids.length;i++){const el=$('#'+ids[i]);if(el.textContent!==vals[i])el.textContent=vals[i]}
  $('#fpsHealthBar').style.width=Math.round(health*100)+'%';$('#fpsDashBar').style.width=Math.round(dash*100)+'%';$('#fpsWeaponBar').style.width=Math.round(cool*100)+'%'
  const event=$('#fpsEvent');event.hidden=ms>fpsSession.eventUntil;if(!event.hidden)event.textContent=fpsSession.lastEvent
@@ -3205,6 +3411,50 @@ function fpsFrame(ms,token){
  const viewport=innerWidth+'x'+innerHeight+'@'+devicePixelRatio,redraw=fpsPlaying()||fpsSession.drawDirty||fpsSession.lastRenderedMode!==fpsGame.mode||fpsSession.lastViewport!==viewport
  if(redraw&&fpsSession.rendererReady&&!fpsSession.rendererFailed){try{fpsSession.drawDirty=false;fpsSession.lastRenderedMode=fpsGame.mode;fpsSession.lastViewport=viewport;fpsGame.lowMotion=state.fpsLowMotion??matchMedia('(prefers-reduced-motion: reduce)').matches;fpsGame.lowResolution=!!state.fpsLowResolution;fpsRendererDraw(fpsGame)}catch(e){fpsSession.rendererFailed=true;fpsGame.mode='win';fpsShowOverlay('Графика недоступна','Не удалось отрисовать 3D-сцену. Вернись в хаб; прогресс сохранён.','В хаб')}}
  fpsHUD(ms);requestAnimationFrame(next=>fpsFrame(next,token))
+}
+
+function choirHUD(g){
+ const r=g.choir,p=g.player,stage=g.arenaIndex
+ const symbols=$('#choirCode'),hint=$('#choirHint'),alert=$('#choirAlert')
+ const order=choirOrder(g),show=!stage||r.preview||r.show||r.quiet>7
+ let text='',code='',objective=''
+ if(g.gateOpen){
+  text='ВРАТА ОТКРЫТЫ';objective='Пройди через светящуюся арку'
+ }else if(!stage){
+  text='ПРОЙДИ СКВОЗЬ ПЕЧАТИ';objective='Любой порядок · боковые печати на балконах'
+ }else if(r.charged){
+  text='КОНТРУДАР';objective='Прыжок в такт пробивает броню'
+ }else if(r.relay){
+  text='ДОСТИГНИ ЛУЧА';objective='По боковому пандусу на помост'
+ }else if(r.exposed){
+  text='ОГОНЬ ПО СЕРДЦУ  /  '+r.exposed.toFixed(1)+' с';objective='Сломай сегмент до возврата щита'
+ }else{
+  text=r.preview?'ЗАПОМНИ  /  '+Math.ceil(r.preview):'СТРЕЛЯЙ ПО ЗНАКАМ'
+  objective=(stage===1?'Фраза '+(r.round+1)+' / 2':'Щит '+(r.round+1)+' / 3  ·  Сердце '+r.life+' / 360')+(r.preview?' · пауза':'')
+ }
+ if(!g.gateOpen&&!r.exposed&&!r.relay&&!r.charged){
+  for(let i=0;i<(stage?order.length:3);i++){
+   const k=order[i],done=stage?i<r.step:k!=null,visible=done||show&&k!=null
+   code+='<b style="color:'+(visible?choirColors[k]:'#b59fa8')+'">'+(visible?choirMarks[k]:'·')+(done?'<i></i>':'')+'</b>'
+  }
+ }
+ let target=null
+ if(g.gateOpen)target=g.arena.gate
+ else if(!stage)target=r.notes.filter(n=>!g.phrase.includes(n.i)).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]
+ else if(r.relay)target=r.relay
+ else if(r.exposed||r.charged)target=r.core
+ else if(show&&!r.preview)target=r.notes[order[r.step]]
+ if(target){
+  const angle=fpsNormAngle(Math.atan2(target.x-p.x,p.z-target.z)-p.yaw)
+  const dir=Math.abs(angle)<.16?'↑':angle>0?'→':'←'
+  code+='<em>'+dir+' '+Math.round(Math.hypot(target.x-p.x,target.z-p.z))+' м</em>'
+ }
+ if(!code&&r.exposed)code='✦'
+ if(symbols.dataset.key!==code){symbols.innerHTML=code;symbols.dataset.key=code}
+ hint.textContent=text
+ alert.hidden=!!(g.gateOpen||stage!==2||r.preview||r.exposed||r.wave>1.55)
+ if(!alert.hidden)alert.textContent=(r.wave>.52?'УДАР  /  '+r.wave.toFixed(1):'ПРЫЖОК !')
+ return objective
 }
 
 const menu = $('#menu'),

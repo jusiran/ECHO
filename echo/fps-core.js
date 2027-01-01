@@ -36,11 +36,12 @@ function fpsInitArena(index,score){
   return {id:fpsGame.nextId++,type:kind,x,y:y||0,z,hp:spec.hp,maxHp:spec.hp,radius:spec.radius,height:spec.height,yaw:0,phase:'idle',awake:false,windup:0,windTime:0,recover:0,attackTime:0,attackX:0,attackZ:0,attackY:0,struck:false,flash:0,walk:0,path:[],pathDelay:0,stuck:0,vx:0,vz:0}
  })
  fpsGame.player.y=fpsFloorAt(fpsGame.player.x,fpsGame.player.z,fpsGame.player.y,.5)
- fpsGame.grid=fpsBuildGrid()
+ fpsGame.grid=fpsBuildGrid();choirInit(fpsGame)
 }
-function fpsStart(index=0,score=0){
+function fpsStart(index=0,score=0,phrase=[]){
+ fpsGame.phrase=Array.isArray(phrase)&&phrase.length===3&&[0,1,2].every(i=>phrase.includes(i))?phrase.slice():[0,1,2]
  index=fpsClamp(Math.floor(fpsNum(index)),0,fpsArenas.length-1)
- Object.assign(fpsGame,{active:true,mode:'play',elapsed:0,deaths:0,totalKilled:fpsArenas.slice(0,index).reduce((n,a)=>n+(a.enemies||a.enemySpawns||[]).length,0),shots:0,hits:0,nextId:1,events:[]})
+ Object.assign(fpsGame,{active:true,mode:'play',elapsed:0,deaths:0,totalKilled:0,shots:0,hits:0,nextId:1,events:[]})
  fpsInitArena(index,Math.max(0,Math.floor(fpsNum(score))))
  fpsEvent('arena',{index,score:fpsGame.score,retry:false,start:true})
  return fpsGame
@@ -186,7 +187,7 @@ function fpsHurtEnemy(e,damage,weapon,point){
  if(dist<=4&&p.hp<p.maxHp){const n=Math.min(8,p.maxHp-p.hp);p.hp+=n;fpsEvent('pickup',{amount:n,hp:p.hp});fpsEffect('ring',p.x,p.y+.1,p.z,.35,{radius:1,color:'#b1b092'})}
 }
 function fpsShoot(){
- if(fpsGame.cooldown>0||fpsGame.mode!=='play')return false
+ if(fpsGame.gateOpen||fpsGame.cooldown>0||fpsGame.mode!=='play')return false
  const p=fpsGame.player,w=FPS_WEAPONS[fpsGame.weapon];if(!w)return false
  const origin={x:p.x,y:p.y+p.eyeHeight,z:p.z}
  const hits=new Map()
@@ -195,6 +196,7 @@ function fpsShoot(){
   if(n>0){const a=(n-1)*Math.PI*2/(w.pellets-1);yaw+=Math.cos(a)*w.spread;pitch+=Math.sin(a)*w.spread*.78}
   const d=fpsAim(yaw,pitch);let t=fpsRayWalls(origin,d,w.range),target=null
   for(const e of fpsGame.enemies)if(e.hp>0){const hit=fpsRayEnemy(origin,d,e,t);if(hit<t){t=hit;target=e}}
+  if(!n){const hit=choirShot(fpsGame,origin,d,t);if(hit){t=hit;target=null}}
   const point={x:origin.x+d.x*t,y:origin.y+d.y*t,z:origin.z+d.z*t}
   if(n===0||fpsGame.weapon==='scatter')fpsEffect('beam',origin.x,origin.y-.08,origin.z,.10,{tx:point.x,ty:point.y,tz:point.z,weapon:fpsGame.weapon,hit:!!target})
   if(target){
@@ -212,7 +214,7 @@ function fpsShoot(){
 }
 function fpsHurt(amount,source){
  const p=fpsGame.player;if(p.inv>0||fpsGame.mode!=='play')return false
- p.hp=Math.max(0,p.hp-amount);p.inv=.43;fpsGame.hurtFlash=.35;fpsGame.combo=0;fpsGame.comboTime=0
+ p.hp=Math.max(0,p.hp-Math.ceil(amount*(fpsGame.deaths>=2?.65:.85)));p.inv=.65;fpsGame.hurtFlash=.35;fpsGame.combo=0;fpsGame.comboTime=0
  fpsEvent('hurt',{amount,hp:p.hp,source})
  if(p.hp<=0){fpsGame.mode='dead';fpsEvent('dead',{index:fpsGame.arenaIndex,score:fpsGame.score,deaths:fpsGame.deaths})}
  return true
@@ -385,7 +387,7 @@ function fpsPlayerStep(dt,input,edges){
  fpsMoveHorizontal(p,p.vx*dt,p.vz*dt,FPS_PLAYER_R,p.height)
  // Living monsters occupy physical space; the dash is the deliberate
  // exception, allowing an evasive slide-through without collision damage.
- if(p.dashTime<=0&&p.inv<=.05)for(const e of fpsGame.enemies){
+ if(!fpsGame.gateOpen&&p.dashTime<=0&&p.inv<=.05)for(const e of fpsGame.enemies){
   if(e.hp<=0||p.y>=e.y+e.height-.08||p.y+p.height<=e.y+.05)continue
   let dx=p.x-e.x,dz=p.z-e.z,dist=Math.hypot(dx,dz),min=FPS_PLAYER_R+e.radius
   if(dist>=min)continue
@@ -416,13 +418,14 @@ function fpsUpdate(dt,input={}){
   if(fpsGame.comboTime<=0)fpsGame.combo=0
   if(fpsGame.styleTime<=0)fpsGame.style=''
   fpsPlayerStep(step,input,i===0?edges:{})
-  if(input.fire)fpsShoot()
-  for(const e of fpsGame.enemies){if(fpsGame.mode!=='play')break;fpsEnemyUpdate(e,step)}
-  fpsProjectiles(step);fpsGame.effects=fpsGame.effects.filter(e=>(e.ttl-=step)>0)
+  choirTick(fpsGame,step)
   if(fpsGame.mode!=='play')break
-  if(!fpsGame.gateOpen&&fpsGame.enemies.every(e=>e.hp<=0)){
-   fpsGame.gateOpen=true;fpsEvent('gate',{index:fpsGame.arenaIndex,x:fpsGame.arena.gate.x,y:fpsGame.arena.gate.y,z:fpsGame.arena.gate.z})
-  }
+  if(input.fire)fpsShoot();else fpsGame.choir.held=null
+  const still=fpsGame.gateOpen||fpsGame.choir.preview||fpsGame.choir.stun||fpsGame.choir.age<2.5
+  if(!still)for(const e of fpsGame.enemies){if(fpsGame.mode!=='play')break;fpsEnemyUpdate(e,step)}
+  if(!still)fpsProjectiles(step);fpsGame.effects=fpsGame.effects.filter(e=>(e.ttl-=step)>0)
+  if(fpsGame.mode!=='play')break
+
   const gate=fpsGame.arena.gate
   if(fpsGame.gateOpen&&Math.hypot(p.x-gate.x,p.z-gate.z)<(gate.r||1.5)&&Math.abs(p.y-(gate.y||0))<1.0){
    if(fpsGame.arenaIndex+1<fpsArenas.length){
@@ -433,4 +436,134 @@ function fpsUpdate(dt,input={}){
   }
  }
  return fpsGame
+}
+
+// The route through the foundry is also the musical phrase for this run.
+const choirMarks=['△','◇','○']
+const choirColors=['#45f9ed','#ffbd41','#f590ff']
+function choirInit(g){
+ const rooms=[
+  [[-8,3.35,-3],[0,1.35,6.4],[8,3.35,-3]],
+  [[-9,4.2,-7],[0,5.25,-3],[9,4.2,-7]],
+  [[-4.1,5.1,-4],[0,7.2,-6],[4.1,5.1,-4]]
+ ]
+ g.choir={notes:rooms[g.arenaIndex].map(([x,y,z],i)=>({x,y,z,i})),core:{x:0,y:4.85,z:-5.5,i:3},
+  round:0,step:0,age:0,preview:g.arenaIndex?4:0,quiet:0,faults:0,lock:0,
+  exposed:0,life:360,wave:3.2,stun:0,clean:true,show:0,last:-10,charged:false}
+ if(!g.arenaIndex)g.phrase=[]
+}
+function choirOrder(g){
+ const [a,b,c]=g.phrase
+ if(!g.arenaIndex)return g.phrase
+ if(g.arenaIndex===1)return g.choir.round?[b,c,a,b]:[a,b,c]
+ return [[c,b,a],[a,c,b],[b,a,c,b]][g.choir.round]
+}
+function choirFinish(g){
+ let r=g.choir
+ g.gateOpen=true;g.projectiles.length=0
+ g.score+=Math.max(0,600-Math.floor(r.age*8))+(r.faults?0:250)
+ fpsEvent('gate',{index:g.arenaIndex,...g.arena.gate})
+}
+function choirBurst(g,n){
+ const r=g.choir
+ g.player.hp=Math.min(100,g.player.hp+10)
+ g.dashCooldown=0;r.stun=1.1;g.projectiles.length=0
+ fpsEffect('ring',n.x,n.y,n.z,.45,{radius:3,color:choirColors[n.i]||'#fff3cb'})
+ fpsEvent('note',{note:n.i})
+}
+function choirNote(g,n){
+ const r=g.choir
+ if(!g.arenaIndex){
+  if(g.phrase.includes(n.i))return
+  g.phrase.push(n.i)
+  const fast=r.age-r.last<3.6
+  fpsStyle(fast?'БЫСТРАЯ СВЯЗКА +350':'ПЕЧАТЬ +200',fast?350:200)
+  r.last=r.age;choirBurst(g,n)
+  if(g.phrase.length===3)choirFinish(g)
+  return
+ }
+ const order=choirOrder(g)
+ if(order[r.step]!==n.i){
+  r.faults++;r.clean=false;r.show=2.4;r.lock=.55
+  fpsEvent('dissonance');fpsHurt(6,'discord')
+  return
+ }
+ r.step++;r.lock=.32;r.quiet=0
+ fpsStyle('В ТОН +120',120);choirBurst(g,n)
+ if(r.step!==order.length)return
+ if(r.clean&&g.arenaIndex===1)g.score+=250
+ r.held=null
+ if(g.arenaIndex===1)r.clean=true
+ r.step=0;r.show=0
+ if(g.arenaIndex===2){r.charged=true;r.wave=1.55;r.stun=1.6;return}
+ if(++r.round===2)choirFinish(g)
+ else r.relay={x:0,y:2.6,z:.65}
+}
+// Use the central ray only. The scatter cone must never trigger two bells.
+function choirShot(g,o,d,limit){
+ const r=g.choir
+ if(!g.arenaIndex||g.gateOpen||r.lock||r.preview||r.relay||r.charged)return
+ let best=limit,pick=null
+ for(const n of r.exposed?[r.core]:r.notes){
+  let x=n.x-o.x,y=n.y-o.y,z=n.z-o.z,t=x*d.x+y*d.y+z*d.z
+  const rad=n.i===3?1.32:1.04
+  if(t>0&&t<best&&x*x+y*y+z*z-t*t<rad*rad){best=t;pick=n}
+ }
+ if(!pick){r.held=null;return}
+ if(pick.i!==3){if(r.held===pick.i)return best;r.held=pick.i;choirNote(g,pick)}
+ else{
+  const cap=240-r.round*120
+  r.life=Math.max(cap,r.life-(g.weapon==='pulse'?24:best<12?75:44))
+  fpsEvent('hit');r.flash=.12
+  if(r.life===cap){
+   if(r.clean)g.score+=250;choirBurst(g,pick);r.exposed=0;r.round++;r.clean=true;g.score+=450
+   if(!r.life)choirFinish(g)
+   else {r.preview=4;r.wave=3.2}
+  }
+ }
+ return best
+}
+function choirTick(g,dt){
+ const r=g.choir,p=g.player
+ if(g.gateOpen)return
+ r.age+=dt
+ for(const k of ['lock','stun','show','flash'])r[k]=Math.max(0,(r[k]||0)-dt)
+ if(!g.arenaIndex){
+  for(const n of r.notes)if(Math.hypot(n.x-p.x,n.z-p.z)<1.65&&Math.abs(n.y-p.y-1.3)<1.45)choirNote(g,n)
+  return
+ }
+ if(r.relay){
+  if(Math.abs(p.y-2.6)<.8&&Math.hypot(p.x,p.z-.65)<1.9){
+   choirBurst(g,r.relay);r.relay=null;r.preview=4;r.quiet=0
+   fpsStyle('КАМЕРТОН +300',300)
+  }
+  return
+ }
+ if(r.preview){
+  const idx=Math.floor((4-r.preview)/.94)
+  const note=choirOrder(g)[idx]
+  if(note!=null&&idx!==r.played){r.played=idx;fpsEvent('tone',{note})}
+  r.preview=Math.max(0,r.preview-dt)
+  if(!r.preview)r.played=-1
+  return
+ }
+ r.quiet+=dt
+ if(g.arenaIndex!==2)return
+ if(r.exposed){
+  r.exposed=Math.max(0,r.exposed-dt)
+  if(!r.exposed){r.life=360-120*r.round;r.preview=4;r.quiet=0;r.wave=3.2;r.faults++;r.clean=false;g.score-=choirOrder(g).length*120}
+  return
+ }
+ // The conductor strikes the whole nave. Timing works on balconies as well.
+ r.wave-=dt
+ if(r.wave<=0){
+  if(p.dashTime>0||p.vy!==0&&p.y-fpsFloorAt(p.x,p.z,p.y,.1)>.38){
+   if(r.charged){r.life-=24;fpsStyle('ПАРИРОВАНИЕ',0)}else fpsStyle('В ТАКТ',0)
+  }else fpsHurt(13,'wave')
+  if(r.charged&&g.mode==='play'){
+   r.charged=false;r.exposed=6;r.stun=1.3
+   fpsEvent('tone',{note:2})
+  }
+  r.wave=4.8-.65*r.round
+ }
 }

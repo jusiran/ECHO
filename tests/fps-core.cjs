@@ -45,28 +45,53 @@ assert.equal(run('fpsGame.mode'),'dead');assert.equal(run('fpsGame.player.hp'),0
 run('fpsRetry()')
 assert.equal(run('fpsGame.mode'),'play');assert.equal(run('fpsGame.player.hp'),100);assert.equal(run('fpsGame.arenaIndex'),1);assert.equal(run('fpsGame.score'),1500);assert.equal(run('fpsGame.deaths'),1)
 console.log('PASS enemy pressure, death and arena checkpoint retry')
-// Complete all three actual levels without mutating HP, positions or enemies:
-// a deterministic input bot aims normal view deltas, moves, switches weapons,
-// fires, jumps and dashes. This is a feasibility test, not a human skill test.
-const result=json(`(()=>{fpsStart(); let prior=-1,frames=0,path=[],pathDelay=0,visited=[]
- for(let i=0;i<60*220&&fpsGame.mode==='play';i++){
-  const p=fpsGame.player,live=fpsGame.enemies.filter(e=>e.hp>0)
-  if(prior!==fpsGame.arenaIndex){prior=fpsGame.arenaIndex;visited.push(prior);path=[];pathDelay=0}
-  const visible=live.filter(e=>fpsLineClear({x:p.x,y:p.y+p.eyeHeight,z:p.z},{x:e.x,y:e.y+e.height*.55,z:e.z})).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))
-  const e=visible[0];let tx,tz
-  if(e){const dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz)||.01,side=Math.sin(i/110)>0?1:-1;tx=p.x;tz=p.z
-   if(d<6){tx+=-dx/d*3+dz/d*side*1.6;tz+=-dz/d*3-dx/d*side*1.6}else{tx+=dz/d*side*2;tz-=dx/d*side*2}
-  }else{const goal=live.length?live.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z,a.y-p.y)-Math.hypot(b.x-p.x,b.z-p.z,b.y-p.y))[0]:fpsGame.arena.gate
-   if(--pathDelay<=0||!path.length){path=fpsPath(p,goal);pathDelay=24}
-   while(path.length&&Math.hypot(path[0].x-p.x,path[0].z-p.z)<.43)path.shift()
-   const t=path[0]||goal;tx=t.x;tz=t.z
+// Sweep using only player inputs. Skip the enemies, including the last guards.
+const result=json(`(()=>{
+ fpsStart()
+ const visited=[],route=[[0,6.4],[8,7.3],[8,-3],[-8,-3],[-6,-10],[0,-12]]
+ const relay=[[-3,11],[-7,10],[-7,4],[-9.25,2],[-9.25,-2],[-2,-1],[0,.65]]
+ const exit=[[2.65,-4],[2.65,-7],[0,-9],[0,-13]]
+ let frame=0
+ for(;frame<7200&&fpsGame.mode==='play';frame++){
+  const g=fpsGame,p=g.player,r=g.choir,i=g.arenaIndex
+  if(!visited.includes(i))visited.push(i)
+  let q=!i?route:r.relay?relay:i===1&&g.gateOpen?exit:null
+  if(q?.length&&Math.hypot(p.x-q[0][0],p.z-q[0][1])<.63)q.shift()
+  let target=q?.length?{x:q[0][0],z:q[0][1]}:g.gateOpen?g.arena.gate:null
+  let shoot=!target&&i&&!r.preview&&!r.lock&&!r.relay
+  if(shoot)target=r.exposed?r.core:r.notes[choirOrder(g)[r.step]]
+  let input={}
+  if(target){
+   const dx=target.x-p.x,dz=target.z-p.z,dist=Math.hypot(dx,dz)
+   const yaw=Math.atan2(dx,-dz)
+   input={lookX:fpsNormAngle(yaw-p.yaw),lookY:(shoot?Math.atan2(target.y-p.y-p.eyeHeight,dist):0)-p.pitch,
+   moveY:shoot?0:1,fire:!!shoot,jump:i===2&&r.wave<.35&&p.grounded,
+   dash:!shoot&&dist>4&&!g.dashCooldown}
   }
-  const ax=e?e.x:tx,az=e?e.z:tz,ay=e?e.y+e.height*.58:p.y+p.eyeHeight,dy=ay-p.y-p.eyeHeight,dx=ax-p.x,dz=az-p.z,yaw=Math.atan2(dx,-dz),pitch=Math.atan2(dy,Math.hypot(dx,dz))
-  let mx=tx-p.x,mz=tz-p.z,mag=Math.hypot(mx,mz)||1;mx/=mag;mz/=mag
-  fpsUpdate(1/60,{moveX:mx*Math.cos(yaw)+mz*Math.sin(yaw),moveY:mx*Math.sin(yaw)-mz*Math.cos(yaw),lookX:fpsNormAngle(yaw-p.yaw),lookY:pitch-p.pitch,fire:!!e,weapon:e&&Math.hypot(dx,dz)<5?'scatter':'pulse',jump:i%173===0,dash:!!e&&e.phase==='windup'&&Math.hypot(dx,dz)<3&&fpsGame.dashCooldown<=0})
-  frames=i
+  fpsUpdate(1/60,input)
  }
- return {mode:fpsGame.mode,arena:fpsGame.arenaIndex,kills:fpsGame.totalKilled,score:fpsGame.score,hp:fpsGame.player.hp,seconds:frames/60,visited}
+ return {mode:fpsGame.mode,visited,frame,score:fpsGame.score,kills:fpsGame.totalKilled,pos:[fpsGame.player.x,fpsGame.player.z],r:fpsGame.choir,route,relay,exit}
 })()`)
-assert.equal(result.mode,'win',JSON.stringify(result));assert.equal(result.kills,29);assert.deepEqual(result.visited,[0,1,2]);assert.ok(result.score>1000)
-console.log('PASS all three actual arenas completed using ordinary input controls',result)
+assert.equal(result.mode,'win',JSON.stringify(result))
+assert.deepEqual(result.visited,[0,1,2])
+assert.ok(result.kills<29)
+console.log('PASS three arenas, guarded exits, score',result.score,'kills',result.kills,'seconds',result.frame/60)
+// Memory, recovery and replay cannot be bypassed by clearing monsters.
+run('fpsStart(1,0,[2,0,1]);fpsGame.enemies.forEach(e=>e.hp=0);fpsUpdate(.1,{})')
+assert.equal(run('fpsGame.gateOpen'),false)
+assert.deepEqual(json('choirOrder(fpsGame)'),[2,0,1])
+run('fpsSetPaused(true);fpsUpdate(.1,{fire:true})')
+assert.equal(run('fpsGame.choir.age').toFixed(2),'0.10')
+run('fpsSetPaused(false);for(let i=0;i<42;i++)fpsUpdate(.1,{});choirNote(fpsGame,fpsGame.choir.notes[1])')
+assert.equal(run('fpsGame.choir.faults'),1)
+assert.ok(run('fpsGame.choir.show>0&&fpsGame.choir.step===0'))
+run('fpsRetry()')
+assert.deepEqual(json('choirOrder(fpsGame)'),[2,0,1])
+run('fpsStart(2,0,[2,0,1]);fpsGame.enemies=[];for(let i=0;i<115;i++)fpsUpdate(.1,{})')
+assert.deepEqual(json('choirOrder(fpsGame)'),[1,0,2])
+assert.ok(run('fpsGame.choir.quiet>7&&fpsGame.player.hp<100'))
+run('for(const k of choirOrder(fpsGame))choirNote(fpsGame,fpsGame.choir.notes[k]);for(let i=0;i<80;i++)fpsUpdate(.1,{})')
+assert.equal(run('fpsGame.choir.life'),360)
+assert.equal(run('fpsGame.score'),0)
+assert.equal(run('fpsGame.gateOpen'),false)
+console.log('PASS custom phrase, missed note, pause, slow recall, failed damage window, no score farming')

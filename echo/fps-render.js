@@ -456,7 +456,7 @@ function fpsBakeArenaLighting(data,arena,index){
   const x=data[i],y=data[i+1],z=data[i+2],nn=Math.hypot(data[i+3],data[i+4],data[i+5])||1,nx=data[i+3]/nn,ny=data[i+4]/nn,nz=data[i+5]/nn
   const diffuse=Math.max(0,(nx*sun[0]+ny*sun[1]+nz*sun[2])/sn),rgb=[.36+diffuse*.30,.34+diffuse*.27,.43+diffuse*.25]
   for(const lamp of arena.lights){const dx=lamp[0]-x,dy=lamp[1]-y,dz=lamp[2]-z,dd=dx*dx+dy*dy+dz*dz,dist=Math.sqrt(dd),att=1/(1+.08*dist+.075*dd),f=Math.max(.17,(nx*dx+ny*dy+nz*dz)/Math.max(dist,.001)),k=f*att*2.15;for(let j=0;j<3;j++)rgb[j]+=lightColor[j]*k}
-  for(let j=0;j<3;j++)data[i+6+j]*=rgb[j]
+  for(let j=0;j<3;j++)data[i+6+j]*=rgb[j]*(index===1?[.87,1.18,1.6]:[1.28,.92,.93])[j]
  }
  return data
 }
@@ -551,7 +551,7 @@ function fpsRendererDraw(state){
  if(!fpsR.ready||!state.player||fpsR.gl.isContextLost())return false
  const gl=fpsR.gl,l=fpsR.loc,p=state.player,arena=state.arena||fpsArenas[state.arenaIndex||0],index=state.arenaIndex||0
  if(fpsR.quality)fpsR.quality.manual=!!state.lowResolution;fpsAdaptResolution(state);fpsResizeRender();gl.useProgram(fpsR.program);gl.uniform1f(l.uSimple,fpsR.quality?.software?1:0)
- const fog=fpsC(index===0?'#211a23':index===1?'#20202d':'#291a25')
+ const fog=fpsC(index===0?'#42151b':index===1?'#152b42':'#290b1a')
  gl.clearColor(...fog,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
  const now=Number(state.elapsed??state.time)||0,low=!!state.lowMotion,moving=Math.hypot(p.vx||0,p.vz||0)
  const bob=low?0:Math.min(.045,moving*.007)*Math.sin((p.walk||now*6)*1.6)
@@ -561,7 +561,7 @@ function fpsRendererDraw(state){
  gl.uniformMatrix4fv(l.uVP,false,vp);gl.uniform3fv(l.uEye,eye);gl.uniform3fv(l.uFogColor,fog);gl.uniform1f(l.uFog,1)
  let lights=[];for(let i=0;i<6;i++)lights.push(...(arena.lights?.[i]||[0,99,0]));gl.uniform3fv(l['uLights[0]'],new Float32Array(lights));gl.uniform3fv(l.uLampColor,index===1?[.76,.70,.65]:index===2?[1.0,.60,.38]:[1.0,.73,.43])
  if(!fpsR.arenas[index]){const mesh=fpsMakeGLMesh(fpsBakeArenaLighting(fpsArenaGeometry(arena,index),arena,index));mesh.baked=true;fpsR.arenas[index]=mesh}
- fpsDrawMesh(fpsR.arenas[index])
+ fpsDrawMesh(fpsR.arenas[index]);choirDraw(state,now)
  const gate=arena.gate
  if(gate){const open=!!state.gateOpen
   fpsDrawMesh(fpsR.meshes.get(open?'gateOpen':'gateLocked'),fpsModel(gate.x,gate.y||0,gate.z-.60),open?[.92,.74,.48]:[.42,.25,.32],open?.17:0,open?.44:.1)
@@ -569,7 +569,7 @@ function fpsRendererDraw(state){
  }
  // Monsters use one cached mesh per original design. No per-frame vertex build.
  for(const e of state.enemies||[]){
-  if(e.hp<=0)continue
+  if(e.hp<=0||state.gateOpen)continue
   const mesh=fpsR.meshes.get(e.type)||fpsR.meshes.get('shade'),isHound=e.type==='hound'
   if(!mesh)continue
   const walk=Math.hypot(e.vx||0,e.vz||0),phase=e.phase||'idle'
@@ -613,4 +613,59 @@ function fpsRendererDraw(state){
   if((state.muzzle||0)>.001&&!low){const flash=Math.min(1,state.muzzle/.08);fpsDrawMesh(fpsR.meshes.get('spark'),fpsModel(x,y+.10,z-.52,now*6,.75+flash*.65),[.98,.78,.50],.85,1)}
  }
  return true
+}
+
+// Emissive wire sigils are real world geometry, occluded by walls.
+function choirDraw(g,now){
+ const r=g.choir
+ if(!r||g.gateOpen)return
+ const p=g.player,mesh=k=>fpsR.meshes.get(k)
+ function line(a,b,w,col){fpsDrawMesh(mesh('beam'),fpsLineModel(a,b,w),col,1,1)}
+ function ring(n,size,col,sides,phase,w){
+  const u=Math.atan2(p.x-n.x,p.z-n.z)
+  const pos=i=>{
+   const a=phase+i*2*Math.PI/sides,h=size*Math.sin(a)
+   return [n.x+h*Math.cos(u),n.y+size*Math.cos(a),n.z-h*Math.sin(u)]
+  }
+  for(let i=0;i<sides;i++)line(pos(i),pos(i+1),w,col)
+ }
+ if(r.relay){
+  fpsDrawMesh(mesh('floorRing'),fpsModel(0,2.65,.65,0,1.9,1,1.9),[.25,1,.76],1,1)
+  line([0,2.63,.65],[0,8,.65],.17,[.25,1,.76])
+  return
+ }
+ for(const n of r.notes){
+  if(!g.arenaIndex&&g.phrase.includes(n.i))continue
+  let col=fpsC(choirColors[n.i])
+  let pulse=r.preview&&choirOrder(g)[r.played]===n.i
+  if(r.exposed||r.charged)col=[.24,.14,.18]
+  const size=pulse?1.32:1
+  ring(n,size,col,[3,4,16][n.i],0,.115)
+  ring(n,size*.82,col,[3,4,16][n.i],0,.035)
+  if(!g.arenaIndex){
+   fpsDrawMesh(mesh('floorRing'),fpsModel(n.x,n.y-1.31,n.z,0,1.63,1,1.63),col,1,1)
+   line([n.x,n.y+1.24,n.z],[n.x,8,n.z],.055,col)
+  }else{
+   line([n.x,n.y+1.4,n.z],[n.x,9,n.z],.045,col)
+   fpsDrawMesh(mesh('beam'),fpsModel(n.x,n.y,n.z,now,.28,.28,.28,now),col,1,1)
+  }
+ }
+ if(g.arenaIndex!==2)return
+ const n=r.core,t=g.lowMotion?0:now,open=r.exposed>0
+ const hot=r.flash?[1,1,1]:open?[1,.92,.35]:[1,.07,.07]
+ ring(n,1.53,hot,8,t*.7,.09);ring(n,1.29,[1,.52,.18],6,-t,.045)
+ fpsDrawMesh(mesh('beam'),fpsModel(n.x,n.y,n.z,t,1.48,1.48,1.48,.78),hot,.84,.48)
+ const face={...n,z:n.z+1.17}
+ ring(face,.89,[1,.97,.8],4,0,.13)
+ ring(face,.45,[.05,.02,.08],12,0,.27)
+ line([0,4.52,face.z+.12],[0,5.18,face.z+.12],.18,[1,1,.82])
+ for(let s of [-1,1])for(let i=0;i<6;i++){
+  const x=s*(1.55+i*.42),y=4.5+.27*i+.13*Math.cos(t*3+i)
+  line([x,y-1.3,-7],[x,y+1.9,-7.5],.32,[.31,.04,.055])
+  line([x,y-1,-6.8],[x,y+1.8,-7.3],.06,hot)
+ }
+ if(!open&&!r.preview&&r.wave<1.6){
+  const radius=r.wave*5+.35
+  fpsDrawMesh(mesh('floorRing'),fpsModel(p.x,p.y+.04,p.z,0,radius,1,radius),[1,.05,.03],1,1)
+ }
 }

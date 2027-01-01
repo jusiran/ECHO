@@ -47,3 +47,6 @@ All three `archive-contact-*.ogg` contact variations have been replaced with new
 
 ## v21 — Собор резонанса
 Original ECHO first-person WebGL arena layouts, procedural geometry, low-poly monster, fantasy weapon/hand and effect meshes (`echo/fps-layout.js`, `echo/fps-render.js`, `echo/fps-art.js`), and original nonmusical synthesised foley (`echo/audio/sfx/fps-*.ogg`, reproducible source `tools/compose_fps_effects.py`). No third-party game assets, maps, code, recordings or music are used. Previously composed original Iron Vespers is reused without modification in the new expedition. Hub and Ash Archive audio/art remain unchanged.
+
+## v21.1 — Choir Breaker
+Original instrumental industrial metal score for the Cathedral, generated for ECHO with OpenAI Sound. 80 s, MP3, 192 kb/s. Replaces Iron Vespers in the Cathedral only.
