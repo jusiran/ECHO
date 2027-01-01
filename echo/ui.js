@@ -108,6 +108,7 @@ function play(pos) {
     notice('Библиотека · идите вправо к лестнице, затем вверх на III этаж')
 }
 function panel(title, html = '', toggleKey, isLesson=false) {
+  dialogueReset()
   if (toggleKey !== undefined) panelKey = toggleKey
   else if (veil.hidden) panelKey = null
   musicSetLesson(isLesson)
@@ -125,6 +126,7 @@ function panel(title, html = '', toggleKey, isLesson=false) {
   if(!isLesson)effectsCue(title==='Книга определений'?'page-turn':'menu-open')
 }
 function closePanel() {
+  dialogueReset()
   const wasOpen=!veil.hidden
   panelKey = null
   musicSetLesson(false)
@@ -204,6 +206,7 @@ function action(e) {
   if (e.code === 'KeyE') {
     let o = near()
     if (!o) return
+    if (o.id === 'navigator' || o.id === 'archivist') return dialogueStart(o.id)
     if (o.id === 'map') return actionMap()
     if (o.id === 'book') return library(true, 'KeyE')
     let info = {

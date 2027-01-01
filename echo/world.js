@@ -46,6 +46,7 @@ onkeydown = (e) => {
   const editing = e.target instanceof Element && (e.target.matches('input,textarea,select') || e.target.isContentEditable)
   if (editing && e.code !== 'Escape') return
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+  if (!e.repeat && dialogueKey(e)) return
   if (!paused) keys.add(e.code)
   if (!e.repeat) action(e)
 }

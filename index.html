@@ -180,6 +180,43 @@ body.pad-mode #actionHelp{display:none}
 #padConsent .action-card{color:#f5d5a5;font-family:Georgia,serif}
 @media(max-width:680px){#padStatus{max-width:82vw;font-size:10px}body.pad-mode #padStatus{top:6%}#padHints{font-size:10px}}
 
+/* Warm worn paper over the living hub, rather than a full-screen menu. */
+#veil.dialogue-mode{place-items:end center;padding:0 12px clamp(24px,5vh,58px);background:linear-gradient(0deg,#100910ad,transparent 58%);backdrop-filter:none;z-index:6;isolation:isolate}
+body:has(#veil.dialogue-mode:not([hidden])) #hudCanvas{visibility:hidden}
+#veil.dialogue-mode article{position:relative;width:min(740px,94vw);max-height:88vh;overflow:visible;background:none;border:0;outline:0;box-shadow:none;padding:0;line-height:1.45;animation:dialogue-open .26s cubic-bezier(.2,.8,.2,1) both}
+#veil.dialogue-mode article>small{display:none}
+#veil.dialogue-mode #close{position:absolute;z-index:5;right:9px;top:-7px;float:none;background:#32212a;color:#e5c4a0;border:1px solid #ad8566;border-radius:0;font:22px/1.1 Georgia,serif;width:31px;height:31px;padding:0;box-shadow:2px 3px #20141d}
+#veil.dialogue-mode #close:hover,#veil.dialogue-mode #close:focus-visible{background:#5b3e40;color:#fff4db}
+.dialogue-line{--paper:#c19a70;--ink:#22191b;--tag:#e0bb83;--accent:#705645;--edge:polygon(0 3%,12% 1%,32% 2%,55% 0,74% 2%,89% 1%,98% 5%,100% 20%,99% 62%,100% 94%,84% 98%,64% 97%,41% 100%,19% 98%,5% 93%,1% 79%);position:relative;display:grid;grid-template-rows:auto auto auto auto;gap:6px;max-height:82vh;overflow:auto;overscroll-behavior:contain;padding:7px 10px 12px;color:var(--ink);filter:drop-shadow(3px 6px 6px #09060cb0);scrollbar-width:thin}
+.dialogue-line[data-npc="archivist"]{--paper:#bcaa8f;--tag:#d1b798;--accent:#654b55}
+.dialogue-name{z-index:2;justify-self:start;display:flex;align-items:center;gap:10px;padding:5px 17px 7px;margin:0 0 -13px 15px;max-width:calc(100% - 58px);color:#231719;background:linear-gradient(105deg,#f3d09b35,transparent 65%),var(--tag);transform:rotate(-2deg);box-shadow:2px 3px #382827;clip-path:polygon(0 5%,98% 0,100% 90%,2% 100%);animation:dialogue-name-in .25s ease-out both}
+.dialogue-name h2{color:inherit;margin:0;font:bold clamp(18px,2.4vw,25px)/1.2 Georgia,serif;letter-spacing:.035em;text-transform:uppercase}
+.dialogue-marker{font-size:21px;color:var(--accent)}
+.dialogue-paper{position:relative;isolation:isolate;min-width:0;padding:27px clamp(20px,4vw,38px) 16px;box-shadow:inset 0 0 10px #311b15;clip-path:var(--edge);background-color:var(--paper);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%237e5b3e' opacity='.18' filter='url(%23n)' d='M0 0h150v150H0z'/%3E%3C/svg%3E"),radial-gradient(ellipse at 32% 25%,#ffe6b251,transparent 70%),linear-gradient(110deg,#5b372b36,transparent 23%,transparent 84%,#55332d47);border:4px solid #32212a;animation:dialogue-paper-in .22s ease-out both}
+.dialogue-text{display:grid;align-items:start;min-height:3.2em;cursor:pointer;font:clamp(17px,2.2vw,22px)/1.48 Georgia,'Times New Roman',serif;color:#251b19;text-shadow:0 1px #f4d4a84d}
+.dialogue-text p{grid-area:1/1;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dialogue-measure{visibility:hidden;pointer-events:none}
+.dialogue-accessible{position:absolute;width:1px;height:1px;margin:-1px!important;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap!important}
+.dialogue-footer{min-height:24px;margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dialogue-role{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:#513e36}
+#veil.dialogue-mode .dialogue-skip{border:0;background:transparent;color:#4e2c29;padding:3px 5px;font:13px/1.2 Georgia,serif;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;box-shadow:none;animation:dialogue-arrow 1.6s ease-in-out infinite}
+.dialogue-answers{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0 6px}
+#veil.dialogue-mode .dialogue-choice{display:flex;align-items:center;gap:12px;min-height:47px;text-align:left;border:1px solid #ad8666;border-radius:0;background:linear-gradient(105deg,#52333e,#33212c);color:#f2d9b8;padding:9px 13px;font:clamp(15px,1.8vw,18px)/1.25 Georgia,serif;clip-path:polygon(1% 3%,98% 0,100% 13%,99% 97%,6% 100%,0 87%);box-shadow:inset 0 1px #dca87f50;transition:transform .15s,filter .15s,background .15s;}
+#veil.dialogue-mode .dialogue-choice:hover,#veil.dialogue-mode .dialogue-choice:focus-visible,#veil.dialogue-mode .dialogue-choice.pad-focus{background:linear-gradient(105deg,#74524e,#48323b);color:#fff0d6;transform:translateY(-2px) scale(1.015);filter:brightness(1.09);box-shadow:inset 0 0 0 2px #e6c095!important;outline:none!important}
+.dialogue-answers:not(.revealed){visibility:hidden;pointer-events:none}
+#veil.dialogue-mode .dialogue-answers.revealed .dialogue-choice{animation:dialogue-answer-in .23s ease-out both;animation-delay:calc(var(--order)*55ms)}
+.dialogue-number{font:12px/1 monospace;color:#d4a47f;border-right:1px solid #ad8063;padding-right:10px}
+.dialogue-hint{text-align:right;font-size:12px;color:#dec6ae;text-shadow:0 1px 3px #110913;margin:1px 7px 0}
+body.pad-mode .dialogue-hint{visibility:hidden}
+@keyframes dialogue-open{from{opacity:0;transform:translateY(15px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes dialogue-name-in{from{opacity:0;transform:translate(-9px,7px) rotate(-5deg)}to{opacity:1;transform:rotate(-2deg)}}
+@keyframes dialogue-paper-in{from{opacity:.5;transform:scaleY(.97)}to{opacity:1;transform:none}}
+@keyframes dialogue-answer-in{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
+@keyframes dialogue-arrow{50%{opacity:.65}}
+@media(max-width:600px){#veil.dialogue-mode{padding:0 4px 20px}.dialogue-line{padding:4px 5px 8px;max-height:84vh}.dialogue-answers{grid-template-columns:1fr;gap:4px}.dialogue-paper{padding:23px 19px 10px}.dialogue-hint{font-size:10px}.dialogue-role{font-size:9px}#veil.dialogue-mode .dialogue-choice{min-height:39px;padding:7px 10px}}
+@media(max-height:540px){#veil.dialogue-mode{padding-bottom:10px}.dialogue-line{max-height:91vh}.dialogue-paper{padding-top:22px;padding-bottom:8px}.dialogue-text{min-height:0;font-size:17px}.dialogue-footer{margin-top:3px}.dialogue-hint{font-size:10px}}
+@media(prefers-reduced-motion:reduce){#veil.dialogue-mode article,.dialogue-name,.dialogue-paper,#veil.dialogue-mode .dialogue-skip,#veil.dialogue-mode .dialogue-answers.revealed .dialogue-choice{animation:none;transition:none}}
+
 </style>
 <nav id="quick" hidden></nav>
 <section id="menu"><div id="board">
@@ -248,6 +285,7 @@ onkeydown = (e) => {
   const editing = e.target instanceof Element && (e.target.matches('input,textarea,select') || e.target.isContentEditable)
   if (editing && e.code !== 'Escape') return
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+  if (!e.repeat && dialogueKey(e)) return
   if (!paused) keys.add(e.code)
   if (!e.repeat) action(e)
 }
@@ -314,6 +352,7 @@ function paintSceneLayer(){
 const names = ['Библиотека', 'Залы развития', 'Центральный зал'], stairs = 1190
 const floor = () => clamp(Math.floor((p.y - 195) / 1100), 0, 2)
 const labels = {
+  navigator:'Поговорить с Навигатором', archivist:'Поговорить с Архивариусом',
   map:'Карта хаба', bar:'Последний привал', sofa:'Отдохнуть', book:'Книга определений',
   board:'Учебный зал', bench:'Мастерская', globe:'Зал развития', shelf:'Книжный шкаф',
   reading:'Читальный стол', tea:'Стол путников', cabinet:'Архив чертежей', crate:'Ящик находок',
@@ -3457,6 +3496,151 @@ function choirHUD(g){
  return objective
 }
 
+/* Conversations in the House of Wanderers. The map and book remain direct
+   interactions; dialogue is a separate, optional path through each NPC. */
+const npcDialogues={
+ navigator:{
+  name:'Навигатор',mark:'✧',role:'Картограф Дома странников',
+  nodes:{
+   start:{text:'Не наступай на карту. Да, я вижу, куда ты смотришь. Если собираешься в путь, лучше сначала обсудим, куда именно.',choices:[
+    ['Куда можно отправиться?','route'],['Что это за мир?','world'],['Ты всегда так серьёзна?','personal'],['Не буду мешать.','bye']]},
+   again:{text:'Вернулась. Хорошо. Я уже начала подозревать, что у моей карты есть неприятная особенность: она показывает дорогу только в одну сторону.',choices:[
+    ['Покажи маршруты.','route'],['Расскажи о Доме.','world'],['Как поживает твой компас?','personal'],['Пока, Навигатор.','bye']]},
+   route:{text:'Пепельный архив и Собор резонанса. Два маршрута, два очень разных способа испортить себе день. В архиве пригодится реакция, в соборе — ещё и память.',choices:[
+    ['Разверни карту, я готова.','@map'],['А какой маршрут безопаснее?','danger'],['Поговорим о другом.','start']]},
+   danger:{text:'Если бы один из них был безопасным, я бы назвала его прогулкой, а не экспедицией. Но ты всегда можешь вернуться. Не путай храбрость с отсутствием плана.',choices:[
+    ['Поняла. Показывай карту.','@map'],['Я предпочитаю импровизировать.','improvise'],['Сменим тему.','start']]},
+   improvise:{text:'Прекрасно. Тогда хотя бы запоминай, где выход. На случай, если импровизация не оценит твоего энтузиазма.',choices:[['Обещаю.','start'],['Ладно, пора в путь.','@map']]},
+   world:{text:'Дом стоит между маршрутами. Здесь сходятся пути, которые не должны пересекаться. Я отмечаю то, что могу измерить. Остальное пока оставляю карандашом.',choices:[
+    ['А разве нельзя просто уйти отсюда?','leave'],['Что там наверху?','library'],['У тебя ещё есть время?','start']]},
+   leave:{text:'Можно. Вопрос, куда ты попадёшь и сумеешь ли вернуться. Мне не нравится ставить на карту чужую жизнь. Особенно когда эта жизнь забывает, в какую сторону шла.',choices:[['Спасибо, что предупредила.','start'],['Я всё равно попробую.','reckless']]},
+   reckless:{text:'Не сомневалась. Я приготовлю чистый лист для отметки о возвращении. Постарайся дать мне повод его использовать.',choices:[['До встречи.','bye'],['Сначала взгляну на карту.','@map']]},
+   library:{text:'Архивариус. Если услышишь сверху тяжёлый вздох, не волнуйся: это не новая аномалия. Скорее всего, кто-то поставил книгу не на ту полку.',choices:[['Он всегда такой?','archivist'],['Зайду к нему.','bye'],['Другая тема.','start']]},
+   archivist:{text:'Он знает больше, чем готов признать. И признаёт ошибки реже, чем компас указывает на юг. Не рассказывай ему, что я это сказала.',choices:[['Твой секрет в безопасности.','start'],['Это звучит как вызов.','start']]},
+   personal:{text:'Я серьёзна ровно настолько, насколько приходится человеку, чьи ошибки превращаются в чужие пропажи. Впрочем, чай и хороший компас иногда помогают.',choices:[
+    ['Ты сама чертишь все карты?','maps'],['Могу принести чай.','tea'],['Не буду отвлекать.','start']]},
+   maps:{text:'Да. Каждый маршрут проверяю сама, а потом ещё раз. Красивые линии на бумаге ничего не стоят, если за ними обрыв. В этом смысле я немного занудна.',choices:[['Зато тебе можно доверять.','trust'],['Немного?','tease']]},
+   trust:{text:'Хм. Довольно смелое заявление. Но спасибо. Я постараюсь, чтобы ты не пожалела о нём.',choices:[['Вернёмся к делу.','start'],['До встречи.','bye']]},
+   tease:{text:'Очень смешно. Запишу тебя в легенду карты как крайне самоуверенный ориентир.',choices:[['Ладно, ладно.','start'],['До встречи.','bye']]},
+   tea:{text:'Без сахара, если не сложно. И не рядом с чернилами. Последний человек, перепутавший кружку с чернильницей, больше не допускается к картам.',choices:[['Договорились.','start'],['Я лучше пойду.','bye']]},
+   bye:{text:'Счастливого пути, Странница. И возвращайся. У меня ещё слишком много незаконченных карт.',choices:[['Увидимся.','@close']]}
+  }
+ },
+ archivist:{
+  name:'Архивариус',mark:'✦',role:'Хранитель библиотеки',
+  nodes:{
+   start:{text:'Если пришла за знаниями, ты нашла правильную дверь. Если за развлечением — нижний этаж. И, будь любезна, не опирайся на книги.',choices:[
+    ['Как пользоваться книгой?','study'],['Зачем здесь столько книг?','books'],['Вы всегда так встречаете гостей?','personal'],['Не буду отвлекать.','bye']]},
+   again:{text:'Ах, Странница. Вижу, ты снова здесь. Будем считать это признаком тяги к знаниям, а не отсутствия более интересных занятий.',choices:[
+    ['Поговорим об учёбе.','study'],['Расскажите о библиотеке.','books'],['Как ваше настроение?','personal'],['До свидания.','bye']]},
+   study:{text:'Сначала выбираешь определение. Повторяешь его пять раз, затем воспроизводишь без подсказки. И нет, прочитать глазами — не то же самое, что запомнить.',choices:[
+    ['Откройте книгу, я готова.','@book'],['А если я ошибусь?','mistakes'],['Пять раз? Это жестоко.','discipline'],['Спрошу о другом.','start']]},
+   mistakes:{text:'Ошибка — не преступление. Нежелание её разобрать — вот что меня раздражает. Если же тебя подвело распознавание речи, отметь это. Я предпочитаю проверять знания, а не терпение.',choices:[['Начнём занятие.','@book'],['Спасибо за совет.','start']]},
+   discipline:{text:'Жестоко — это с уверенностью произнести чепуху перед человеком, который знает предмет. Пять повторений кажутся мне весьма милосердным предложением.',choices:[['Убедили. Давайте книгу.','@book'],['Вы невыносимы.','witty']]},
+   witty:{text:'Зато точен. Ты ещё поблагодаришь меня за это. Не сегодня, разумеется, я не настолько оптимистичен.',choices:[['Ладно, начнём.','@book'],['Поговорим о другом.','start']]},
+   books:{text:'Потому что память, в отличие от бумаги, ненадёжна. Каждая запись здесь — попытка не потерять то, что уже однажды было понято. Иногда попытка удачная.',choices:[
+    ['А что вы собираете?','collection'],['У вас есть любимая книга?','favorite'],['Понятно. Другая тема.','start']]},
+   collection:{text:'Определения, теории, заметки тех, кто возвращался из экспедиций. Избавляюсь от повторов и откровенной бессмыслицы. Последней, как выяснилось, всегда больше.',choices:[['Наверное, это непростая работа.','respect'],['Я могу добавить свои материалы?','import']]},
+   import:{text:'Разумное предложение. В книге есть импорт документов. Только проверь, что у термина есть определение, а не два абзаца рассуждений ни о чём.',choices:[['Откройте книгу.','@book'],['Попозже.','start']]},
+   favorite:{text:'Та, которую возвращают вовремя, в том же состоянии и на правильную полку. К сожалению, экземпляров такого издания крайне мало.',choices:[['Кажется, вы шутите.','humor'],['Я постараюсь.','start']]},
+   humor:{text:'Шутка предполагает, что сказанное не вполне серьёзно. В данном случае я был абсолютно серьёзен. Хотя твоя реакция меня позабавила.',choices:[['Буду осторожнее с книгами.','start'],['До встречи.','bye']]},
+   personal:{text:'Моё настроение вполне удовлетворительно, пока никто не лезет в систематику каталога. А твоё любопытство, кажется, не знает границ.',choices:[
+    ['Вы могли бы быть чуточку добрее.','kindness'],['Ваша работа вам нравится?','respect'],['Навигатор о вас рассказывала.','navigator'],['Сменим тему.','start']]},
+   kindness:{text:'Мог бы. Но тогда тебе пришлось бы самостоятельно отличать вежливость от одобрения. Не вижу смысла усложнять обучение.',choices:[['По крайней мере, честно.','start'],['Оставлю вас в покое.','bye']]},
+   respect:{text:'Порядок в этом месте дорого стоит. Когда человек возвращается и помнит то, что ещё вчера не мог объяснить, работа, пожалуй, не лишена смысла.',choices:[['Я постараюсь не разочаровать вас.','promise'],['Тогда мне пора учиться.','@book']]},
+   promise:{text:'Не меня, Странница. Себя. Остальное — мелочи. А теперь возьми книгу, если действительно намерена трудиться.',choices:[['Давайте.','@book'],['Чуть позже.','start']]},
+   navigator:{text:'У неё удивительный талант рисовать границы там, где их не существует. И, признаю, ещё более удивительный талант находить обратную дорогу. Передай ей, что я жду карту западного крыла.',choices:[['Обязательно передам.','start'],['Скажу, что вы соскучились.','sassy']]},
+   sassy:{text:'Даже не вздумай. Я сказал «карту». Это существительное с вполне конкретным значением. Уверен, ты способна его запомнить.',choices:[['Как скажете.','start'],['Ха, до встречи.','bye']]},
+   bye:{text:'Дверь там же, где была при входе. И всё же возвращайся. Книги не любят, когда их забывают.',choices:[['До свидания.','@close']]}
+  }
+ }
+}
+const dialogueVisits={navigator:0,archivist:0}
+let dialogue=null,dialogueTimer=null
+function dialogueReset(){
+ clearTimeout(dialogueTimer);dialogueTimer=null;dialogue=null
+ veil.classList.remove('dialogue-mode')
+ veil.removeAttribute('role');veil.removeAttribute('aria-modal');veil.removeAttribute('aria-label')
+}
+function dialogueStart(id){
+ if(!npcDialogues[id])return
+ panel(npcDialogues[id].name,'','KeyE')
+ veil.classList.add('dialogue-mode')
+ veil.setAttribute('role','dialog');veil.setAttribute('aria-modal','true');veil.setAttribute('aria-label','Разговор: '+npcDialogues[id].name)
+ dialogue={id,node:null,typing:false,finish:null}
+ dialogueShow(dialogueVisits[id]++?'again':'start')
+}
+function dialogueGo(target){
+ if(!dialogue)return
+ if(target==='@close')return closePanel()
+ if(target==='@map')return actionMap()
+ if(target==='@book')return library(true,'KeyE')
+ dialogueShow(target)
+}
+function dialogueShow(nodeId){
+ clearTimeout(dialogueTimer);dialogueTimer=null
+ const ctx=dialogue, npc=npcDialogues[ctx.id], node=npc.nodes[nodeId]
+ if(!node)return closePanel()
+ ctx.node=nodeId
+ const line=document.createElement('section')
+ line.className='dialogue-line'
+ line.dataset.npc=ctx.id
+ line.dataset.node=nodeId
+ line.innerHTML='<header class="dialogue-name"><span class="dialogue-marker" aria-hidden="true"></span><h2></h2></header><div class="dialogue-paper"><div class="dialogue-text"><p class="dialogue-measure" aria-hidden="true"></p><p class="dialogue-visible" aria-hidden="true"></p><p class="dialogue-accessible" role="status" aria-live="polite"></p></div><div class="dialogue-footer"><span class="dialogue-role"></span><button type="button" class="dialogue-skip" aria-label="Показать реплику целиком">показать целиком　▾</button></div></div><div class="dialogue-answers" aria-label="Варианты ответа"></div><div class="dialogue-hint">1–4 · выбор ответа　/　Пробел · показать текст　/　E или Esc · выйти</div>'
+ line.querySelector('h2').textContent=npc.name
+ line.querySelector('.dialogue-marker').textContent=npc.mark
+ line.querySelector('.dialogue-role').textContent=npc.role
+ const measure=line.querySelector('.dialogue-measure'), visible=line.querySelector('.dialogue-visible'), accessible=line.querySelector('.dialogue-accessible'), answers=line.querySelector('.dialogue-answers'),skip=line.querySelector('.dialogue-skip')
+ measure.textContent=node.text
+ main.replaceChildren(line)
+ ctx.typing=true
+ const letters=Array.from(node.text)
+ let i=0
+ // Same-sized invisible text reserves each line so the paper never jumps.
+ // Screen readers receive the complete sentence once, not every character.
+ const finish=()=>{
+  if(dialogue!==ctx||ctx.node!==nodeId||!line.isConnected||!ctx.typing)return
+  clearTimeout(dialogueTimer);dialogueTimer=null;ctx.typing=false
+  visible.textContent=node.text;accessible.textContent=node.text
+  skip.hidden=true
+  answers.classList.add('revealed')
+  for(const button of answers.children)button.disabled=false
+  // Restore focus after the reveal, including when a controller skipped text.
+  if(padState.active)padUIFocus(answers.firstElementChild,{scroll:false})
+  else if(document.activeElement===skip)answers.firstElementChild?.focus({preventScroll:true})
+ }
+  node.choices.forEach(([label,target],index)=>{
+   const b=document.createElement('button');b.type='button';b.className='dialogue-choice';b.dataset.choice=String(index+1);b.style.setProperty('--order',index)
+   const number=document.createElement('span');number.className='dialogue-number';number.textContent=String(index+1).padStart(2,'0');number.setAttribute('aria-hidden','true')
+   const text=document.createElement('span');text.textContent=label;b.append(number,text)
+   b.disabled=true;b.onclick=()=>dialogueGo(target);answers.append(b)
+  })
+ ctx.finish=finish;skip.onclick=finish
+ line.querySelector('.dialogue-text').onclick=finish
+ const tick=()=>{
+  if(dialogue!==ctx||ctx.node!==nodeId||!line.isConnected||!ctx.typing)return
+  visible.textContent=letters.slice(0,++i).join('')
+  if(i>=letters.length)return finish()
+  const char=letters[i-1]
+  dialogueTimer=setTimeout(tick,/[,;:!?…\.]/.test(char)?65:17)
+ }
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish()
+ else tick()
+ if(!padState.active) (ctx.typing?skip:answers.firstElementChild)?.focus({preventScroll:true})
+}
+function dialogueKey(e){
+ if(!dialogue||veil.hidden)return false
+ if(e.code==='Space'&&dialogue.typing){e.preventDefault();dialogue.finish();return true}
+ const n=/^(?:Digit|Numpad)([1-4])$/.exec(e.code)
+ if(n){
+  e.preventDefault()
+  if(dialogue.typing)dialogue.finish()
+  else main.querySelector('[data-choice="'+n[1]+'"]')?.click()
+  return true
+ }
+ return false
+}
+
 const menu = $('#menu'),
   veil = $('#veil'),
   main = $('main'),
@@ -3567,6 +3751,7 @@ function play(pos) {
     notice('Библиотека · идите вправо к лестнице, затем вверх на III этаж')
 }
 function panel(title, html = '', toggleKey, isLesson=false) {
+  dialogueReset()
   if (toggleKey !== undefined) panelKey = toggleKey
   else if (veil.hidden) panelKey = null
   musicSetLesson(isLesson)
@@ -3584,6 +3769,7 @@ function panel(title, html = '', toggleKey, isLesson=false) {
   if(!isLesson)effectsCue(title==='Книга определений'?'page-turn':'menu-open')
 }
 function closePanel() {
+  dialogueReset()
   const wasOpen=!veil.hidden
   panelKey = null
   musicSetLesson(false)
@@ -3663,6 +3849,7 @@ function action(e) {
   if (e.code === 'KeyE') {
     let o = near()
     if (!o) return
+    if (o.id === 'navigator' || o.id === 'archivist') return dialogueStart(o.id)
     if (o.id === 'map') return actionMap()
     if (o.id === 'book') return library(true, 'KeyE')
     let info = {
