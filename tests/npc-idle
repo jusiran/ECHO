@@ -1,0 +1,28 @@
+const assert=require('node:assert/strict')
+const check=async(condition,msg)=>assert.equal(await run(condition),true,msg)
+await a.click('#new')
+await check('!paused','Hub starts')
+await check('["navigator","archivist"].every(id=>{const a=npcIdlePose(id,1,false),b=npcIdlePose(id,3,false),r=npcIdlePose(id,3,true);return Math.abs(a.lean-b.lean)>.1&&Math.abs(a.lift-b.lift)>.1&&r.lean===0&&r.lift===0&&r.blink===0})','Both have independent movement and reduced-motion support')
+await check('npcIdlePose("navigator",4.7-.35+.095,false).blink>.99&&npcIdlePose("archivist",5.9-1.04+.095,false).blink>.99','Blink timing reaches closed eyes')
+const approach=async id=>run('(()=>{const o=objects.find(o=>o.id==='+JSON.stringify(id)+');for(let dy=25;dy<100;dy+=5)for(let dx of [-50,-25,0,25,50]){if(valid(o.x+dx,o.y+dy)){p.x=o.x+dx;p.y=o.y+dy;snap();draw();if(near()?.id===o.id)return true}}return false})()')
+for(const id of ['navigator','archivist']){
+ assert.equal(await approach(id),true)
+ const frames=await run(`(()=>{const id="${id}",o=objects.find(v=>v.id===id),s=spriteInfo(o),before=t,oldCache=sceneCache
+  const x=Math.floor((s.x-6-cam.x)*renderScale),y=Math.floor((s.y-8-cam.y)*renderScale),w=Math.ceil((s.w+12)*renderScale),h=Math.ceil((s.h+14)*renderScale)
+  const capture=()=>Array.from(c.getImageData(x,y,w,h).data)
+  t=1;draw();const first=capture();t=3;draw();const second=capture()
+  let delta=0;for(let i=0;i<first.length;i++)if(first[i]!==second[i])delta++
+  const cacheSame=sceneCache===oldCache
+  t=before;draw();return {delta,cacheSame,layer:actorOverlays.has(id)}})()`)
+ assert.ok(frames.delta>100,'NPC has visibly different animation frames: '+id)
+ assert.ok(frames.cacheSame&&frames.layer,'Static world remains cached; NPC has tiny layer')
+ // The pose is applied around the ground pivot; the actual position and collision never change.
+ const pos=await run('JSON.stringify(objects.find(o=>o.id===" '+id+'".trim()))')
+ await wait(400)
+ assert.equal(await run('JSON.stringify(objects.find(o=>o.id===" '+id+'".trim()))'),pos)
+ await key('e');await wait(400)
+ await check('!!dialogue&&paused&&actorOverlays.has(dialogue.id)','Animated actor present during interaction')
+ await key('Space');await shot('echo-idle-'+id)
+ await key('e');await check('veil.hidden&&!paused','Close returns to hub')
+}
+console.log('PASS: idle frames, distinct blink rhythms, stable collision/position, cached background, dialogues')

@@ -92,7 +92,7 @@ function glow(x,y,r,a=.25){cachedGlow(x,y,r,a)}
 function actor(o){paintInfo(spriteInfo(o))}
 function draw(){
   paintSceneLayer();c.clearRect(0,0,W,H);c.save();c.translate(-cam.x,-cam.y)
-  paintDialogueMouth();paintPlayer();paintAtmosphere();c.restore();paintHUD()
+  paintActors();paintAtmosphere();c.restore();paintHUD()
 }
 
 function paintHUD(){
